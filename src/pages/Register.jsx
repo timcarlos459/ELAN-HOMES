@@ -24,6 +24,58 @@ const CURATOR_CATEGORIES = [
   },
 ];
 
+const CURATOR_REGISTRY_KEY = "elanCurators";
+const CURATOR_APPLICATION_KEY = "elanCuratorApplication";
+
+// Read saved curator records safely.
+const getSavedCurators = () => {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(CURATOR_REGISTRY_KEY) || "[]",
+    );
+
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+};
+
+// Generate the next available demo Curator ID.
+const generateCuratorId = () => {
+  const curators = getSavedCurators();
+
+  let highestNumber = 0;
+
+  curators.forEach((curator) => {
+    const id = curator.curatorId || curator.id || "";
+    const match = id.match(/^CUR-(\d+)$/);
+
+    if (match) {
+      highestNumber = Math.max(highestNumber, Number(match[1]));
+    }
+  });
+
+  // Also check the currently saved application.
+  try {
+    const savedApplication = JSON.parse(
+      localStorage.getItem(CURATOR_APPLICATION_KEY) || "null",
+    );
+
+    const savedId =
+      savedApplication?.curatorId || savedApplication?.profile?.curatorId || "";
+
+    const match = savedId.match(/^CUR-(\d+)$/);
+
+    if (match) {
+      highestNumber = Math.max(highestNumber, Number(match[1]));
+    }
+  } catch {
+    // Continue with the registry records.
+  }
+
+  return `CUR-${String(highestNumber + 1).padStart(4, "0")}`;
+};
+
 export default function Register() {
   const [searchParams] = useSearchParams();
 
@@ -150,13 +202,100 @@ export default function Register() {
       return;
     }
 
+    // CURATOR REGISTRATION
     if (formData.accountType === "curator") {
-      alert(
-        "Your Curator registration details have passed frontend validation.\n\nWhen secure account services are connected, you will be able to create your account and submit your Curator application.\n\nYour application will require ÉLAN HOMES approval before you can publish listings, manage bookings or operate as a Curator.\n\nYou will review and accept the Curator–ÉLAN HOMES Agreement before your account is activated.",
-      );
-      return;
+      try {
+        const existingCurators = getSavedCurators();
+
+        // Prevent registering the same email twice in this browser demo.
+        const existingCurator = existingCurators.find(
+          (curator) =>
+            curator.profile?.email?.toLowerCase() === email ||
+            curator.email?.toLowerCase() === email,
+        );
+
+        if (existingCurator) {
+          alert(
+            `A Curator registration already exists for this email.\n\nCurator ID: ${
+              existingCurator.curatorId || existingCurator.id
+            }`,
+          );
+          return;
+        }
+
+        const curatorId = generateCuratorId();
+        const curatorName = `${formData.firstName.trim()} ${formData.lastName.trim()}`;
+
+        const now = new Date().toISOString();
+
+        // This matches the profile structure used by CuratorProfile.jsx.
+        const profile = {
+          curatorId,
+          curatorName,
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          email,
+          phone: normalizedPhone,
+          businessName: "",
+          businessType: "",
+          county: "",
+          town: "",
+          categories: [...formData.curatorCategories],
+          description: "",
+        };
+
+        // Registration creates the application record.
+        // The curator must still complete and submit their profile.
+        const application = {
+          curatorId,
+          curatorName,
+          accountType: "curator",
+          profile,
+          status: "not_submitted",
+          registeredAt: now,
+        };
+
+        // Save the curator in the local demo registry.
+        const updatedCurators = [
+          ...existingCurators,
+          {
+            curatorId,
+            curatorName,
+            email,
+            status: "not_submitted",
+            registeredAt: now,
+            profile,
+          },
+        ];
+
+        localStorage.setItem(
+          CURATOR_REGISTRY_KEY,
+          JSON.stringify(updatedCurators),
+        );
+
+        // Save the application for CuratorProfile.jsx.
+        localStorage.setItem(
+          CURATOR_APPLICATION_KEY,
+          JSON.stringify(application),
+        );
+
+        alert(
+          `Your ÉLAN HOMES Curator registration has been saved.\n\nYour Curator ID is:\n${curatorId}\n\nName: ${curatorName}\n\nYour selected categories have been recorded.\n\nPlease keep your Curator ID safe. You will use it to identify your listings and future commission records.\n\nYour profile still needs to be completed and submitted for ÉLAN HOMES review.\n\nThis is a browser demonstration. Secure account creation and approval will be connected through the backend.`,
+        );
+
+        return;
+      } catch (error) {
+        console.error("Curator registration error:", error);
+
+        alert(
+          "Your registration could not be saved in this browser. Please try again.",
+        );
+
+        return;
+      }
     }
 
+    // EXPLORER REGISTRATION
     alert(
       "Your Explorer registration details have passed frontend validation.\n\nAccount creation and email OTP verification will become available when secure authentication is connected.",
     );
@@ -499,10 +638,10 @@ export default function Register() {
 
           {formData.accountType === "curator" ? (
             <p className="register-category-note">
-              Curator applications are subject to approval. You will be able to
+              Curator registrations receive a unique Curator ID. You can
               complete your profile while your application is under review, but
-              publishing listings and managing bookings require approval and
-              acceptance of the Curator–ÉLAN HOMES Agreement.
+              publishing listings and managing bookings require ÉLAN HOMES
+              approval and acceptance of the Curator–ÉLAN HOMES Agreement.
             </p>
           ) : (
             <p className="register-category-note">

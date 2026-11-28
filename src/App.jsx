@@ -66,7 +66,9 @@ const MyBookings = lazy(() => import("./pages/MyBookings"));
 
 // CURATOR PAGES
 const CuratorDashboard = lazy(() => import("./pages/curator/CuratorDashboard"));
+
 const CuratorProfile = lazy(() => import("./pages/curator/CuratorProfile"));
+
 const CuratorAgreement = lazy(() => import("./pages/curator/CuratorAgreement"));
 
 const CuratorClientAgreement = lazy(
@@ -78,7 +80,14 @@ const CuratorAgreementRequests = lazy(
 );
 
 const CuratorEarnings = lazy(() => import("./pages/curator/CuratorEarnings"));
+
 const CuratorListings = lazy(() => import("./pages/curator/CuratorListings"));
+
+const CuratorEnquiries = lazy(() => import("./pages/curator/CuratorEnquiries"));
+
+const CuratorBookings = lazy(() => import("./pages/curator/CuratorBookings"));
+
+const CuratorWallet = lazy(() => import("./pages/curator/CuratorWallet"));
 
 // LOADING SCREEN
 function PageLoader() {
@@ -159,6 +168,7 @@ function App() {
 
               {/* CUSTOMER PAYMENTS AND RECEIPTS */}
               <Route path="/payment/:invoiceId" element={<Payment />} />
+
               <Route path="/receipt/:receiptId" element={<Receipt />} />
 
               {/* OTHER PAGES */}
@@ -168,6 +178,7 @@ function App() {
 
               {/* DESTINATIONS */}
               <Route path="/destinations" element={<ExploreDestinations />} />
+
               <Route path="/destinations/:slug" element={<Destination />} />
 
               <Route
@@ -205,11 +216,13 @@ function App() {
 
               <Route path="/account" element={<Account />} />
               <Route path="/account/security" element={<AccountSecurity />} />
+
               <Route path="/saved" element={<Saved />} />
               <Route path="/bookings" element={<MyBookings />} />
 
               {/* CURATOR PAGES */}
               <Route path="/curator" element={<CuratorDashboard />} />
+
               <Route path="/curator/profile" element={<CuratorProfile />} />
 
               <Route path="/curator/agreement" element={<CuratorAgreement />} />
@@ -226,8 +239,13 @@ function App() {
 
               <Route path="/curator/earnings" element={<CuratorEarnings />} />
 
-              {/* CURATOR LISTINGS */}
               <Route path="/curator/listings" element={<CuratorListings />} />
+
+              <Route path="/curator/enquiries" element={<CuratorEnquiries />} />
+
+              <Route path="/curator/bookings" element={<CuratorBookings />} />
+
+              <Route path="/curator/wallet" element={<CuratorWallet />} />
             </Routes>
           </Suspense>
         </main>

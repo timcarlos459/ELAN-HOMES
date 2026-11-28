@@ -3,6 +3,11 @@ const landListings = [
     id: "8a7f3c21-5d92-4b61-a830-6e2f9c14d705",
     title: "Prime Residential Plot",
 
+    // CURATOR OWNERSHIP
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
+
     region: "Kajiado",
     destination: "Rongai",
     type: "Residential",

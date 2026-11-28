@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
@@ -32,6 +31,12 @@ const dashboardSections = [
     title: "Earnings & Payouts",
     description: "Track your earnings, commissions and payment history.",
     link: "/curator/earnings",
+  },
+  {
+    title: "My Wallet",
+    description:
+      "View your available commission balance and request M-Pesa withdrawals.",
+    link: "/curator/wallet",
   },
   {
     title: "My Profile",
@@ -151,7 +156,7 @@ function CuratorDashboard() {
     <main className="curator-dashboard">
       <SEO
         title="Curator Dashboard | ÉLAN HOMES"
-        description="Manage your ÉLAN HOMES curator profile, listings, bookings, enquiries and agreements."
+        description="Manage your ÉLAN HOMES curator profile, listings, bookings, enquiries, wallet and agreements."
         noindex={true}
       />
 
@@ -183,8 +188,8 @@ function CuratorDashboard() {
             <strong>CURATOR PREVIEW MODE ACTIVE</strong>
             <p style={{ color: "#eee", margin: "6px 0 0", fontSize: "13px" }}>
               You can open the curator service sections to preview their
-              development. This does not approve your account or activate
-              real operational permissions.
+              development. This does not approve your account or activate real
+              operational permissions.
             </p>
           </div>
         )}
@@ -197,8 +202,8 @@ function CuratorDashboard() {
             <h2>Welcome to ÉLAN HOMES</h2>
 
             <p>
-              Your curator workspace and application information will be
-              managed here.
+              Your curator workspace and application information will be managed
+              here.
             </p>
           </div>
 
@@ -222,10 +227,10 @@ function CuratorDashboard() {
           <h2>All client communication is handled by ÉLAN HOMES.</h2>
 
           <p>
-            ÉLAN HOMES is the central communication channel between clients
-            and curators. All client enquiries, responses, viewing
-            arrangements, booking confirmations, changes and complaints are
-            handled directly by the ÉLAN HOMES team.
+            ÉLAN HOMES is the central communication channel between clients and
+            curators. All client enquiries, responses, viewing arrangements,
+            booking confirmations, changes and complaints are handled directly
+            by the ÉLAN HOMES team.
           </p>
 
           <p>
@@ -306,17 +311,16 @@ function CuratorDashboard() {
             <h2>Your ÉLAN HOMES Curator account is approved!</h2>
 
             <p>
-              Congratulations! Your curator application has been approved.
-              You can now access your authorised curator tools and manage
-              your approved listing categories, subject to your accepted
-              agreement.
+              Congratulations! Your curator application has been approved. You
+              can now access your authorised curator tools and manage your
+              approved listing categories, subject to your accepted agreement.
             </p>
 
             <p>
               Remember that all communication with clients remains the
-              responsibility of ÉLAN HOMES. Please provide the ÉLAN HOMES
-              team with timely and accurate information so clients receive
-              the correct updates.
+              responsibility of ÉLAN HOMES. Please provide the ÉLAN HOMES team
+              with timely and accurate information so clients receive the
+              correct updates.
             </p>
           </section>
         )}

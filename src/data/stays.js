@@ -64,130 +64,7 @@ import machakos2Bedroom9 from "../components/images/stays/machakos/machakos-2-be
 
 const stays = [
   // =====================================
-  // COASTAL REGION
-  // =====================================
-
-  {
-    id: "308eccb9-20d9-47d9-938f-fa75cc887783",
-    name: "Luxury Beachfront Villa",
-    location: "Diani Beach, Kwale",
-    region: "Coastal",
-    destination: "Kwale",
-    type: "Villa",
-    price: 18000,
-    currency: "KES",
-    guests: 8,
-    bedrooms: 4,
-    bathrooms: 4,
-    image:
-      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1000",
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1000",
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-    ],
-    description:
-      "A beautiful holiday villa offering a relaxing coastal escape with spacious interiors and a luxurious atmosphere.",
-    amenities: [
-      "Swimming Pool",
-      "Wi-Fi",
-      "Air Conditioning",
-      "Kitchen",
-      "Beach Access",
-      "Parking",
-    ],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "cef7afe7-7ba5-4b55-9bef-1860acb9bf8c",
-    name: "Mombasa Luxury Apartment",
-    location: "Nyali, Mombasa",
-    region: "Coastal",
-    destination: "Mombasa",
-    type: "Apartment",
-    price: 9500,
-    currency: "KES",
-    guests: 5,
-    bedrooms: 2,
-    bathrooms: 2,
-    image:
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1000",
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1000",
-    ],
-    description:
-      "A modern coastal apartment designed for comfortable family holidays and relaxing weekend stays.",
-    amenities: [
-      "Swimming Pool",
-      "Wi-Fi",
-      "Air Conditioning",
-      "Kitchen",
-      "Security",
-      "Parking",
-    ],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "7e804cfe-97ce-4a2b-bed0-d81f4c30eda1",
-    name: "Watamu Ocean Retreat",
-    location: "Watamu, Kilifi",
-    region: "Coastal",
-    destination: "Kilifi",
-    type: "Villa",
-    price: 22000,
-    currency: "KES",
-    guests: 8,
-    bedrooms: 4,
-    bathrooms: 3,
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1000",
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-    ],
-    description:
-      "A peaceful ocean-inspired retreat for guests seeking privacy, comfort and a memorable coastal holiday.",
-    amenities: ["Swimming Pool", "Wi-Fi", "Garden", "Kitchen", "Beach Access"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "7eb8fe53-857e-41a5-a26c-2db085715aa7",
-    name: "Lamu Heritage Villa",
-    location: "Lamu Island, Lamu",
-    region: "Coastal",
-    destination: "Lamu",
-    type: "Villa",
-    price: 16000,
-    currency: "KES",
-    guests: 6,
-    bedrooms: 3,
-    bathrooms: 3,
-    image:
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1000",
-    ],
-    description:
-      "A charming island-style villa inspired by coastal architecture and relaxed Swahili living.",
-    amenities: ["Wi-Fi", "Terrace", "Kitchen", "Garden", "Ocean Views"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  // =====================================
-  // NAIROBI
+  // NAIROBI - BURUBURU
   // =====================================
 
   {
@@ -220,6 +97,10 @@ const stays = [
     checkIn: "14:00",
     checkOut: "10:00",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 
   {
@@ -252,7 +133,15 @@ const stays = [
     checkIn: "14:00",
     checkOut: "10:00",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
+
+  // =====================================
+  // NAIROBI - WAIYAKI WAY
+  // =====================================
 
   {
     id: "a88a64b6-c6c1-4a1c-a7b3-28d2a8d40aaa",
@@ -285,10 +174,14 @@ const stays = [
     checkIn: "14:00",
     checkOut: "10:00",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 
   // =====================================
-  // RIFT VALLEY
+  // RIFT VALLEY - NAIVASHA
   // =====================================
 
   {
@@ -322,223 +215,14 @@ const stays = [
     checkIn: "14:00",
     checkOut: "10:00",
     reviews: [],
-  },
 
-  {
-    id: "2d51c064-e0d4-4abe-8d50-a02e64e84345",
-    name: "Maasai Mara Safari Lodge",
-    location: "Maasai Mara, Narok",
-    region: "Rift Valley",
-    destination: "Narok / Maasai Mara",
-    type: "Lodge",
-    price: 28000,
-    currency: "KES",
-    guests: 4,
-    bedrooms: 2,
-    bathrooms: 2,
-    image:
-      "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=1000",
-      "https://images.unsplash.com/photo-1516426122078-c23e76319801?w=1000",
-    ],
-    description:
-      "A safari-inspired lodge experience surrounded by the natural beauty of Kenya's wildlife country.",
-    amenities: [
-      "Restaurant",
-      "Wi-Fi",
-      "Safari Activities",
-      "Outdoor Lounge",
-      "Parking",
-    ],
-    checkIn: "12:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "154a823d-ad34-48e2-84e9-9be37573cc02",
-    name: "Nakuru Countryside Cottage",
-    location: "Nakuru, Rift Valley",
-    region: "Rift Valley",
-    destination: "Nakuru",
-    type: "Cottage",
-    price: 9500,
-    currency: "KES",
-    guests: 5,
-    bedrooms: 2,
-    bathrooms: 2,
-    image:
-      "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=1000",
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1000",
-    ],
-    description:
-      "A comfortable countryside cottage for families and travellers exploring Nakuru.",
-    amenities: ["Garden", "Wi-Fi", "Kitchen", "Parking", "Outdoor Seating"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 
   // =====================================
-  // CENTRAL
-  // =====================================
-
-  {
-    id: "b66f4b57-26a0-4ead-9db5-1c897dcb7335",
-    name: "Nyeri Mountain View Cottage",
-    location: "Nyeri, Central",
-    region: "Central",
-    destination: "Nyeri",
-    type: "Cottage",
-    price: 11000,
-    currency: "KES",
-    guests: 6,
-    bedrooms: 3,
-    bathrooms: 2,
-    image:
-      "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=1000",
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-    ],
-    description:
-      "A cosy mountain-side getaway for guests seeking fresh air, quiet surroundings and scenic views.",
-    amenities: ["Garden", "Wi-Fi", "Fireplace", "Kitchen", "Parking"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "496c8d47-8aef-4615-990a-a62bbbda6f73",
-    name: "Limuru Countryside Estate",
-    location: "Limuru, Kiambu",
-    region: "Central",
-    destination: "Limuru",
-    type: "Estate",
-    price: 20000,
-    currency: "KES",
-    guests: 8,
-    bedrooms: 4,
-    bathrooms: 3,
-    image:
-      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1000",
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1000",
-    ],
-    description:
-      "A countryside estate designed for peaceful family escapes, private gatherings and weekend retreats.",
-    amenities: ["Garden", "Wi-Fi", "Kitchen", "Fireplace", "Parking"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  // =====================================
-  // EASTERN
-  // =====================================
-
-  {
-    id: "19067ebb-875d-4a1f-a7e3-231c3346a90f",
-    name: "Embu Highland Retreat",
-    location: "Embu, Eastern",
-    region: "Eastern",
-    destination: "Embu",
-    type: "Cottage",
-    price: 10000,
-    currency: "KES",
-    guests: 5,
-    bedrooms: 2,
-    bathrooms: 2,
-    image:
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1000",
-      "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=1000",
-    ],
-    description:
-      "A peaceful highland retreat suited to couples and families looking for a quiet break.",
-    amenities: ["Garden", "Wi-Fi", "Kitchen", "Parking", "Outdoor Seating"],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  // =====================================
-  // KAJIADO
-  // =====================================
-
-  {
-    id: "ff145aee-e60f-4d3c-b3a6-d08b7446a853",
-    name: "Amboseli Safari Retreat",
-    location: "Amboseli, Kajiado",
-    region: "Kajiado",
-    destination: "Amboseli",
-    type: "Lodge",
-    price: 25000,
-    currency: "KES",
-    guests: 6,
-    bedrooms: 3,
-    bathrooms: 3,
-    image:
-      "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?w=1000",
-      "https://images.unsplash.com/photo-1516426122078-c23e76319801?w=1000",
-    ],
-    description:
-      "A nature-inspired safari retreat for travellers exploring Amboseli and its surrounding landscapes.",
-    amenities: [
-      "Restaurant",
-      "Wi-Fi",
-      "Outdoor Lounge",
-      "Safari Activities",
-      "Parking",
-    ],
-    checkIn: "12:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  {
-    id: "6887a19f-51be-4646-9f5b-dbc2399e2a6d",
-    name: "Kitengela Family Villa",
-    location: "Kitengela, Kajiado",
-    region: "Kajiado",
-    destination: "Kitengela",
-    type: "Villa",
-    price: 14000,
-    currency: "KES",
-    guests: 8,
-    bedrooms: 4,
-    bathrooms: 3,
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1000",
-    gallery: [
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1000",
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=1000",
-    ],
-    description:
-      "A spacious family villa offering a comfortable base for group stays and weekend escapes.",
-    amenities: [
-      "Garden",
-      "Wi-Fi",
-      "Kitchen",
-      "Parking",
-      "Swimming Pool",
-      "Security",
-    ],
-    checkIn: "14:00",
-    checkOut: "10:00",
-    status: "demo",
-  },
-
-  // =====================================
-  // EASTERN REGION - MACHAKOS
+  // EASTERN - MACHAKOS
   // =====================================
 
   {
@@ -572,6 +256,10 @@ const stays = [
     checkIn: "12:00",
     checkOut: "09:30",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 
   {
@@ -611,6 +299,10 @@ const stays = [
     checkIn: "14:00",
     checkOut: "10:00",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 
   {
@@ -646,7 +338,12 @@ const stays = [
     checkIn: "14:30",
     checkOut: "10:00",
     reviews: [],
+
+    curatorId: null,
+    curatorName: null,
+    curatorAssigned: false,
   },
 ];
 
+// Export genuine stays only
 export default stays;
