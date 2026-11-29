@@ -794,3 +794,135 @@
     transition: none;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.curator-client-agreement-page,
+.curator-client-agreement-page * {
+  box-sizing: border-box;
+}
+
+.curator-client-agreement-container,
+.client-agreement-section,
+.client-agreement-introduction,
+.client-agreement-booking-summary,
+.curator-client-acceptance,
+.client-acceptance-success {
+  min-width: 0;
+}
+
+.curator-client-agreement-page p,
+.curator-client-agreement-page li,
+.curator-client-agreement-page strong,
+.curator-client-agreement-page span,
+.curator-client-agreement-page a {
+  overflow-wrap: anywhere;
+}
+
+/* FORM CONTROLS */
+
+.client-acceptance-form > input[type="text"] {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-size: 16px;
+}
+
+.client-acceptance-checkbox {
+  min-width: 0;
+}
+
+.client-acceptance-checkbox span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.client-acceptance-checkbox input {
+  flex-shrink: 0;
+}
+
+/* TOUCH TARGETS */
+
+.client-acceptance-submit,
+.client-agreement-footer a {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+/* KEYBOARD FOCUS */
+
+.client-acceptance-form > input[type="text"]:focus-visible {
+  outline: 2px solid #d0ad68;
+  outline-offset: 3px;
+}
+
+.client-acceptance-checkbox:focus-within {
+  border-color: #d0ad68;
+}
+
+.client-acceptance-submit:focus-visible,
+.client-agreement-footer a:focus-visible {
+  outline: 2px solid #d0ad68;
+  outline-offset: 4px;
+}
+
+/* TABLET AND MOBILE */
+
+@media (max-width: 700px) {
+  .curator-client-agreement-page {
+    overflow-x: clip;
+  }
+
+  .curator-client-agreement-hero {
+    width: 100%;
+  }
+
+  .client-agreement-section {
+    scroll-margin-top: 20px;
+  }
+
+  .client-acceptance-form {
+    width: 100%;
+  }
+
+  .client-acceptance-submit {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 380px) {
+  .curator-client-agreement-hero > span {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .client-agreement-section h2 {
+    font-size: 17px;
+  }
+
+  .client-acceptance-success {
+    padding: 16px 12px;
+  }
+
+  .client-acceptance-checkbox span {
+    font-size: 11px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-client-agreement-page *,
+  .curator-client-agreement-page *::before,
+  .curator-client-agreement-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

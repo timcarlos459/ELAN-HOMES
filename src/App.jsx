@@ -89,6 +89,9 @@ const CuratorBookings = lazy(() => import("./pages/curator/CuratorBookings"));
 
 const CuratorWallet = lazy(() => import("./pages/curator/CuratorWallet"));
 
+// MY BOOSTS
+const CuratorBoosts = lazy(() => import("./pages/curator/CuratorBoosts"));
+
 // LOADING SCREEN
 function PageLoader() {
   return (
@@ -207,6 +210,7 @@ function App() {
               <Route path="/signin" element={<SignIn />} />
               <Route path="/register" element={<Register />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
+
               <Route path="/verify-otp" element={<VerifyOTP />} />
 
               <Route
@@ -215,6 +219,7 @@ function App() {
               />
 
               <Route path="/account" element={<Account />} />
+
               <Route path="/account/security" element={<AccountSecurity />} />
 
               <Route path="/saved" element={<Saved />} />
@@ -246,6 +251,9 @@ function App() {
               <Route path="/curator/bookings" element={<CuratorBookings />} />
 
               <Route path="/curator/wallet" element={<CuratorWallet />} />
+
+              {/* MY BOOSTS */}
+              <Route path="/curator/boosts" element={<CuratorBoosts />} />
             </Routes>
           </Suspense>
         </main>

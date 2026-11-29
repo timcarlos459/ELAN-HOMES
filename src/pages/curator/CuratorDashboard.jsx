@@ -1,64 +1,84 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../../components/SEO";
 import "./CuratorDashboard.css";
 
-// TEMPORARY DEVELOPMENT PREVIEW
-// Change to false when previewing is finished.
-const CURATOR_PREVIEW_MODE = true;
-
 const STORAGE_KEY = "elanCuratorApplication";
+
+const CURATOR_AGREEMENT_KEY = "elanCuratorAgreementAcceptance";
+const CLIENT_AGREEMENT_KEY = "elanCuratorClientAgreementAcceptance";
+
+const CURATOR_AGREEMENT_VERSION = "1.1";
+const CLIENT_AGREEMENT_VERSION = "1.4";
+
+const CURATOR_AGREEMENT_NAME = "ELAN HOMES Curator Agreement";
+const CLIENT_AGREEMENT_NAME = "ELAN HOMES Curator–Client Agreement";
 
 const dashboardSections = [
   {
     title: "My Listings",
     description: "Manage your land, properties and stays listings.",
     link: "/curator/listings",
+    type: "operational",
   },
   {
     title: "Customer Enquiries",
     description:
-      "View enquiry updates and provide information to the ÉLAN HOMES team. All client communication is handled by ÉLAN HOMES.",
+      "View enquiry updates and provide information to the ÉLAN HOMES team.",
     link: "/curator/enquiries",
+    type: "operational",
   },
   {
     title: "Stay Bookings",
-    description:
-      "View booking updates and provide availability and accommodation information to ÉLAN HOMES.",
+    description: "View booking updates and provide availability information.",
     link: "/curator/bookings",
+    type: "operational",
   },
   {
     title: "Earnings & Payouts",
     description: "Track your earnings, commissions and payment history.",
     link: "/curator/earnings",
+    type: "operational",
   },
   {
     title: "My Wallet",
-    description:
-      "View your available commission balance and request M-Pesa withdrawals.",
+    description: "View your commission balance and withdrawal information.",
     link: "/curator/wallet",
+    type: "operational",
+  },
+  {
+    title: "My Boosts",
+    description:
+      "Choose optional promotion packages and track boosted listings.",
+    link: "/curator/boosts",
+    type: "boost",
   },
   {
     title: "My Profile",
-    description: "Manage your curator information.",
+    description: "Complete and manage your curator information.",
     link: "/curator/profile",
+    type: "onboarding",
   },
   {
     title: "Curator Agreement",
-    description: "Review your agreement with ÉLAN HOMES.",
+    description:
+      "Read and revisit your agreement with ÉLAN HOMES whenever needed.",
     link: "/curator/agreement",
+    type: "agreement",
   },
   {
     title: "Curator–Client Agreement",
     description:
-      "Review the agreement governing client services across Land, Properties and Stays.",
+      "Review the agreement governing client services whenever needed.",
     link: "/curator/client-agreement",
+    type: "agreement",
   },
   {
     title: "Request Client Agreement",
     description:
-      "Submit Land, Properties or Stays transaction details to ÉLAN HOMES for preparation of a client agreement.",
+      "Submit transaction details to ÉLAN HOMES for preparation of a client agreement.",
     link: "/curator/agreement-requests",
+    type: "operational",
   },
 ];
 
@@ -67,43 +87,173 @@ const approvalSteps = [
     number: "01",
     title: "Complete your profile",
     description:
-      "Provide your contact information and the details relevant to your selected listing categories.",
+      "Provide your contact information, business details and selected categories.",
   },
   {
     number: "02",
-    title: "Application review",
+    title: "Review both agreements",
     description:
-      "ÉLAN HOMES will review your application and may request supporting information where necessary.",
+      "Read the Curator–ÉLAN HOMES Agreement and the Curator–Client Agreement.",
   },
   {
     number: "03",
-    title: "Agreement and approval",
+    title: "Confirm and submit agreements",
     description:
-      "Review and accept the Curator–ÉLAN HOMES Agreement before your operational access is activated.",
+      "Complete the required acknowledgements and submit your agreement records.",
   },
   {
     number: "04",
-    title: "Start managing listings",
+    title: "Submit your application",
     description:
-      "Once approved, manage your authorised listings and provide the ÉLAN HOMES team with the information needed to serve clients.",
+      "Submit your completed profile and information for verification.",
+  },
+  {
+    number: "05",
+    title: "Receive approval",
+    description:
+      "The ÉLAN HOMES team reviews your application and activates operational access after approval.",
   },
 ];
 
-function getSavedApplication() {
+function readStorage(key) {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(key);
     return saved ? JSON.parse(saved) : null;
   } catch {
     return null;
   }
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function getSavedApplication() {
+  const application = readStorage(STORAGE_KEY);
+
+  if (!isPlainObject(application)) {
+    return null;
+  }
+
+  return application;
+}
+
+function isValidAgreement(record, expectedVersion, expectedName) {
+  if (!isPlainObject(record)) {
+    return false;
+  }
+
+  if (
+    record.agreementVersion !== expectedVersion ||
+    record.agreement !== expectedName ||
+    typeof record.fullName !== "string" ||
+    record.fullName.trim().length < 3 ||
+    typeof record.acceptedAt !== "string"
+  ) {
+    return false;
+  }
+
+  return !Number.isNaN(new Date(record.acceptedAt).getTime());
+}
+
+function getAgreementSubmissions() {
+  const curatorAgreement = readStorage(CURATOR_AGREEMENT_KEY);
+  const clientAgreement = readStorage(CLIENT_AGREEMENT_KEY);
+
+  return {
+    curatorAgreementSubmitted: isValidAgreement(
+      curatorAgreement,
+      CURATOR_AGREEMENT_VERSION,
+      CURATOR_AGREEMENT_NAME,
+    ),
+    clientAgreementSubmitted: isValidAgreement(
+      clientAgreement,
+      CLIENT_AGREEMENT_VERSION,
+      CLIENT_AGREEMENT_NAME,
+    ),
+  };
+}
+
+function getDashboardData() {
+  return {
+    application: getSavedApplication(),
+    agreements: getAgreementSubmissions(),
+  };
+}
+
+function normalizeStatus(status) {
+  if (typeof status !== "string") {
+    return "not_submitted";
+  }
+
+  const normalized = status.trim().toLowerCase();
+
+  const validStatuses = [
+    "not_submitted",
+    "draft",
+    "pending",
+    "under_review",
+    "approved",
+    "rejected",
+    "suspended",
+  ];
+
+  return validStatuses.includes(normalized) ? normalized : "not_submitted";
+}
+
 function CuratorDashboard() {
-  const [application] = useState(getSavedApplication);
+  const [dashboardData, setDashboardData] = useState(getDashboardData);
 
-  const applicationStatus = application?.status || null;
+  const refreshDashboard = useCallback(() => {
+    setDashboardData(getDashboardData());
+  }, []);
 
-  const hasApplication = [
+  useEffect(() => {
+    window.addEventListener("storage", refreshDashboard);
+    window.addEventListener("elanCuratorApplicationUpdated", refreshDashboard);
+    window.addEventListener("elanCuratorAgreementUpdated", refreshDashboard);
+    window.addEventListener("focus", refreshDashboard);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshDashboard();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("storage", refreshDashboard);
+      window.removeEventListener(
+        "elanCuratorApplicationUpdated",
+        refreshDashboard,
+      );
+      window.removeEventListener(
+        "elanCuratorAgreementUpdated",
+        refreshDashboard,
+      );
+      window.removeEventListener("focus", refreshDashboard);
+
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [refreshDashboard]);
+
+  const { application, agreements } = dashboardData;
+
+  const applicationStatus = normalizeStatus(application?.status);
+
+  const hasSavedApplication = Boolean(
+    application &&
+    (application.curatorId ||
+      application.email ||
+      application.profile ||
+      application.accountType === "curator"),
+  );
+
+  const isApproved = applicationStatus === "approved";
+  const hasDraft = applicationStatus === "draft";
+
+  const hasSubmittedApplication = [
     "pending",
     "under_review",
     "approved",
@@ -111,10 +261,14 @@ function CuratorDashboard() {
     "suspended",
   ].includes(applicationStatus);
 
-  const isApproved = applicationStatus === "approved";
-  const hasDraft = applicationStatus === "draft";
+  const bothAgreementsSubmitted =
+    agreements.curatorAgreementSubmitted && agreements.clientAgreementSubmitted;
+
+  const showOnboarding = !hasSubmittedApplication && !isApproved;
 
   const statusLabels = {
+    not_submitted: "Application Not Submitted",
+    draft: "Profile Draft",
     pending: "Pending Approval",
     under_review: "Under Review",
     approved: "Approved",
@@ -124,14 +278,24 @@ function CuratorDashboard() {
 
   const getApplicationHeading = () => {
     switch (applicationStatus) {
+      case "not_submitted":
+        return "Your curator application has not been submitted yet.";
+
+      case "draft":
+        return "Your curator profile draft is saved.";
+
       case "pending":
         return "Your curator account is awaiting approval.";
+
       case "under_review":
         return "Your application is being reviewed.";
+
       case "rejected":
         return "Your application requires attention.";
+
       case "suspended":
         return "Your curator access is currently restricted.";
+
       default:
         return "";
     }
@@ -139,14 +303,24 @@ function CuratorDashboard() {
 
   const getApplicationMessage = () => {
     switch (applicationStatus) {
+      case "not_submitted":
+        return "Complete your profile and submit the required information to begin verification.";
+
+      case "draft":
+        return "Your profile has been saved as a draft. Continue completing your details before submitting.";
+
       case "pending":
-        return "Thank you for applying to become an ÉLAN HOMES Curator. Your application has been submitted and is awaiting review. You can prepare your profile, but publishing listings and managing bookings are not yet available.";
+        return "Your application has been submitted and is awaiting review. Your profile and agreements remain accessible while operational permissions are pending.";
+
       case "under_review":
         return "The ÉLAN HOMES team is reviewing your application. We will provide an update when the review is complete.";
+
       case "rejected":
-        return "Please contact the ÉLAN HOMES team for clarification about your application and any available next steps.";
+        return "Please contact the ÉLAN HOMES team for clarification about your application and the available next steps.";
+
       case "suspended":
-        return "Please contact the ÉLAN HOMES team for information about your account status and any steps required.";
+        return "Please contact the ÉLAN HOMES team for information about your account status.";
+
       default:
         return "";
     }
@@ -173,41 +347,22 @@ function CuratorDashboard() {
       </section>
 
       <section className="curator-dashboard-content">
-        {/* PREVIEW MODE NOTICE */}
-        {CURATOR_PREVIEW_MODE && (
-          <div
-            style={{
-              background: "#171717",
-              color: "#d6b574",
-              borderLeft: "4px solid #c49a52",
-              padding: "18px 22px",
-              marginBottom: "25px",
-              lineHeight: 1.7,
-            }}
-          >
-            <strong>CURATOR PREVIEW MODE ACTIVE</strong>
-            <p style={{ color: "#eee", margin: "6px 0 0", fontSize: "13px" }}>
-              You can open the curator service sections to preview their
-              development. This does not approve your account or activate real
-              operational permissions.
-            </p>
-          </div>
-        )}
-
         {/* ACCOUNT OVERVIEW */}
         <div className="curator-dashboard-welcome">
           <div>
             <span className="curator-account-label">CURATOR ACCOUNT</span>
 
-            <h2>Welcome to ÉLAN HOMES</h2>
+            <h2>
+              Welcome
+              {application?.profile?.firstName
+                ? `, ${application.profile.firstName}`
+                : " to ÉLAN HOMES"}
+            </h2>
 
-            <p>
-              Your curator workspace and application information will be managed
-              here.
-            </p>
+            <p>Your curator workspace and application information.</p>
           </div>
 
-          {hasApplication && (
+          {(hasSubmittedApplication || hasDraft || hasSavedApplication) && (
             <span
               className={`curator-status ${
                 isApproved ? "approved" : "pending"
@@ -218,7 +373,7 @@ function CuratorDashboard() {
           )}
         </div>
 
-        {/* CENTRAL COMMUNICATION POLICY */}
+        {/* COMMUNICATION POLICY */}
         <section className="curator-communication-notice">
           <span className="curator-notice-eyebrow">
             ÉLAN HOMES COMMUNICATION POLICY
@@ -234,31 +389,49 @@ function CuratorDashboard() {
           </p>
 
           <p>
-            As a curator, you are responsible for providing ÉLAN HOMES with
-            accurate listing information, availability, prices, viewing
-            schedules and other relevant updates. The ÉLAN HOMES team will
-            communicate the relevant information to clients.
+            Curators provide accurate listing information, availability, prices,
+            viewing schedules and other relevant updates to the ÉLAN HOMES team.
           </p>
         </section>
 
-        {/* NO APPLICATION */}
-        {!hasApplication && (
+        {/* ONBOARDING MESSAGE */}
+        {showOnboarding && (
           <section className="curator-application-notice">
-            <span className="curator-notice-eyebrow">
-              BECOME AN ÉLAN HOMES CURATOR
-            </span>
+            <span className="curator-notice-eyebrow">CURATOR ONBOARDING</span>
 
             <h2>
-              {hasDraft
-                ? "Your curator profile draft is saved."
-                : "Ready to become an ÉLAN HOMES Curator?"}
+              {hasSavedApplication
+                ? getApplicationHeading()
+                : "Complete your ÉLAN HOMES curator application."}
             </h2>
 
             <p>
-              {hasDraft
-                ? "You have saved a profile draft. Continue completing your information when you are ready to submit your curator application."
-                : "Complete your curator profile and submit an application to begin the approval process. Your account will only show an approval status after you submit your application."}
+              {hasSavedApplication
+                ? getApplicationMessage()
+                : "Complete your curator profile and review the required agreements before submitting your application for verification."}
             </p>
+
+            <div className="curator-permissions">
+              <div>
+                <span className="curator-permission-icon">✓</span>
+                <span>Complete and update your profile</span>
+              </div>
+
+              <div>
+                <span className="curator-permission-icon">✓</span>
+                <span>Read and submit the required agreements</span>
+              </div>
+
+              <div>
+                <span className="curator-permission-icon">✓</span>
+                <span>Submit your application for review</span>
+              </div>
+
+              <div>
+                <span className="curator-permission-icon restricted">—</span>
+                <span>Operational access requires company approval</span>
+              </div>
+            </div>
 
             <Link className="curator-application-link" to="/curator/profile">
               {hasDraft ? "CONTINUE PROFILE →" : "COMPLETE CURATOR PROFILE →"}
@@ -267,7 +440,7 @@ function CuratorDashboard() {
         )}
 
         {/* APPLICATION STATUS */}
-        {hasApplication && !isApproved && (
+        {hasSubmittedApplication && !isApproved && (
           <section className="curator-application-notice">
             <span className="curator-notice-eyebrow">
               YOUR APPLICATION STATUS
@@ -277,28 +450,81 @@ function CuratorDashboard() {
 
             <p>{getApplicationMessage()}</p>
 
-            {applicationStatus === "pending" && (
+            {(applicationStatus === "pending" ||
+              applicationStatus === "under_review") && (
               <div className="curator-permissions">
                 <div>
                   <span className="curator-permission-icon">✓</span>
-                  <span>Prepare your curator profile</span>
+                  <span>Access your curator profile</span>
                 </div>
 
                 <div>
                   <span className="curator-permission-icon">✓</span>
-                  <span>Review the application process</span>
+                  <span>Review your agreements</span>
                 </div>
 
                 <div>
                   <span className="curator-permission-icon restricted">—</span>
-                  <span>Publishing listings is not yet available</span>
+                  <span>Publishing listings requires approval</span>
                 </div>
 
                 <div>
                   <span className="curator-permission-icon restricted">—</span>
-                  <span>Managing bookings is not yet available</span>
+                  <span>Managing bookings requires approval</span>
                 </div>
               </div>
+            )}
+          </section>
+        )}
+
+        {/* AGREEMENT STATUS */}
+        {!isApproved && hasSubmittedApplication && (
+          <section className="curator-application-notice">
+            <span className="curator-notice-eyebrow">AGREEMENT RECORDS</span>
+
+            <h2>Your agreement acknowledgements</h2>
+
+            <div className="curator-permissions">
+              <div>
+                <span
+                  className={`curator-permission-icon ${
+                    agreements.curatorAgreementSubmitted ? "" : "restricted"
+                  }`}
+                >
+                  {agreements.curatorAgreementSubmitted ? "✓" : "—"}
+                </span>
+
+                <span>
+                  Curator–ÉLAN HOMES Agreement:{" "}
+                  {agreements.curatorAgreementSubmitted
+                    ? "Submitted"
+                    : "Not submitted"}
+                </span>
+              </div>
+
+              <div>
+                <span
+                  className={`curator-permission-icon ${
+                    agreements.clientAgreementSubmitted ? "" : "restricted"
+                  }`}
+                >
+                  {agreements.clientAgreementSubmitted ? "✓" : "—"}
+                </span>
+
+                <span>
+                  Curator–Client Agreement:{" "}
+                  {agreements.clientAgreementSubmitted
+                    ? "Submitted"
+                    : "Not submitted"}
+                </span>
+              </div>
+            </div>
+
+            {bothAgreementsSubmitted && (
+              <p>
+                Both draft agreement acknowledgements have been recorded. You
+                can revisit either agreement from your workspace at any time.
+              </p>
             )}
           </section>
         )}
@@ -306,27 +532,24 @@ function CuratorDashboard() {
         {/* APPROVED STATUS */}
         {isApproved && (
           <section className="curator-application-notice approved">
-            <span className="curator-notice-eyebrow">YOUR ACCOUNT STATUS</span>
+            <span className="curator-notice-eyebrow">ACCOUNT APPROVED</span>
 
             <h2>Your ÉLAN HOMES Curator account is approved!</h2>
 
             <p>
-              Congratulations! Your curator application has been approved. You
-              can now access your authorised curator tools and manage your
-              approved listing categories, subject to your accepted agreement.
+              Congratulations! Your curator application has been approved. Your
+              operational curator sections are now unlocked.
             </p>
 
             <p>
-              Remember that all communication with clients remains the
-              responsibility of ÉLAN HOMES. Please provide the ÉLAN HOMES team
-              with timely and accurate information so clients receive the
-              correct updates.
+              All client communication remains the responsibility of ÉLAN HOMES.
+              Please provide the team with timely and accurate information.
             </p>
           </section>
         )}
 
         {/* APPROVAL JOURNEY */}
-        {!isApproved && (
+        {showOnboarding && (
           <section className="curator-approval-journey">
             <div className="curator-section-heading">
               <span>YOUR JOURNEY</span>
@@ -353,7 +576,7 @@ function CuratorDashboard() {
           </section>
         )}
 
-        {/* DASHBOARD SERVICES */}
+        {/* CURATOR SERVICES */}
         <section className="curator-dashboard-sections">
           <div className="curator-section-heading">
             <span>YOUR WORKSPACE</span>
@@ -361,35 +584,33 @@ function CuratorDashboard() {
             <h2>Curator Services</h2>
 
             <p>
-              {CURATOR_PREVIEW_MODE
-                ? "Preview your curator workspace sections. Some pages are still being developed."
-                : "Your management tools will become available according to your account approval status."}
+              {isApproved
+                ? "Your curator services are now available. Select a section to continue."
+                : "Access your profile and agreement records. Operational features automatically unlock after company approval."}
             </p>
           </div>
 
           <div className="curator-dashboard-grid">
             {dashboardSections.map((section) => {
-              const isProfile = section.title === "My Profile";
-
-              const isAgreement =
-                section.title === "Curator Agreement" ||
-                section.title === "Curator–Client Agreement";
-
-              const isAgreementRequest =
-                section.title === "Request Client Agreement";
+              const isOnboarding = section.type === "onboarding";
+              const isAgreement = section.type === "agreement";
+              const isOperational = section.type === "operational";
+              const isBoost = section.type === "boost";
 
               const available =
-                CURATOR_PREVIEW_MODE ||
-                isApproved ||
-                isProfile ||
                 isAgreement ||
-                isAgreementRequest;
+                isOnboarding ||
+                (isApproved && (isOperational || isBoost));
 
               return (
                 <article
                   className={`curator-dashboard-card ${
-                    available ? "" : "locked"
-                  } ${isAgreementRequest ? "agreement-request-card" : ""}`}
+                    available ? "available" : "locked"
+                  } ${isBoost ? "boost-card" : ""} ${
+                    section.link === "/curator/agreement-requests"
+                      ? "agreement-request-card"
+                      : ""
+                  }`}
                   key={section.link}
                 >
                   <h3>{section.title}</h3>
@@ -397,11 +618,7 @@ function CuratorDashboard() {
                   <p>{section.description}</p>
 
                   {available ? (
-                    <Link to={section.link}>
-                      {CURATOR_PREVIEW_MODE && !isApproved
-                        ? "Preview section →"
-                        : "Open section →"}
-                    </Link>
+                    <Link to={section.link}>Open section →</Link>
                   ) : (
                     <span className="curator-locked-label">
                       Available after approval
@@ -419,8 +636,8 @@ function CuratorDashboard() {
 
           <p>
             Contact the ÉLAN HOMES team for application support, listing
-            updates, client enquiries, booking coordination or any other
-            operational assistance.
+            updates, client enquiries, booking coordination or other operational
+            assistance.
           </p>
 
           <Link to="/contact">Contact ÉLAN HOMES →</Link>

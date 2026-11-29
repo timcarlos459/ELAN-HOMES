@@ -602,7 +602,7 @@ function CuratorListings() {
     }
 
     const newListing = {
-      id: `EL-LST-${Date.now()}`,
+      id: `EL-LST-${crypto.randomUUID()}`,
 
       ...commonDetails,
       ...categoryDetails,
@@ -840,7 +840,7 @@ function CuratorListings() {
     }
 
     const request = {
-      id: `LUR-${Date.now()}`,
+      id: `LUR-${crypto.randomUUID()}`,
       listingId: selectedListing.id,
       listingTitle: selectedListing.title,
       category: selectedListing.category,
@@ -889,7 +889,7 @@ function CuratorListings() {
     }
 
     const request = {
-      id: `LRR-${Date.now()}`,
+      id: `LRR-${crypto.randomUUID()}`,
       listingId: selectedListing.id,
       listingTitle: selectedListing.title,
       category: selectedListing.category,

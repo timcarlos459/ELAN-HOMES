@@ -620,3 +620,156 @@
     transition: none;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.curator-enquiries-page,
+.curator-enquiries-page * {
+  box-sizing: border-box;
+}
+
+.curator-enquiries-container,
+.curator-enquiries-title,
+.curator-enquiry-card,
+.curator-enquiry-modal {
+  min-width: 0;
+}
+
+.curator-enquiries-page h1,
+.curator-enquiries-page h2,
+.curator-enquiries-page h3,
+.curator-enquiries-page p,
+.curator-enquiries-page span,
+.curator-enquiries-page strong {
+  overflow-wrap: anywhere;
+}
+
+/* HEADER */
+
+.curator-enquiries-header {
+  flex-wrap: wrap;
+}
+
+.curator-enquiries-back {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  touch-action: manipulation;
+}
+
+/* FILTERS AND BUTTONS */
+
+.curator-enquiries-filters button,
+.curator-enquiry-action,
+.curator-enquiry-submit,
+.curator-enquiry-modal-close {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.curator-enquiries-filters button:focus-visible,
+.curator-enquiry-action:focus-visible,
+.curator-enquiry-submit:focus-visible,
+.curator-enquiry-modal-close:focus-visible,
+.curator-enquiries-back:focus-visible,
+.curator-enquiries-footer a:focus-visible {
+  outline: 2px solid #b8954b;
+  outline-offset: 3px;
+}
+
+/* MODAL FORM */
+
+.curator-enquiry-modal {
+  overscroll-behavior: contain;
+}
+
+.curator-enquiry-modal textarea {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.curator-enquiry-modal textarea:focus-visible {
+  outline: 2px solid #b8954b;
+  outline-offset: 2px;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .curator-enquiries-header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .curator-enquiries-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .curator-enquiries-filters button {
+    flex: 0 1 auto;
+  }
+
+  .curator-enquiry-modal-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .curator-enquiry-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin: auto 0;
+    padding: 27px 18px;
+  }
+
+  .curator-enquiry-modal-close {
+    top: 12px;
+    right: 12px;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 380px) {
+  .curator-enquiries-header > span {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+
+  .curator-enquiries-container {
+    width: 92%;
+  }
+
+  .curator-enquiry-card {
+    padding: 16px;
+  }
+
+  .curator-enquiry-modal {
+    padding: 25px 14px;
+  }
+
+  .curator-enquiry-modal h2 {
+    font-size: 20px;
+  }
+
+  .curator-enquiries-empty {
+    padding: 42px 15px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-enquiries-page *,
+  .curator-enquiries-page *::before,
+  .curator-enquiries-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

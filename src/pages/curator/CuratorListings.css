@@ -885,3 +885,150 @@
     height: 165px;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+/* Prevent content overflow */
+
+.curator-listings-page h1,
+.curator-listings-page h2,
+.curator-listings-page h3,
+.curator-listings-page p,
+.curator-listings-page span,
+.curator-listings-page strong,
+.curator-listings-page small {
+  overflow-wrap: anywhere;
+}
+
+.curator-listings-container,
+.curator-listings-header,
+.curator-listing-card,
+.curator-listings-request,
+.curator-listing-modal {
+  min-width: 0;
+}
+
+/* TOUCH-FRIENDLY CONTROLS */
+
+.curator-listings-back,
+.curator-listings-filters button,
+.curator-listing-actions button,
+.curator-listings-footer a,
+.curator-modal-submit {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.curator-photo-preview button {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.curator-listings-page button:focus-visible,
+.curator-listings-page a:focus-visible {
+  outline: 2px solid #c9a45c;
+  outline-offset: 3px;
+}
+
+.curator-listing-modal input:focus-visible,
+.curator-listing-modal select:focus-visible,
+.curator-listing-modal textarea:focus-visible {
+  outline: 2px solid #c9a45c;
+  outline-offset: 2px;
+}
+
+/* FORM CONTROLS */
+
+.curator-listing-modal input,
+.curator-listing-modal select,
+.curator-listing-modal textarea {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+
+/* MODAL IMPROVEMENTS */
+
+.curator-listing-modal {
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 650px) {
+  .curator-listings-header {
+    width: 100%;
+  }
+
+  .curator-listings-request {
+    width: 100%;
+  }
+
+  .curator-listing-modal-overlay {
+    padding: 12px;
+  }
+
+  .curator-listing-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin: auto 0;
+  }
+
+  .curator-listing-actions button {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .curator-listings-footer a {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 380px) {
+  .curator-listings-page {
+    padding: 28px 13px;
+  }
+
+  .curator-listings-header h1 {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+
+  .curator-listing-card {
+    padding: 16px;
+  }
+
+  .curator-listings-overview strong {
+    font-size: 27px;
+  }
+
+  .curator-listing-modal {
+    padding: 27px 15px;
+  }
+
+  .curator-photo-preview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-listings-page *,
+  .curator-listings-page *::before,
+  .curator-listings-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

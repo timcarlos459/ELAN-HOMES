@@ -10,7 +10,13 @@ function readStorage(key) {
   try {
     const saved = localStorage.getItem(key);
     const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
+
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (item) =>
+            item !== null && typeof item === "object" && !Array.isArray(item),
+        )
+      : [];
   } catch {
     return [];
   }
@@ -20,10 +26,15 @@ function readStorage(key) {
 // commission amount can generate an earnings record.
 function syncEligibleCommissions(bookings) {
   try {
-    const savedEarnings = JSON.parse(localStorage.getItem(EARNINGS_KEY));
+    const savedEarnings = JSON.parse(
+      localStorage.getItem(EARNINGS_KEY) || "null",
+    );
 
     const existingTransactions = Array.isArray(savedEarnings?.transactions)
-      ? savedEarnings.transactions
+      ? savedEarnings.transactions.filter(
+          (item) =>
+            item !== null && typeof item === "object" && !Array.isArray(item),
+        )
       : [];
 
     const existingBookingIds = new Set(
@@ -34,8 +45,8 @@ function syncEligibleCommissions(bookings) {
 
     const newTransactions = bookings
       .filter((booking) => {
-        const bookingStatus = (booking.status || "").toLowerCase();
-        const paymentStatus = (booking.paymentStatus || "").toLowerCase();
+        const bookingStatus = String(booking.status || "").toLowerCase();
+        const paymentStatus = String(booking.paymentStatus || "").toLowerCase();
 
         const paymentVerified =
           booking.paymentVerified === true && paymentStatus === "paid";
@@ -43,7 +54,8 @@ function syncEligibleCommissions(bookings) {
         const commissionAmount = Number(booking.commissionAmount);
 
         return (
-          booking.id &&
+          booking.id !== undefined &&
+          booking.id !== null &&
           bookingStatus === "completed" &&
           paymentVerified &&
           Number.isFinite(commissionAmount) &&
@@ -123,7 +135,7 @@ function CuratorBookings() {
       ? bookings
       : bookings.filter(
           (booking) =>
-            (booking.status || "Pending").toLowerCase() ===
+            String(booking.status || "Pending").toLowerCase() ===
             activeFilter.toLowerCase(),
         );
 
@@ -136,7 +148,9 @@ function CuratorBookings() {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) return "Not provided";
+    if (Number.isNaN(date.getTime())) {
+      return "Not provided";
+    }
 
     return date.toLocaleDateString("en-KE", {
       day: "numeric",
@@ -150,18 +164,23 @@ function CuratorBookings() {
 
     if (!selectedBooking || !updateText.trim()) return;
 
+    const bookingId = selectedBooking.id;
+
+    if (bookingId === undefined || bookingId === null) {
+      setSuccessMessage("This booking does not have a valid reference.");
+      return;
+    }
+
     const newUpdate = {
-      id: `CBU-${Date.now()}`,
-      bookingId: selectedBooking.id,
+      id: `CBU-${crypto.randomUUID()}`,
+      bookingId,
       message: updateText.trim(),
       submittedAt: new Date().toISOString(),
       status: "Submitted to ÉLAN HOMES",
     };
 
     const updatedRecords = [
-      ...updates.filter(
-        (item) => String(item.bookingId) !== String(selectedBooking.id),
-      ),
+      ...updates.filter((item) => String(item.bookingId) !== String(bookingId)),
       newUpdate,
     ];
 
@@ -217,7 +236,13 @@ function CuratorBookings() {
         </div>
 
         {successMessage && (
-          <div className="curator-bookings-success">{successMessage}</div>
+          <div
+            className="curator-bookings-success"
+            role="status"
+            aria-live="polite"
+          >
+            {successMessage}
+          </div>
         )}
 
         <section className="curator-bookings-summary">
@@ -230,8 +255,10 @@ function CuratorBookings() {
             <span>Upcoming</span>
             <strong>
               {
-                bookings.filter((booking) => booking.status === "Upcoming")
-                  .length
+                bookings.filter(
+                  (booking) =>
+                    String(booking.status || "").toLowerCase() === "upcoming",
+                ).length
               }
             </strong>
           </div>
@@ -240,8 +267,10 @@ function CuratorBookings() {
             <span>Completed</span>
             <strong>
               {
-                bookings.filter((booking) => booking.status === "Completed")
-                  .length
+                bookings.filter(
+                  (booking) =>
+                    String(booking.status || "").toLowerCase() === "completed",
+                ).length
               }
             </strong>
           </div>
@@ -282,19 +311,22 @@ function CuratorBookings() {
             </div>
           ) : (
             <div className="curator-bookings-list">
-              {filteredBookings.map((booking) => {
+              {filteredBookings.map((booking, index) => {
                 const update = getUpdate(booking.id);
 
                 return (
-                  <article className="curator-booking-card" key={booking.id}>
+                  <article
+                    className="curator-booking-card"
+                    key={booking.id || booking.reference || `booking-${index}`}
+                  >
                     <div className="curator-booking-top">
                       <span className="curator-booking-reference">
-                        {booking.reference || booking.id}
+                        {booking.reference || booking.id || "No reference"}
                       </span>
 
                       <span
-                        className={`curator-booking-status ${(
-                          booking.status || "Pending"
+                        className={`curator-booking-status ${String(
+                          booking.status || "Pending",
                         )
                           .toLowerCase()
                           .replaceAll(" ", "-")}`}

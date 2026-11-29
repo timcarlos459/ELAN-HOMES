@@ -613,3 +613,188 @@
     transform: none;
   }
 }
+
+/* =========================================
+   EXTRA MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.agreement-requests-page,
+.agreement-requests-page * {
+  box-sizing: border-box;
+}
+
+.agreement-requests-container,
+.agreement-requests-header,
+.agreement-request-form,
+.agreement-request-item,
+.agreement-request-main,
+.agreement-request-side {
+  min-width: 0;
+}
+
+.agreement-requests-page h1,
+.agreement-requests-page h2,
+.agreement-requests-page h3,
+.agreement-requests-page p,
+.agreement-requests-page span,
+.agreement-requests-page strong,
+.agreement-requests-page small {
+  overflow-wrap: anywhere;
+}
+
+/* Prevent form controls from overflowing */
+
+.agreement-form-field input,
+.agreement-form-field select,
+.agreement-form-field textarea {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.agreement-form-field input,
+.agreement-form-field select {
+  font-size: 16px;
+}
+
+/* Better keyboard accessibility */
+
+.agreement-category:focus-visible,
+.agreement-submit-button:focus-visible,
+.agreement-view-details:focus-visible,
+.agreement-back-link:focus-visible {
+  outline: 2px solid #a9844a;
+  outline-offset: 3px;
+}
+
+.agreement-form-field input:focus-visible,
+.agreement-form-field select:focus-visible,
+.agreement-form-field textarea:focus-visible {
+  outline: 2px solid #a9844a;
+  outline-offset: 2px;
+}
+
+/* Easier touch interaction */
+
+.agreement-submit-button,
+.agreement-view-details,
+.agreement-category {
+  touch-action: manipulation;
+}
+
+.agreement-submit-button {
+  min-height: 52px;
+}
+
+/* Tablet and mobile */
+
+@media (max-width: 768px) {
+  .agreement-requests-page {
+    overflow-x: hidden;
+  }
+
+  .agreement-requests-header {
+    margin-bottom: 35px;
+  }
+
+  .agreement-tracking-summary {
+    gap: 12px;
+  }
+
+  .agreement-request-item {
+    gap: 15px;
+  }
+
+  .agreement-request-side {
+    width: 100%;
+    align-items: flex-start;
+  }
+}
+
+/* Small phones */
+
+@media (max-width: 480px) {
+  .agreement-requests-page {
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  .agreement-requests-header h1 {
+    letter-spacing: -1px;
+  }
+
+  .agreement-category {
+    padding: 17px;
+  }
+
+  .agreement-request-form {
+    padding: 20px 14px;
+  }
+
+  .agreement-request-policy {
+    padding: 17px 15px;
+  }
+
+  .agreement-request-item {
+    padding: 17px 14px;
+  }
+
+  .agreement-request-expanded {
+    padding-top: 17px;
+  }
+
+  .agreement-request-detail-grid {
+    gap: 10px;
+  }
+
+  .agreement-tracking-summary > div {
+    padding: 17px;
+  }
+
+  .agreement-submit-button {
+    padding: 15px 12px;
+    letter-spacing: 1px;
+  }
+}
+
+/* Very narrow phones */
+
+@media (max-width: 360px) {
+  .agreement-requests-page {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .agreement-requests-header h1 {
+    font-size: 27px;
+  }
+
+  .agreement-request-form {
+    padding: 18px 12px;
+  }
+
+  .agreement-form-heading h2 {
+    font-size: 18px;
+  }
+
+  .agreement-category strong {
+    font-size: 16px;
+  }
+
+  .agreement-submit-button {
+    font-size: 10px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .agreement-requests-page *,
+  .agreement-requests-page *::before,
+  .agreement-requests-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

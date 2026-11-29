@@ -612,3 +612,124 @@
     transition: none;
   }
 }
+
+/* =========================================
+   FINAL RESPONSIVE & ACCESSIBILITY FIXES
+========================================= */
+
+/* Prevent unexpected horizontal overflow */
+
+.curator-agreement-page,
+.curator-agreement-page * {
+  box-sizing: border-box;
+}
+
+.curator-agreement-container,
+.curator-agreement-parties > div,
+.curator-agreement-section,
+.curator-agreement-section > div,
+.curator-agreement-schedule,
+.curator-agreement-signatures {
+  min-width: 0;
+}
+
+/* Allow long text to wrap naturally */
+
+.curator-agreement-page p,
+.curator-agreement-page li,
+.curator-agreement-page h1,
+.curator-agreement-page h2,
+.curator-agreement-page h3,
+.curator-agreement-page span {
+  overflow-wrap: anywhere;
+}
+
+/* Keep commission table readable */
+
+.curator-commission-table {
+  min-width: 540px;
+}
+
+/* Better keyboard focus */
+
+.curator-acceptance-form > input[type="text"]:focus-visible {
+  outline: 2px solid #d0ad68;
+  outline-offset: 3px;
+}
+
+.curator-acceptance-checkbox:focus-within {
+  border-color: #d0ad68;
+}
+
+/* Mobile improvements */
+
+@media (max-width: 700px) {
+  .curator-agreement-container {
+    width: calc(100% - 28px);
+  }
+
+  .curator-agreement-parties {
+    gap: 14px;
+  }
+
+  .curator-agreement-section {
+    gap: 12px;
+  }
+
+  .curator-acceptance-form > input[type="text"] {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .curator-acceptance-checkbox {
+    padding: 15px;
+  }
+
+  .curator-acceptance-checkbox input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .curator-acceptance-submit {
+    min-height: 50px;
+  }
+
+  .curator-agreement-footer a {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* Very small phones */
+
+@media (max-width: 360px) {
+  .curator-agreement-container {
+    width: calc(100% - 22px);
+  }
+
+  .curator-agreement-hero {
+    padding: 45px 14px 38px;
+  }
+
+  .curator-agreement-hero > span {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .curator-agreement-hero h1 {
+    font-size: 27px;
+  }
+
+  .curator-agreement-sections {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .curator-agreement-schedule {
+    padding: 18px;
+  }
+
+  .curator-agreement-signatures {
+    padding: 20px 14px;
+  }
+}

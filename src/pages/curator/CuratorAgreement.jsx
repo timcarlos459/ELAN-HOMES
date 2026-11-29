@@ -5,6 +5,7 @@ import "./CuratorAgreement.css";
 
 const AGREEMENT_VERSION = "1.1";
 const STORAGE_KEY = "elanCuratorAgreementAcceptance";
+const AGREEMENT_NAME = "ELAN HOMES Curator Agreement";
 
 const agreementSections = [
   {
@@ -177,6 +178,24 @@ const agreementSections = [
   },
 ];
 
+function isValidAcceptance(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    return false;
+  }
+
+  if (
+    record.agreementVersion !== AGREEMENT_VERSION ||
+    record.agreement !== AGREEMENT_NAME ||
+    typeof record.fullName !== "string" ||
+    record.fullName.trim().length < 3 ||
+    typeof record.acceptedAt !== "string"
+  ) {
+    return false;
+  }
+
+  return !Number.isNaN(new Date(record.acceptedAt).getTime());
+}
+
 function getSavedAcceptance() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -185,14 +204,7 @@ function getSavedAcceptance() {
 
     const parsed = JSON.parse(saved);
 
-    if (
-      parsed.agreementVersion !== AGREEMENT_VERSION ||
-      parsed.agreement !== "ELAN HOMES Curator Agreement"
-    ) {
-      return null;
-    }
-
-    return parsed;
+    return isValidAcceptance(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -208,7 +220,12 @@ function CuratorAgreement() {
     event.preventDefault();
     setError("");
 
-    if (fullName.trim().length < 3) {
+    // Prevent duplicate acknowledgement submissions.
+    if (submission) return;
+
+    const trimmedName = fullName.trim();
+
+    if (trimmedName.length < 3) {
       setError("Please enter your full legal name.");
       return;
     }
@@ -219,30 +236,44 @@ function CuratorAgreement() {
     }
 
     const acceptance = {
-      fullName: fullName.trim(),
+      fullName: trimmedName,
       acceptedAt: new Date().toISOString(),
       agreementVersion: AGREEMENT_VERSION,
-      agreement: "ELAN HOMES Curator Agreement",
+      agreement: AGREEMENT_NAME,
       acknowledgementType: "Draft acknowledgement",
     };
 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(acceptance));
+
       setSubmission(acceptance);
-    } catch {
+
+      window.dispatchEvent(new Event("elanCuratorAgreementUpdated"));
+    } catch (saveError) {
+      console.error(
+        "Unable to save curator agreement acknowledgement:",
+        saveError,
+      );
+
       setError(
-        "Your browser could not save this demonstration record. Please try again.",
+        "Your browser could not save this acknowledgement. Please check your browser storage and try again.",
       );
     }
   }
 
-  const formattedDate = submission?.acceptedAt
-    ? new Intl.DateTimeFormat("en-KE", {
+  const formattedDate = (() => {
+    if (!isValidAcceptance(submission)) return "";
+
+    try {
+      return new Intl.DateTimeFormat("en-KE", {
         dateStyle: "long",
         timeStyle: "medium",
         timeZone: "Africa/Nairobi",
-      }).format(new Date(submission.acceptedAt))
-    : "";
+      }).format(new Date(submission.acceptedAt));
+    } catch {
+      return "Date unavailable";
+    }
+  })();
 
   return (
     <main className="curator-agreement-page">
@@ -265,12 +296,6 @@ function CuratorAgreement() {
       <section className="curator-agreement-container">
         <div className="curator-agreement-notice">
           <strong>DRAFT FOR REVIEW</strong>
-          <p>
-            This is a preliminary draft for discussion and legal review. It is
-            not yet the final binding agreement. The electronic acknowledgement
-            feature is currently a frontend demonstration. Its record is saved
-            only in this browser and is not securely submitted to ÉLAN HOMES.
-          </p>
         </div>
 
         <div className="curator-agreement-parties">
@@ -344,8 +369,9 @@ function CuratorAgreement() {
 
               <div>
                 <h2>{section.title}</h2>
+
                 {section.content.map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
+                  <p key={`${section.number}-${index}`}>{paragraph}</p>
                 ))}
               </div>
             </article>
@@ -423,6 +449,7 @@ function CuratorAgreement() {
                     <th>Curator (90%)</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   <tr>
                     <td>KSh 5,000</td>
@@ -481,11 +508,7 @@ function CuratorAgreement() {
                 <strong>Record type:</strong> Draft acknowledgement
               </p>
 
-              <p>
-                Your acknowledgement date and time will be recorded. This is a
-                preliminary acknowledgement only and does not constitute
-                acceptance of a final binding agreement.
-              </p>
+              <p>Your acknowledgement date and time will be recorded.</p>
             </div>
           ) : (
             <form className="curator-acceptance-form" onSubmit={handleSubmit}>
@@ -498,6 +521,7 @@ function CuratorAgreement() {
                 onChange={(event) => setFullName(event.target.value)}
                 placeholder="Enter your full legal name"
                 autoComplete="name"
+                minLength={3}
                 required
               />
 

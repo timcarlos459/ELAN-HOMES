@@ -4,7 +4,26 @@ import SEO from "../../components/SEO";
 import "./CuratorClientAgreement.css";
 
 const AGREEMENT_VERSION = "1.4";
+const AGREEMENT_NAME = "ELAN HOMES Curator–Client Agreement";
 const STORAGE_KEY = "elanCuratorClientAgreementAcceptance";
+
+function isValidAcceptance(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    return false;
+  }
+
+  if (
+    record.agreementVersion !== AGREEMENT_VERSION ||
+    record.agreement !== AGREEMENT_NAME ||
+    typeof record.fullName !== "string" ||
+    record.fullName.trim().length < 3 ||
+    typeof record.acceptedAt !== "string"
+  ) {
+    return false;
+  }
+
+  return !Number.isNaN(new Date(record.acceptedAt).getTime());
+}
 
 function getSavedAcceptance() {
   try {
@@ -14,13 +33,27 @@ function getSavedAcceptance() {
 
     const parsed = JSON.parse(saved);
 
-    if (parsed.agreementVersion !== AGREEMENT_VERSION) {
-      return null;
-    }
-
-    return parsed;
+    return isValidAcceptance(parsed) ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+function formatAcceptanceDate(dateValue) {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  try {
+    return new Intl.DateTimeFormat("en-KE", {
+      dateStyle: "long",
+      timeStyle: "medium",
+      timeZone: "Africa/Nairobi",
+    }).format(date);
+  } catch {
+    return date.toLocaleString();
   }
 }
 
@@ -30,19 +63,19 @@ function CuratorClientAgreement() {
   const [error, setError] = useState("");
   const [submission, setSubmission] = useState(getSavedAcceptance);
 
-  const formattedDate = submission?.acceptedAt
-    ? new Intl.DateTimeFormat("en-KE", {
-        dateStyle: "long",
-        timeStyle: "medium",
-        timeZone: "Africa/Nairobi",
-      }).format(new Date(submission.acceptedAt))
+  const formattedDate = submission
+    ? formatAcceptanceDate(submission.acceptedAt)
     : "";
 
   const handleSubmit = (event) => {
     event.preventDefault();
     setError("");
 
-    if (fullName.trim().length < 3) {
+    if (submission) return;
+
+    const trimmedName = fullName.trim().replace(/\s+/g, " ");
+
+    if (trimmedName.length < 3) {
       setError("Please enter your full legal name.");
       return;
     }
@@ -53,10 +86,10 @@ function CuratorClientAgreement() {
     }
 
     const acknowledgement = {
-      fullName: fullName.trim(),
+      fullName: trimmedName,
       acceptedAt: new Date().toISOString(),
       agreementVersion: AGREEMENT_VERSION,
-      agreement: "ELAN HOMES Curator–Client Agreement",
+      agreement: AGREEMENT_NAME,
       acknowledgementType: "Draft Agreement Acknowledgement",
     };
 
@@ -66,8 +99,12 @@ function CuratorClientAgreement() {
       setSubmission(acknowledgement);
       setFullName("");
       setAccepted(false);
+
+      window.dispatchEvent(new Event("elanCuratorAgreementUpdated"));
     } catch {
-      setError("Your acknowledgement could not be saved. Please try again.");
+      setError(
+        "Your acknowledgement could not be saved. Please check your browser storage and try again.",
+      );
     }
   };
 
@@ -91,11 +128,7 @@ function CuratorClientAgreement() {
       <div className="curator-client-agreement-container">
         <div className="curator-client-agreement-notice">
           <strong>DRAFT AGREEMENT – FOR LEGAL REVIEW</strong>
-          <p>
-            This proposed agreement requires review and approval by a qualified
-            Kenyan legal professional before being used as a final binding
-            agreement.
-          </p>
+          <p>This agreement requires review and approval.</p>
         </div>
 
         <section className="client-agreement-introduction">
@@ -761,7 +794,11 @@ function CuratorClientAgreement() {
           </p>
 
           {submission ? (
-            <div className="client-acceptance-success">
+            <div
+              className="client-acceptance-success"
+              role="status"
+              aria-live="polite"
+            >
               <h3>Acknowledgement Successfully Recorded</h3>
 
               <p>
@@ -783,10 +820,7 @@ function CuratorClientAgreement() {
                   "Draft Agreement Acknowledgement"}
               </p>
 
-              <p>
-                Your acknowledgement has been saved in this browser. It has not
-                yet been submitted to the ÉLAN HOMES server.
-              </p>
+              <p>Your acknowledgement date and time will be recorded.</p>
             </div>
           ) : (
             <form className="client-acceptance-form" onSubmit={handleSubmit}>
@@ -799,6 +833,8 @@ function CuratorClientAgreement() {
                 onChange={(event) => setFullName(event.target.value)}
                 placeholder="Enter your full legal name"
                 autoComplete="name"
+                minLength={3}
+                maxLength={120}
                 required
               />
 

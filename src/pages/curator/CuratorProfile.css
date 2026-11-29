@@ -396,3 +396,136 @@
     transition: none;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.curator-profile-page,
+.curator-profile-page * {
+  box-sizing: border-box;
+}
+
+.curator-profile-container,
+.curator-profile-form,
+.curator-form-section,
+.curator-form-group {
+  min-width: 0;
+}
+
+.curator-profile-page h1,
+.curator-profile-page h2,
+.curator-profile-page h3,
+.curator-profile-page p,
+.curator-profile-page label,
+.curator-profile-page small {
+  overflow-wrap: anywhere;
+}
+
+/* MOBILE-FRIENDLY FORM INPUTS */
+
+.curator-form-group input,
+.curator-form-group select,
+.curator-form-group textarea {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+
+/* CATEGORY TOUCH TARGETS */
+
+.curator-category-option {
+  min-height: 52px;
+}
+
+.curator-category-option input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.curator-profile-page a:focus-visible,
+.curator-profile-page button:focus-visible,
+.curator-category-option:focus-within {
+  outline: 2px solid #b99a5b;
+  outline-offset: 3px;
+}
+
+.curator-form-group input:focus-visible,
+.curator-form-group select:focus-visible,
+.curator-form-group textarea:focus-visible {
+  outline: 2px solid #b99a5b;
+  outline-offset: 2px;
+}
+
+/* MOBILE */
+
+@media (max-width: 520px) {
+  .curator-profile-header {
+    padding: 50px 6% 40px;
+  }
+
+  .curator-profile-header h1 {
+    font-size: clamp(30px, 8vw, 38px);
+    line-height: 1.2;
+  }
+
+  .curator-profile-container {
+    width: calc(100% - 26px);
+  }
+
+  .curator-profile-form {
+    width: 100%;
+  }
+
+  .curator-profile-actions button {
+    min-height: 50px;
+  }
+
+  .curator-category-option {
+    padding: 13px;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 360px) {
+  .curator-profile-header {
+    padding: 42px 5% 35px;
+  }
+
+  .curator-profile-container {
+    width: calc(100% - 20px);
+  }
+
+  .curator-profile-form {
+    padding: 19px 13px;
+  }
+
+  .curator-form-section h3 {
+    font-size: 17px;
+  }
+
+  .curator-profile-intro h2 {
+    font-size: 23px;
+  }
+
+  .curator-profile-demo-note {
+    padding: 13px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-profile-page *,
+  .curator-profile-page *::before,
+  .curator-profile-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

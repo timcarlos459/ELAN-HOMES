@@ -14,7 +14,12 @@ function readEarnings() {
 
     return {
       transactions: Array.isArray(saved?.transactions)
-        ? saved.transactions
+        ? saved.transactions.filter(
+            (transaction) =>
+              transaction !== null &&
+              typeof transaction === "object" &&
+              !Array.isArray(transaction),
+          )
         : [],
     };
   } catch {
@@ -26,7 +31,7 @@ function getEarningsSummary(transactions) {
   return transactions.reduce(
     (summary, transaction) => {
       const amount = Number(transaction.amount) || 0;
-      const status = (transaction.status || "").toLowerCase();
+      const status = String(transaction.status || "").toLowerCase();
 
       summary.total += amount;
 
@@ -161,15 +166,16 @@ function CuratorEarnings() {
                 </thead>
 
                 <tbody>
-                  {earnings.transactions.map((transaction) => (
-                    <tr key={transaction.id}>
-                      <td>{transaction.reference || transaction.id}</td>
+                  {earnings.transactions.map((transaction, index) => (
+                    <tr key={transaction.id || transaction.reference || index}>
+                      <td>{transaction.reference || transaction.id || "—"}</td>
                       <td>{transaction.listingTitle || "Listing"}</td>
                       <td>{transaction.category || "Not specified"}</td>
                       <td>{formatCurrency(transaction.amount)}</td>
                       <td>{transaction.status || "Pending"}</td>
                       <td>
-                        {transaction.date
+                        {transaction.date &&
+                        !Number.isNaN(new Date(transaction.date).getTime())
                           ? new Date(transaction.date).toLocaleDateString(
                               "en-KE",
                             )

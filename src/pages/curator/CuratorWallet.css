@@ -463,3 +463,153 @@
     min-width: 760px;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.curator-wallet-page,
+.curator-wallet-page * {
+  box-sizing: border-box;
+}
+
+.curator-wallet-container,
+.curator-wallet-content,
+.curator-wallet-withdraw,
+.curator-wallet-information,
+.curator-wallet-history {
+  min-width: 0;
+}
+
+.curator-wallet-page h1,
+.curator-wallet-page h2,
+.curator-wallet-page h3,
+.curator-wallet-page p,
+.curator-wallet-page span,
+.curator-wallet-page strong {
+  overflow-wrap: anywhere;
+}
+
+/* HEADER */
+
+.curator-wallet-header {
+  flex-wrap: wrap;
+}
+
+.curator-wallet-brand {
+  min-width: 0;
+}
+
+/* FORM INPUTS */
+
+.curator-wallet-withdraw input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.curator-wallet-withdraw input:focus-visible {
+  outline: 2px solid #a17d39;
+  outline-offset: 2px;
+}
+
+/* TOUCH-FRIENDLY BUTTONS */
+
+.curator-wallet-submit,
+.curator-wallet-back {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+/* TABLE SCROLLING */
+
+.curator-wallet-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.curator-wallet-page a:focus-visible,
+.curator-wallet-page button:focus-visible {
+  outline: 2px solid #a17d39;
+  outline-offset: 3px;
+}
+
+/* MOBILE */
+
+@media (max-width: 520px) {
+  .curator-wallet-header {
+    gap: 12px;
+  }
+
+  .curator-wallet-container {
+    width: 92%;
+  }
+
+  .curator-wallet-hero h1 {
+    font-size: clamp(32px, 9vw, 42px);
+  }
+
+  .curator-wallet-balance-card,
+  .curator-wallet-stat {
+    min-height: 135px;
+    padding: 22px;
+  }
+
+  .curator-wallet-notice {
+    padding: 17px;
+  }
+
+  .curator-wallet-empty {
+    padding: 35px 12px;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 360px) {
+  .curator-wallet-header {
+    padding: 12px 4%;
+  }
+
+  .curator-wallet-brand {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+
+  .curator-wallet-back {
+    font-size: 10px;
+  }
+
+  .curator-wallet-container {
+    width: 94%;
+  }
+
+  .curator-wallet-withdraw,
+  .curator-wallet-information,
+  .curator-wallet-history {
+    padding: 19px 13px;
+  }
+
+  .curator-wallet-section-heading h2,
+  .curator-wallet-information h2 {
+    font-size: 21px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-wallet-page *,
+  .curator-wallet-page *::before,
+  .curator-wallet-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

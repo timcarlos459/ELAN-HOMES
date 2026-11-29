@@ -324,3 +324,111 @@
     transition: none !important;
   }
 }
+
+/* =========================================
+   FINAL MOBILE & ACCESSIBILITY IMPROVEMENTS
+========================================= */
+
+.curator-earnings-page,
+.curator-earnings-page * {
+  min-width: 0;
+}
+
+.curator-earnings-page h1,
+.curator-earnings-page h2,
+.curator-earnings-page h3,
+.curator-earnings-page p,
+.curator-earnings-page span,
+.curator-earnings-page strong,
+.curator-earnings-page small {
+  overflow-wrap: anywhere;
+}
+
+/* TABLE SCROLLING */
+
+.curator-earnings-table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.curator-earnings-table {
+  min-width: 650px;
+}
+
+/* TOUCH TARGETS */
+
+.curator-earnings-back,
+.curator-earnings-dashboard-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  touch-action: manipulation;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.curator-earnings-back:focus-visible,
+.curator-earnings-dashboard-link:focus-visible {
+  outline: 2px solid #a77932;
+  outline-offset: 4px;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .curator-earnings-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .curator-earnings-empty {
+    padding: 40px 15px;
+  }
+
+  .curator-earnings-table th,
+  .curator-earnings-table td {
+    padding: 13px 12px;
+    white-space: normal;
+  }
+
+  .curator-earnings-dashboard-link {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+
+@media (max-width: 380px) {
+  .curator-earnings-history {
+    padding: 18px 12px;
+  }
+
+  .curator-earnings-notice {
+    padding: 18px 15px;
+  }
+
+  .curator-earnings-support {
+    padding: 22px 14px;
+  }
+
+  .curator-earnings-section-heading h2 {
+    font-size: 20px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-earnings-page *,
+  .curator-earnings-page *::before,
+  .curator-earnings-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

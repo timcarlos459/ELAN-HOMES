@@ -3,10 +3,19 @@
 ========================================= */
 
 .curator-dashboard {
+  width: 100%;
   min-height: 75vh;
+  overflow-x: hidden;
   background: #f7f5f0;
   color: #171717;
   padding-bottom: 80px;
+  box-sizing: border-box;
+}
+
+.curator-dashboard *,
+.curator-dashboard *::before,
+.curator-dashboard *::after {
+  box-sizing: border-box;
 }
 
 /* HEADER */
@@ -28,12 +37,14 @@
   margin: 18px 0 12px;
   font-size: clamp(32px, 5vw, 52px);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .curator-dashboard-header p {
   max-width: 650px;
   color: #d0d0d0;
   line-height: 1.8;
+  margin-bottom: 0;
 }
 
 /* MAIN CONTENT */
@@ -41,6 +52,7 @@
 .curator-dashboard-content {
   width: min(1200px, 90%);
   margin: 45px auto;
+  min-width: 0;
 }
 
 /* WELCOME SECTION */
@@ -50,11 +62,16 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
+  min-width: 0;
   background: #fff;
   padding: 28px;
   border: 1px solid #e8e3d9;
   border-radius: 10px;
   margin-bottom: 30px;
+}
+
+.curator-dashboard-welcome > div {
+  min-width: 0;
 }
 
 .curator-account-label {
@@ -66,6 +83,7 @@
 
 .curator-dashboard-welcome h2 {
   margin: 10px 0;
+  overflow-wrap: anywhere;
 }
 
 .curator-dashboard-welcome p {
@@ -75,13 +93,19 @@
 }
 
 .curator-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
   background: #f5efe2;
   color: #886a34;
   padding: 10px 14px;
   border-radius: 30px;
   font-size: 12px;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .curator-status.approved {
@@ -108,6 +132,7 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 2px;
+  line-height: 1.6;
   margin-bottom: 14px;
 }
 
@@ -116,6 +141,7 @@
   font-size: clamp(22px, 3vw, 29px);
   line-height: 1.4;
   margin: 0 0 15px;
+  overflow-wrap: anywhere;
 }
 
 .curator-communication-notice p {
@@ -123,6 +149,7 @@
   font-size: 14px;
   line-height: 1.9;
   margin: 0 0 14px;
+  overflow-wrap: anywhere;
 }
 
 .curator-communication-notice p:last-child {
@@ -159,6 +186,7 @@
   font-size: clamp(22px, 3vw, 29px);
   line-height: 1.4;
   margin: 0 0 14px;
+  overflow-wrap: anywhere;
 }
 
 .curator-application-notice > p {
@@ -167,6 +195,7 @@
   font-size: 14px;
   line-height: 1.9;
   margin: 0 0 20px;
+  overflow-wrap: anywhere;
 }
 
 .curator-application-notice.approved {
@@ -187,6 +216,7 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.7px;
+  line-height: 1.7;
   text-decoration: none;
 }
 
@@ -207,11 +237,13 @@
 
 .curator-permissions > div {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+  min-width: 0;
   color: #555;
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .curator-permission-icon {
@@ -263,7 +295,9 @@
 .curator-section-heading h2 {
   color: #171717;
   font-size: clamp(23px, 3vw, 31px);
+  line-height: 1.35;
   margin: 0 0 12px;
+  overflow-wrap: anywhere;
 }
 
 .curator-section-heading p {
@@ -293,9 +327,10 @@
 .curator-approval-step {
   position: relative;
   display: grid;
-  grid-template-columns: 65px 1fr;
+  grid-template-columns: 65px minmax(0, 1fr);
   gap: 22px;
   padding: 0 0 35px;
+  min-width: 0;
 }
 
 .curator-approval-step:last-child {
@@ -333,6 +368,7 @@
   font-size: 16px;
   line-height: 1.5;
   margin: 4px 0 9px;
+  overflow-wrap: anywhere;
 }
 
 .curator-approval-step p {
@@ -341,6 +377,7 @@
   font-size: 13px;
   line-height: 1.8;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* =========================================
@@ -349,6 +386,7 @@
 
 .curator-dashboard-sections {
   margin-top: 40px;
+  min-width: 0;
 }
 
 .curator-dashboard-grid {
@@ -377,6 +415,7 @@
   margin: 0 0 12px;
   font-size: 18px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .curator-dashboard-card p {
@@ -386,15 +425,18 @@
   line-height: 1.7;
   font-size: 14px;
   margin: 0 0 15px;
+  overflow-wrap: anywhere;
 }
 
 .curator-dashboard-card > a {
   display: inline-block;
   margin-top: auto;
   padding-top: 10px;
+  padding-bottom: 4px;
   color: #a17d3e;
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.7;
   text-decoration: none;
 }
 
@@ -423,6 +465,7 @@
   color: #888;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.7;
 }
 
 /* REQUEST CLIENT AGREEMENT CARD */
@@ -463,18 +506,23 @@
 .curator-dashboard-support h2 {
   margin: 0 0 10px;
   color: #fff;
+  font-size: clamp(21px, 3vw, 26px);
+  line-height: 1.4;
 }
 
 .curator-dashboard-support p {
   color: #ccc;
   line-height: 1.7;
+  font-size: 14px;
 }
 
 .curator-dashboard-support a {
   display: inline-block;
   margin-top: 10px;
+  padding: 8px 0;
   color: #c6a15b;
   font-weight: 700;
+  line-height: 1.6;
   text-decoration: none;
 }
 
@@ -483,12 +531,39 @@
 }
 
 /* =========================================
+   KEYBOARD ACCESSIBILITY
+========================================= */
+
+.curator-dashboard a:focus-visible {
+  outline: 2px solid #b99654;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+/* =========================================
    TABLET RESPONSIVENESS
 ========================================= */
 
 @media (max-width: 900px) {
+  .curator-dashboard-header {
+    padding: 70px 6%;
+  }
+
+  .curator-dashboard-content {
+    width: 92%;
+  }
+
   .curator-dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .curator-dashboard-card {
+    padding: 24px;
+  }
+
+  .curator-approval-journey {
+    padding: 32px;
   }
 }
 
@@ -497,63 +572,218 @@
 ========================================= */
 
 @media (max-width: 600px) {
+  .curator-dashboard {
+    padding-bottom: 45px;
+  }
+
   .curator-dashboard-header {
-    padding: 65px 6%;
+    padding: 55px 6%;
+  }
+
+  .curator-dashboard-header h1 {
+    font-size: clamp(30px, 9vw, 40px);
+    margin-top: 15px;
+  }
+
+  .curator-dashboard-header p {
+    font-size: 14px;
+    line-height: 1.75;
   }
 
   .curator-dashboard-content {
     width: 90%;
-    margin: 30px auto;
+    margin: 25px auto;
   }
 
   .curator-dashboard-welcome {
     align-items: flex-start;
     flex-direction: column;
+    gap: 14px;
     padding: 22px;
   }
 
-  .curator-dashboard-grid {
-    grid-template-columns: 1fr;
+  .curator-dashboard-welcome h2 {
+    font-size: 21px;
+    line-height: 1.4;
   }
 
-  .curator-dashboard-card {
-    padding: 22px;
+  .curator-status {
+    align-self: flex-start;
+    white-space: normal;
   }
 
-  .curator-dashboard-card p {
-    min-height: auto;
-  }
-
-  .curator-application-notice,
-  .curator-approval-journey,
   .curator-communication-notice {
-    padding: 25px 22px;
+    padding: 25px 20px;
+    margin-bottom: 25px;
+  }
+
+  .curator-communication-notice h2 {
+    font-size: 22px;
+  }
+
+  .curator-communication-notice p {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .curator-application-notice {
+    padding: 27px 21px 25px 25px;
+    margin-bottom: 25px;
+  }
+
+  .curator-application-notice h2 {
+    font-size: 21px;
+  }
+
+  .curator-application-notice > p {
+    font-size: 13px;
+    line-height: 1.8;
   }
 
   .curator-permissions {
     grid-template-columns: 1fr;
+    gap: 14px;
+    padding-top: 18px;
+  }
+
+  .curator-permissions > div {
+    font-size: 13px;
+  }
+
+  .curator-approval-journey {
+    padding: 27px 21px;
+    margin-bottom: 28px;
+  }
+
+  .curator-section-heading {
+    margin-bottom: 23px;
+  }
+
+  .curator-section-heading h2 {
+    font-size: 23px;
   }
 
   .curator-approval-step {
-    grid-template-columns: 48px 1fr;
-    gap: 15px;
-    padding-bottom: 30px;
+    grid-template-columns: 43px minmax(0, 1fr);
+    gap: 13px;
+    padding-bottom: 28px;
   }
 
   .curator-approval-step > span {
-    width: 42px;
-    height: 42px;
-    font-size: 14px;
+    width: 40px;
+    height: 40px;
+    font-size: 13px;
   }
 
   .curator-approval-step:not(:last-child)::after {
-    left: 20px;
-    top: 42px;
+    left: 19px;
+    top: 40px;
+  }
+
+  .curator-approval-step h4 {
+    font-size: 14px;
+    margin-top: 2px;
+  }
+
+  .curator-approval-step p {
+    font-size: 12px;
+    line-height: 1.75;
+  }
+
+  .curator-dashboard-sections {
+    margin-top: 32px;
+  }
+
+  .curator-dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .curator-dashboard-card {
+    padding: 23px 21px;
+  }
+
+  .curator-dashboard-card h3 {
+    font-size: 17px;
+  }
+
+  .curator-dashboard-card p {
+    min-height: auto;
+    font-size: 13px;
+  }
+
+  .curator-dashboard-card > a {
+    min-height: 38px;
+    padding-top: 10px;
+  }
+
+  .curator-dashboard-support {
+    margin-top: 28px;
+    padding: 25px 21px;
+  }
+
+  .curator-dashboard-support h2 {
+    font-size: 22px;
+  }
+
+  .curator-dashboard-support p {
+    font-size: 13px;
+    line-height: 1.8;
   }
 }
 
 /* =========================================
-   ACCESSIBILITY
+   EXTRA SMALL PHONES
+========================================= */
+
+@media (max-width: 360px) {
+  .curator-dashboard-content {
+    width: 92%;
+  }
+
+  .curator-dashboard-header {
+    padding: 45px 5%;
+  }
+
+  .curator-dashboard-header h1 {
+    font-size: 29px;
+  }
+
+  .curator-dashboard-welcome,
+  .curator-dashboard-card {
+    padding: 19px;
+  }
+
+  .curator-communication-notice {
+    padding: 22px 17px;
+  }
+
+  .curator-application-notice {
+    padding: 24px 17px 22px 21px;
+  }
+
+  .curator-approval-journey {
+    padding: 23px 17px;
+  }
+
+  .curator-approval-step {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .curator-approval-step > span {
+    width: 36px;
+    height: 36px;
+  }
+
+  .curator-approval-step:not(:last-child)::after {
+    left: 17px;
+    top: 36px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
@@ -564,5 +794,123 @@
 
   .curator-dashboard-card:hover {
     transform: none;
+  }
+}
+
+/* =========================================
+   FINAL DASHBOARD MOBILE IMPROVEMENTS
+========================================= */
+
+/* Prevent long content from forcing horizontal scrolling */
+
+.curator-dashboard h1,
+.curator-dashboard h2,
+.curator-dashboard h3,
+.curator-dashboard h4,
+.curator-dashboard p,
+.curator-dashboard span,
+.curator-dashboard a {
+  overflow-wrap: anywhere;
+}
+
+.curator-dashboard-header,
+.curator-dashboard-welcome,
+.curator-communication-notice,
+.curator-application-notice,
+.curator-approval-journey,
+.curator-dashboard-card,
+.curator-dashboard-support {
+  min-width: 0;
+}
+
+/* Improve status badge wrapping */
+
+.curator-status {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Improve touch interaction */
+
+.curator-dashboard a {
+  touch-action: manipulation;
+}
+
+/* Tablet improvements */
+
+@media (max-width: 900px) {
+  .curator-dashboard-grid {
+    gap: 14px;
+  }
+
+  .curator-dashboard-card {
+    min-width: 0;
+  }
+}
+
+/* Mobile improvements */
+
+@media (max-width: 600px) {
+  .curator-dashboard-header {
+    overflow-wrap: anywhere;
+  }
+
+  .curator-dashboard-welcome {
+    width: 100%;
+  }
+
+  .curator-dashboard-card > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .curator-application-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .curator-dashboard-support a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Very small phones */
+
+@media (max-width: 360px) {
+  .curator-dashboard-content {
+    width: calc(100% - 24px);
+  }
+
+  .curator-dashboard-header h1 {
+    font-size: 28px;
+  }
+
+  .curator-dashboard-card h3 {
+    font-size: 16px;
+  }
+
+  .curator-dashboard-card p {
+    font-size: 12px;
+  }
+
+  .curator-status {
+    font-size: 11px;
+    padding: 9px 12px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-dashboard *,
+  .curator-dashboard *::before,
+  .curator-dashboard *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

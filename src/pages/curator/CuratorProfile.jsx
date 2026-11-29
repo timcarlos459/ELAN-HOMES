@@ -21,6 +21,16 @@ const initialFormData = {
   description: "",
 };
 
+const validStatuses = [
+  "not_submitted",
+  "draft",
+  "pending",
+  "under_review",
+  "approved",
+  "rejected",
+  "suspended",
+];
+
 function normalizeCategories(savedCategories) {
   if (!Array.isArray(savedCategories)) return [];
 
@@ -32,9 +42,27 @@ function normalizeCategories(savedCategories) {
       if (normalized === "properties") return "Properties";
       if (normalized === "stays") return "Stays";
 
-      return category;
+      return null;
     })
-    .filter((category) => categories.includes(category));
+    .filter((category) => category && categories.includes(category));
+}
+
+function readRegistry() {
+  try {
+    const saved = localStorage.getItem(CURATOR_REGISTRY_KEY);
+    const parsed = saved ? JSON.parse(saved) : [];
+
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (curator) =>
+            curator !== null &&
+            typeof curator === "object" &&
+            !Array.isArray(curator),
+        )
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function getSavedApplication() {
@@ -51,22 +79,31 @@ function getSavedApplication() {
     }
 
     const parsed = JSON.parse(saved);
-    const savedProfile = parsed.profile || {};
 
-    // Recover the ID from the registration record if necessary.
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid curator application data");
+    }
+
+    const savedProfile =
+      parsed.profile &&
+      typeof parsed.profile === "object" &&
+      !Array.isArray(parsed.profile)
+        ? parsed.profile
+        : {};
+
     let curatorId = parsed.curatorId || savedProfile.curatorId || "";
 
-    if (!curatorId && savedProfile.email) {
-      const registry = JSON.parse(
-        localStorage.getItem(CURATOR_REGISTRY_KEY) || "[]",
-      );
+    const savedEmail = String(savedProfile.email || "")
+      .trim()
+      .toLowerCase();
 
-      const matchingCurator = Array.isArray(registry)
-        ? registry.find(
-            (curator) =>
-              curator.email?.toLowerCase() === savedProfile.email.toLowerCase(),
-          )
-        : null;
+    if (!curatorId && savedEmail) {
+      const matchingCurator = readRegistry().find(
+        (curator) =>
+          String(curator.email || "")
+            .trim()
+            .toLowerCase() === savedEmail,
+      );
 
       curatorId = matchingCurator?.curatorId || "";
     }
@@ -76,10 +113,17 @@ function getSavedApplication() {
       savedProfile.curatorName ||
       `${savedProfile.firstName || ""} ${savedProfile.lastName || ""}`.trim();
 
+    const savedStatus = String(parsed.status || "not_submitted").toLowerCase();
+
+    const status = validStatuses.includes(savedStatus)
+      ? savedStatus
+      : "not_submitted";
+
     return {
       ...parsed,
       curatorId,
       curatorName,
+      status,
       profile: {
         ...initialFormData,
         ...savedProfile,
@@ -99,14 +143,18 @@ function getSavedApplication() {
 }
 
 function updateCuratorRegistry(application) {
-  try {
-    if (!application.curatorId) return;
+  if (!application.curatorId) return false;
 
-    const saved = JSON.parse(
-      localStorage.getItem(CURATOR_REGISTRY_KEY) || "[]",
+  try {
+    const saved = readRegistry();
+
+    const matchingCurator = saved.some(
+      (curator) => curator.curatorId === application.curatorId,
     );
 
-    if (!Array.isArray(saved)) return;
+    if (!matchingCurator) {
+      return false;
+    }
 
     const updatedRegistry = saved.map((curator) => {
       if (curator.curatorId !== application.curatorId) {
@@ -124,14 +172,20 @@ function updateCuratorRegistry(application) {
     });
 
     localStorage.setItem(CURATOR_REGISTRY_KEY, JSON.stringify(updatedRegistry));
+
+    return true;
   } catch (error) {
     console.error("Unable to update curator registry:", error);
+    return false;
   }
+}
+
+function notifyDashboard() {
+  window.dispatchEvent(new Event("elanCuratorApplicationUpdated"));
 }
 
 function CuratorProfile() {
   const [application, setApplication] = useState(getSavedApplication);
-
   const [formData, setFormData] = useState(application.profile);
 
   const [message, setMessage] = useState("");
@@ -189,6 +243,12 @@ function CuratorProfile() {
       }
     }
 
+    const email = String(formData.email).trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return "Please enter a valid email address.";
+    }
+
     if (formData.categories.length === 0) {
       return "Please select at least one listing category.";
     }
@@ -200,11 +260,64 @@ function CuratorProfile() {
     return "";
   }
 
+  function createUpdatedApplication(status) {
+    const curatorName =
+      `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
+
+    return {
+      ...application,
+      curatorId: application.curatorId,
+      curatorName,
+      profile: {
+        ...formData,
+        email: formData.email.trim(),
+        curatorId: application.curatorId,
+        curatorName,
+        categories: normalizeCategories(formData.categories),
+      },
+      status,
+      updatedAt: new Date().toISOString(),
+      ...(status === "pending"
+        ? { submittedAt: new Date().toISOString() }
+        : {}),
+    };
+  }
+
+  function saveApplication(updatedApplication, successMessage) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedApplication));
+
+      const registryUpdated = updateCuratorRegistry(updatedApplication);
+
+      setApplication(updatedApplication);
+      setFormData(updatedApplication.profile);
+
+      notifyDashboard();
+
+      setMessage(
+        registryUpdated
+          ? successMessage
+          : `${successMessage} Your local application was saved, but the curator registry could not be updated. Backend synchronization will be required.`,
+      );
+
+      setMessageType("success");
+    } catch (error) {
+      console.error("Unable to save curator application:", error);
+
+      setMessage(
+        "Unable to save your application. Please check your browser storage and try again.",
+      );
+
+      setMessageType("error");
+    }
+  }
+
   function saveDraft() {
     if (isSubmitted) {
       setMessage(
         "Your application has already been submitted. Contact ÉLAN HOMES if you need to update it.",
       );
+
       setMessageType("error");
       return;
     }
@@ -213,42 +326,17 @@ function CuratorProfile() {
       setMessage(
         "Your Curator ID could not be found. Please complete curator registration first.",
       );
+
       setMessageType("error");
       return;
     }
 
-    try {
-      const curatorName =
-        `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
+    const updatedApplication = createUpdatedApplication("draft");
 
-      const updatedApplication = {
-        ...application,
-        curatorId: application.curatorId,
-        curatorName,
-        profile: {
-          ...formData,
-          curatorId: application.curatorId,
-          curatorName,
-        },
-        status: "draft",
-        updatedAt: new Date().toISOString(),
-      };
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedApplication));
-
-      updateCuratorRegistry(updatedApplication);
-
-      setApplication(updatedApplication);
-
-      setMessage(
-        "Your profile draft has been saved in this browser. Your Curator ID has been preserved. It has not been submitted to ÉLAN HOMES.",
-      );
-
-      setMessageType("success");
-    } catch {
-      setMessage("Unable to save your draft. Please try again.");
-      setMessageType("error");
-    }
+    saveApplication(
+      updatedApplication,
+      "Your profile draft has been saved in this browser. Your Curator ID has been preserved. It has not been submitted to ÉLAN HOMES.",
+    );
   }
 
   function handleSubmit(event) {
@@ -258,6 +346,7 @@ function CuratorProfile() {
       setMessage(
         "An application has already been submitted. Please contact ÉLAN HOMES if you need to update it.",
       );
+
       setMessageType("error");
       return;
     }
@@ -270,38 +359,12 @@ function CuratorProfile() {
       return;
     }
 
-    try {
-      const curatorName =
-        `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
+    const updatedApplication = createUpdatedApplication("pending");
 
-      const updatedApplication = {
-        ...application,
-        curatorId: application.curatorId,
-        curatorName,
-        profile: {
-          ...formData,
-          curatorId: application.curatorId,
-          curatorName,
-        },
-        status: "pending",
-        submittedAt: new Date().toISOString(),
-      };
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedApplication));
-
-      updateCuratorRegistry(updatedApplication);
-
-      setApplication(updatedApplication);
-
-      setMessage(
-        "Your application has been submitted in this browser demonstration. Your Curator ID has been preserved and your dashboard will show the pending status. This is not yet a live submission to ÉLAN HOMES.",
-      );
-
-      setMessageType("success");
-    } catch {
-      setMessage("Unable to submit your application. Please try again.");
-      setMessageType("error");
-    }
+    saveApplication(
+      updatedApplication,
+      "Your application has been submitted in this browser demonstration. Your Curator ID has been preserved and your dashboard will show the pending status. This is not yet a live submission to ÉLAN HOMES.",
+    );
   }
 
   return (
@@ -314,25 +377,28 @@ function CuratorProfile() {
 
       <section className="curator-profile-header">
         <span>ÉLAN HOMES PARTNER PORTAL</span>
+
         <h1>Curator Profile</h1>
+
         <p>
           Tell us about yourself and the property or accommodation services you
           provide.
         </p>
+
         <Link to="/curator">← Back to Dashboard</Link>
       </section>
 
       <section className="curator-profile-container">
         <div className="curator-profile-intro">
           <span>YOUR INFORMATION</span>
+
           <h2>Build your curator profile</h2>
+
           <p>
             Complete your information to help ÉLAN HOMES understand your
             business, operating locations and listing categories.
           </p>
         </div>
-
-        {/* CURATOR ID */}
 
         <div className="curator-form-section">
           <h3>Your ÉLAN HOMES Curator ID</h3>
@@ -358,7 +424,7 @@ function CuratorProfile() {
         {isSubmitted && (
           <div className="curator-profile-message success" role="status">
             Your application has already been submitted. Your current
-            application status is: {application.status.replace("_", " ")}.
+            application status is: {application.status.replace(/_/g, " ")}.
             Contact ÉLAN HOMES if you need to update your information.
           </div>
         )}
@@ -371,6 +437,7 @@ function CuratorProfile() {
               <div className="curator-form-grid">
                 <div className="curator-form-group">
                   <label htmlFor="firstName">First Name</label>
+
                   <input
                     id="firstName"
                     name="firstName"
@@ -383,6 +450,7 @@ function CuratorProfile() {
 
                 <div className="curator-form-group">
                   <label htmlFor="lastName">Last Name</label>
+
                   <input
                     id="lastName"
                     name="lastName"
@@ -395,6 +463,7 @@ function CuratorProfile() {
 
                 <div className="curator-form-group">
                   <label htmlFor="email">Email Address</label>
+
                   <input
                     id="email"
                     name="email"
@@ -408,6 +477,7 @@ function CuratorProfile() {
 
                 <div className="curator-form-group">
                   <label htmlFor="phone">Phone Number</label>
+
                   <input
                     id="phone"
                     name="phone"
@@ -427,6 +497,7 @@ function CuratorProfile() {
               <div className="curator-form-grid">
                 <div className="curator-form-group">
                   <label htmlFor="businessName">Business / Agency Name</label>
+
                   <input
                     id="businessName"
                     name="businessName"
@@ -438,6 +509,7 @@ function CuratorProfile() {
 
                 <div className="curator-form-group">
                   <label htmlFor="businessType">Business Type</label>
+
                   <select
                     id="businessType"
                     name="businessType"
@@ -465,6 +537,7 @@ function CuratorProfile() {
               <div className="curator-form-grid">
                 <div className="curator-form-group">
                   <label htmlFor="county">County</label>
+
                   <input
                     id="county"
                     name="county"
@@ -477,6 +550,7 @@ function CuratorProfile() {
 
                 <div className="curator-form-group">
                   <label htmlFor="town">Town / Area</label>
+
                   <input
                     id="town"
                     name="town"
@@ -491,6 +565,7 @@ function CuratorProfile() {
 
             <div className="curator-form-section">
               <h3>Listing Categories</h3>
+
               <p className="curator-form-description">
                 Select all categories you intend to manage.
               </p>
@@ -503,6 +578,7 @@ function CuratorProfile() {
                       checked={formData.categories.includes(category)}
                       onChange={() => handleCategoryChange(category)}
                     />
+
                     <span>{category}</span>
                   </label>
                 ))}

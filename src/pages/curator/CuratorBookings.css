@@ -620,3 +620,200 @@
     transition: none;
   }
 }
+
+/* =========================================
+   EXTRA MOBILE RESPONSIVENESS & ACCESSIBILITY
+========================================= */
+
+.curator-bookings-page,
+.curator-bookings-page * {
+  box-sizing: border-box;
+}
+
+.curator-bookings-container,
+.curator-bookings-header,
+.curator-booking-card,
+.curator-booking-modal,
+.curator-booking-details > div {
+  min-width: 0;
+}
+
+.curator-bookings-page h1,
+.curator-bookings-page h2,
+.curator-bookings-page h3,
+.curator-bookings-page p,
+.curator-bookings-page span,
+.curator-bookings-page strong,
+.curator-bookings-page small {
+  overflow-wrap: anywhere;
+}
+
+/* HEADER */
+
+.curator-bookings-header {
+  flex-wrap: wrap;
+}
+
+.curator-bookings-header > span {
+  min-width: 0;
+}
+
+.curator-bookings-back {
+  flex-shrink: 0;
+}
+
+/* SUMMARY CARDS */
+
+.curator-bookings-summary > div {
+  min-width: 0;
+}
+
+/* FILTER BUTTONS */
+
+.curator-bookings-filters button {
+  min-height: 42px;
+  touch-action: manipulation;
+}
+
+/* BOOKING CARDS */
+
+.curator-booking-reference {
+  overflow-wrap: anywhere;
+}
+
+.curator-booking-status {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.curator-booking-details strong {
+  overflow-wrap: anywhere;
+}
+
+/* ACTION BUTTONS */
+
+.curator-booking-action,
+.curator-booking-submit {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+/* MODAL */
+
+.curator-booking-modal {
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+
+.curator-booking-modal textarea {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.curator-booking-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.curator-bookings-back:focus-visible,
+.curator-bookings-filters button:focus-visible,
+.curator-booking-action:focus-visible,
+.curator-booking-submit:focus-visible,
+.curator-booking-modal-close:focus-visible {
+  outline: 2px solid #b8954b;
+  outline-offset: 3px;
+}
+
+.curator-booking-modal textarea:focus-visible {
+  outline: 2px solid #b8954b;
+  outline-offset: 2px;
+}
+
+/* SMALL TABLETS AND PHONES */
+
+@media (max-width: 600px) {
+  .curator-bookings-header {
+    gap: 12px;
+    padding: 12px 5%;
+  }
+
+  .curator-bookings-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .curator-bookings-notice {
+    padding: 17px;
+  }
+
+  .curator-bookings-empty {
+    padding: 42px 17px;
+  }
+
+  .curator-booking-modal-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .curator-booking-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin: auto 0;
+    padding: 27px 18px;
+  }
+}
+
+/* VERY SMALL PHONES */
+
+@media (max-width: 380px) {
+  .curator-bookings-header {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    padding: 14px 5%;
+  }
+
+  .curator-bookings-container {
+    width: 92%;
+  }
+
+  .curator-bookings-hero h1 {
+    font-size: 29px;
+  }
+
+  .curator-booking-card {
+    padding: 16px;
+  }
+
+  .curator-bookings-filters button {
+    flex: 1 1 auto;
+    padding: 10px 11px;
+  }
+
+  .curator-booking-modal {
+    padding: 25px 14px;
+  }
+
+  .curator-booking-modal h2 {
+    font-size: 20px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .curator-bookings-page *,
+  .curator-bookings-page *::before,
+  .curator-bookings-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

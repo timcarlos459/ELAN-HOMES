@@ -14,8 +14,8 @@ const formatCurrency = (amount) =>
 
 const readStorage = (key) => {
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    return saved;
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : null;
   } catch {
     return null;
   }
@@ -23,15 +23,32 @@ const readStorage = (key) => {
 
 const readWithdrawals = () => {
   const saved = readStorage(WITHDRAWALS_KEY);
-  return Array.isArray(saved) ? saved : [];
+
+  return Array.isArray(saved)
+    ? saved.filter(
+        (item) =>
+          item !== null && typeof item === "object" && !Array.isArray(item),
+      )
+    : [];
 };
 
 const readEarnings = () => {
   const saved = readStorage(EARNINGS_KEY);
 
   return {
-    transactions: Array.isArray(saved?.transactions) ? saved.transactions : [],
+    transactions: Array.isArray(saved?.transactions)
+      ? saved.transactions.filter(
+          (item) =>
+            item !== null && typeof item === "object" && !Array.isArray(item),
+        )
+      : [],
   };
+};
+
+const getValidAmount = (amount) => {
+  const value = Number(amount);
+
+  return Number.isFinite(value) && value > 0 ? value : 0;
 };
 
 const formatDate = (date) => {
@@ -51,7 +68,7 @@ const formatDate = (date) => {
 };
 
 const getStatusClass = (status) => {
-  switch (status?.toLowerCase()) {
+  switch (String(status || "").toLowerCase()) {
     case "paid":
       return "paid";
     case "processing":
@@ -92,37 +109,39 @@ function CuratorWallet() {
     };
   }, []);
 
-  // Calculate commission balances from the shared earnings records.
+  // Calculate commission balances from the earnings records.
   const pendingEarnings = earnings.transactions.reduce((total, transaction) => {
-    return (transaction.status || "").toLowerCase() === "pending"
-      ? total + (Number(transaction.amount) || 0)
+    const status = String(transaction.status || "").toLowerCase();
+
+    return status === "pending"
+      ? total + getValidAmount(transaction.amount)
       : total;
   }, 0);
 
   const confirmedEarnings = earnings.transactions.reduce(
     (total, transaction) => {
-      const status = (transaction.status || "").toLowerCase();
+      const status = String(transaction.status || "").toLowerCase();
 
       return status === "confirmed" || status === "available"
-        ? total + (Number(transaction.amount) || 0)
+        ? total + getValidAmount(transaction.amount)
         : total;
     },
     0,
   );
 
   const totalWithdrawn = withdrawals.reduce((total, withdrawal) => {
-    return (withdrawal.status || "").toLowerCase() === "paid"
-      ? total + (Number(withdrawal.amount) || 0)
+    return String(withdrawal.status || "").toLowerCase() === "paid"
+      ? total + getValidAmount(withdrawal.amount)
       : total;
   }, 0);
 
   // Requested and processing withdrawals reserve funds.
-  // Failed and rejected requests release the reserved funds.
+  // Failed and rejected requests release reserved funds.
   const reservedWithdrawals = withdrawals.reduce((total, withdrawal) => {
-    const status = (withdrawal.status || "").toLowerCase();
+    const status = String(withdrawal.status || "").toLowerCase();
 
     return status === "requested" || status === "processing"
-      ? total + (Number(withdrawal.amount) || 0)
+      ? total + getValidAmount(withdrawal.amount)
       : total;
   }, 0);
 
@@ -133,6 +152,7 @@ function CuratorWallet() {
 
   const handleWithdrawalRequest = (event) => {
     event.preventDefault();
+
     setMessage("");
     setMessageType("error");
 
@@ -144,8 +164,12 @@ function CuratorWallet() {
       return;
     }
 
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setMessage("Enter a valid withdrawal amount.");
+    if (
+      !Number.isFinite(numericAmount) ||
+      numericAmount <= 0 ||
+      !Number.isInteger(numericAmount)
+    ) {
+      setMessage("Enter a valid whole-number withdrawal amount.");
       return;
     }
 
@@ -155,7 +179,7 @@ function CuratorWallet() {
     }
 
     const request = {
-      id: `ELW-${Date.now()}`,
+      id: `ELW-${crypto.randomUUID()}`,
       phone: cleanedPhone,
       amount: numericAmount,
       status: "Requested",
@@ -229,6 +253,7 @@ function CuratorWallet() {
 
         <div className="curator-wallet-notice">
           <strong>Connected earnings preview</strong>
+
           <p>
             Wallet balances are calculated from the commission records on your
             Earnings page and your withdrawal history. These are browser-based
@@ -242,6 +267,7 @@ function CuratorWallet() {
             <div className="curator-wallet-section-heading">
               <span>MPESA PAYOUT</span>
               <h2>Request a Withdrawal</h2>
+
               <p>
                 Withdraw eligible commission earnings to your registered M-Pesa
                 number.
@@ -279,6 +305,7 @@ function CuratorWallet() {
                 <div
                   className={`curator-wallet-message ${messageType}`}
                   role="status"
+                  aria-live="polite"
                 >
                   {message}
                 </div>
@@ -305,6 +332,7 @@ function CuratorWallet() {
 
             <div className="curator-wallet-step">
               <span>01</span>
+
               <div>
                 <h3>Earn Commission</h3>
                 <p>
@@ -316,6 +344,7 @@ function CuratorWallet() {
 
             <div className="curator-wallet-step">
               <span>02</span>
+
               <div>
                 <h3>Balance Confirmation</h3>
                 <p>
@@ -327,6 +356,7 @@ function CuratorWallet() {
 
             <div className="curator-wallet-step">
               <span>03</span>
+
               <div>
                 <h3>Receive M-Pesa Payment</h3>
                 <p>
@@ -342,6 +372,7 @@ function CuratorWallet() {
           <div className="curator-wallet-section-heading">
             <span>TRANSACTION RECORDS</span>
             <h2>Withdrawal History</h2>
+
             <p>
               Review your M-Pesa withdrawal requests and their payment status.
             </p>
@@ -350,7 +381,9 @@ function CuratorWallet() {
           {withdrawals.length === 0 ? (
             <div className="curator-wallet-empty">
               <div className="curator-wallet-empty-icon">KSh</div>
+
               <h3>No withdrawals yet</h3>
+
               <p>
                 Your M-Pesa withdrawal requests and payment records will appear
                 here.
@@ -371,11 +404,14 @@ function CuratorWallet() {
                 </thead>
 
                 <tbody>
-                  {withdrawals.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.id}</td>
-                      <td>{item.phone}</td>
+                  {withdrawals.map((item, index) => (
+                    <tr
+                      key={item.id || item.reference || `withdrawal-${index}`}
+                    >
+                      <td>{item.id || item.reference || "—"}</td>
+                      <td>{item.phone || "—"}</td>
                       <td>{formatCurrency(item.amount)}</td>
+
                       <td>
                         <span
                           className={`curator-wallet-status ${getStatusClass(
@@ -385,6 +421,7 @@ function CuratorWallet() {
                           {item.status || "Requested"}
                         </span>
                       </td>
+
                       <td>{item.receiptNumber || "—"}</td>
                       <td>{formatDate(item.date)}</td>
                     </tr>

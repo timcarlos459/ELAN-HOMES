@@ -1,14 +1,47 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import "./Navbar.css";
+
+const CURATOR_REGISTRY_KEY = "elanCurators";
+const CURRENT_USER_KEY = "elanCurrentUser";
+
+const getSignedInCurator = () => {
+  try {
+    const currentUser = JSON.parse(
+      localStorage.getItem(CURRENT_USER_KEY) || "null",
+    );
+
+    const savedCurators = JSON.parse(
+      localStorage.getItem(CURATOR_REGISTRY_KEY) || "[]",
+    );
+
+    if (
+      !currentUser ||
+      currentUser.accountType !== "curator" ||
+      !currentUser.email ||
+      !Array.isArray(savedCurators)
+    ) {
+      return false;
+    }
+
+    return savedCurators.some(
+      (curator) =>
+        curator.email?.toLowerCase() === currentUser.email.toLowerCase(),
+    );
+  } catch {
+    return false;
+  }
+};
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [desktopAccountOpen, setDesktopAccountOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
+  const [isCurator, setIsCurator] = useState(false);
 
   const navbarRef = useRef(null);
+  const location = useLocation();
 
   const closeMenus = () => {
     setMenuOpen(false);
@@ -41,6 +74,26 @@ export default function Navbar() {
     setDestinationOpen(false);
     setDesktopAccountOpen(false);
   };
+
+  // Check the signed-in account whenever the page changes.
+  useEffect(() => {
+    const checkCuratorAccess = () => {
+      setIsCurator(getSignedInCurator());
+    };
+
+    checkCuratorAccess();
+
+    // Listen for authentication changes from other tabs.
+    window.addEventListener("storage", checkCuratorAccess);
+
+    // Listen for authentication changes in this tab.
+    window.addEventListener("elan-auth-change", checkCuratorAccess);
+
+    return () => {
+      window.removeEventListener("storage", checkCuratorAccess);
+      window.removeEventListener("elan-auth-change", checkCuratorAccess);
+    };
+  }, [location.pathname]);
 
   // Close menus when clicking outside the navbar.
   useEffect(() => {
@@ -234,6 +287,12 @@ export default function Navbar() {
                 <Link to="/bookings" onClick={closeMenus}>
                   My Bookings
                 </Link>
+
+                {isCurator && (
+                  <Link to="/curator" onClick={closeMenus}>
+                    Curator Portal
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -302,6 +361,16 @@ export default function Navbar() {
                 <Link to="/bookings" onClick={closeMenus}>
                   My Bookings
                 </Link>
+
+                {isCurator && (
+                  <>
+                    <div className="dropdown-divider" />
+
+                    <Link to="/curator" onClick={closeMenus}>
+                      Curator Portal
+                    </Link>
+                  </>
+                )}
               </div>
             )}
           </div>

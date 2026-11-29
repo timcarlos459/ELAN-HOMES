@@ -37,17 +37,22 @@ const transactionOptions = {
   ],
 };
 
-// STORAGE
 function getSavedRequests() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(saved) ? saved : [];
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const parsed = saved ? JSON.parse(saved) : [];
+
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (item) =>
+            item !== null && typeof item === "object" && !Array.isArray(item),
+        )
+      : [];
   } catch {
     return [];
   }
 }
 
-// FORMAT DATE
 function formatDate(date) {
   if (!date) return "Date unavailable";
 
@@ -66,7 +71,6 @@ function formatDate(date) {
   });
 }
 
-// FORMAT AMOUNT
 function formatAmount(amount) {
   if (amount === "" || amount === null || amount === undefined) {
     return "Not provided";
@@ -74,16 +78,18 @@ function formatAmount(amount) {
 
   const number = Number(amount);
 
-  if (!Number.isFinite(number)) {
+  if (!Number.isFinite(number) || number < 0) {
     return "Not provided";
   }
 
   return `KSh ${number.toLocaleString("en-KE")}`;
 }
 
-// CATEGORY DETAILS
 function getCategoryDetails(request) {
-  const details = request.categoryDetails || {};
+  const details =
+    request.categoryDetails && typeof request.categoryDetails === "object"
+      ? request.categoryDetails
+      : {};
 
   if (request.category === "Land") {
     return [
@@ -105,6 +111,12 @@ function getCategoryDetails(request) {
     ["Guests", details.guestCount],
     ["Units", details.unitCount],
   ];
+}
+
+function getRequestStatus(status) {
+  const normalized = String(status || "Submitted").trim();
+
+  return normalized || "Submitted";
 }
 
 function CuratorAgreementRequests() {
@@ -134,17 +146,17 @@ function CuratorAgreementRequests() {
 
   // REQUEST TRACKING
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
   const [requests, setRequests] = useState(getSavedRequests);
   const [expandedRequest, setExpandedRequest] = useState(null);
 
-  // CHANGE CATEGORY
   const changeCategory = (newCategory) => {
     setCategory(newCategory);
     setTransactionType(transactionOptions[newCategory][0].value);
     setMessage("");
+    setMessageType("");
   };
 
-  // RESET FORM
   const resetForm = () => {
     setListingReference("");
     setListingTitle("");
@@ -165,9 +177,11 @@ function CuratorAgreementRequests() {
     setUnitCount("");
   };
 
-  // SUBMIT REQUEST
   const handleSubmit = (event) => {
     event.preventDefault();
+
+    setMessage("");
+    setMessageType("error");
 
     const numericAmount = amount === "" ? "" : Number(amount);
 
@@ -190,19 +204,25 @@ function CuratorAgreementRequests() {
         return;
       }
 
-      if (guestCount && Number(guestCount) < 1) {
-        setMessage("Guest count must be at least one.");
+      if (
+        guestCount &&
+        (!Number.isInteger(Number(guestCount)) || Number(guestCount) < 1)
+      ) {
+        setMessage("Guest count must be a positive whole number.");
         return;
       }
 
-      if (unitCount && Number(unitCount) < 1) {
-        setMessage("Unit count must be at least one.");
+      if (
+        unitCount &&
+        (!Number.isInteger(Number(unitCount)) || Number(unitCount) < 1)
+      ) {
+        setMessage("Unit count must be a positive whole number.");
         return;
       }
     }
 
     const newRequest = {
-      id: `EAR-${Date.now()}`,
+      id: `EAR-${crypto.randomUUID()}`,
       category,
       listingReference: listingReference.trim(),
       listingTitle: listingTitle.trim(),
@@ -215,7 +235,7 @@ function CuratorAgreementRequests() {
       categoryDetails:
         category === "Land"
           ? {
-              plotSize,
+              plotSize: plotSize.trim(),
               tenure,
             }
           : category === "Properties"
@@ -241,17 +261,26 @@ function CuratorAgreementRequests() {
 
       setRequests(updatedRequests);
       resetForm();
-      setMessage("Your agreement request has been saved successfully.");
-      setExpandedRequest(null);
-    } catch {
+
       setMessage(
-        "The request could not be saved. Please check your browser storage.",
+        "Your agreement request has been saved successfully in this browser.",
       );
+
+      setMessageType("success");
+      setExpandedRequest(null);
+    } catch (error) {
+      console.error("Unable to save agreement request:", error);
+
+      setMessage(
+        "The request could not be saved. Please check your browser storage and try again.",
+      );
+
+      setMessageType("error");
     }
   };
 
   const submittedCount = requests.filter(
-    (item) => item.status === "Submitted",
+    (item) => String(item.status || "Submitted").toLowerCase() === "submitted",
   ).length;
 
   return (
@@ -262,7 +291,6 @@ function CuratorAgreementRequests() {
         noindex={true}
       />
 
-      {/* HEADER */}
       <header className="agreement-requests-header">
         <span>ÉLAN HOMES PARTNER PORTAL</span>
 
@@ -279,7 +307,6 @@ function CuratorAgreementRequests() {
           ← Back to Dashboard
         </Link>
 
-        {/* INTRODUCTION */}
         <section className="agreement-request-intro">
           <span>AGREEMENT MANAGEMENT</span>
 
@@ -292,7 +319,6 @@ function CuratorAgreementRequests() {
           </p>
         </section>
 
-        {/* CATEGORY SELECTOR */}
         <div className="agreement-category-grid">
           {categories.map((item) => (
             <button
@@ -312,7 +338,6 @@ function CuratorAgreementRequests() {
           ))}
         </div>
 
-        {/* REQUEST FORM */}
         <form className="agreement-request-form" onSubmit={handleSubmit}>
           <div className="agreement-form-heading">
             <span>NEW REQUEST</span>
@@ -408,7 +433,6 @@ function CuratorAgreementRequests() {
             </div>
           </div>
 
-          {/* LAND DETAILS */}
           {category === "Land" && (
             <>
               <div className="agreement-form-heading">
@@ -446,7 +470,6 @@ function CuratorAgreementRequests() {
             </>
           )}
 
-          {/* PROPERTY DETAILS */}
           {category === "Properties" && (
             <>
               <div className="agreement-form-heading">
@@ -492,7 +515,6 @@ function CuratorAgreementRequests() {
             </>
           )}
 
-          {/* STAY DETAILS */}
           {category === "Stays" && (
             <>
               <div className="agreement-form-heading">
@@ -554,7 +576,6 @@ function CuratorAgreementRequests() {
             </>
           )}
 
-          {/* ADDITIONAL INFORMATION */}
           <div className="agreement-form-field full-width">
             <label htmlFor="transactionDetails">
               Additional Transaction Details
@@ -569,7 +590,6 @@ function CuratorAgreementRequests() {
             />
           </div>
 
-          {/* COMMUNICATION POLICY */}
           <div className="agreement-request-policy">
             <strong>ÉLAN HOMES Communication Policy</strong>
 
@@ -581,10 +601,9 @@ function CuratorAgreementRequests() {
             </p>
           </div>
 
-          {/* FEEDBACK */}
           {message && (
             <div
-              className="agreement-request-message"
+              className={`agreement-request-message ${messageType}`}
               role="status"
               aria-live="polite"
             >
@@ -602,7 +621,6 @@ function CuratorAgreementRequests() {
           </p>
         </form>
 
-        {/* REQUEST TRACKING */}
         <section className="agreement-request-history">
           <div>
             <span>REQUEST TRACKING</span>
@@ -615,7 +633,6 @@ function CuratorAgreementRequests() {
             </p>
           </div>
 
-          {/* TRACKING SUMMARY */}
           <div className="agreement-tracking-summary">
             <div>
               <strong>{requests.length}</strong>
@@ -633,7 +650,6 @@ function CuratorAgreementRequests() {
             </div>
           </div>
 
-          {/* EMPTY STATE */}
           {requests.length === 0 ? (
             <div className="agreement-empty-state">
               <h3>No requests yet</h3>
@@ -642,30 +658,34 @@ function CuratorAgreementRequests() {
             </div>
           ) : (
             <div className="agreement-request-list">
-              {requests.map((request) => {
-                const isExpanded = expandedRequest === request.id;
+              {requests.map((request, index) => {
+                const requestId = request.id || `agreement-request-${index}`;
+
+                const isExpanded = expandedRequest === requestId;
 
                 const categoryDetails = getCategoryDetails(request);
 
                 return (
-                  <article className="agreement-request-item" key={request.id}>
+                  <article className="agreement-request-item" key={requestId}>
                     <div className="agreement-request-main">
-                      <span>{request.category}</span>
+                      <span>{request.category || "Other"}</span>
 
-                      <h3>{request.listingTitle}</h3>
+                      <h3>{request.listingTitle || "Untitled listing"}</h3>
 
-                      <p>{request.location}</p>
+                      <p>{request.location || "Location unavailable"}</p>
 
-                      <small>Reference: {request.id}</small>
+                      <small>Reference: {request.id || "Not assigned"}</small>
 
-                      <p>Transaction: {request.transactionType}</p>
+                      <p>
+                        Transaction: {request.transactionType || "Not provided"}
+                      </p>
 
                       <small>Submitted: {formatDate(request.createdAt)}</small>
                     </div>
 
                     <div className="agreement-request-side">
                       <div className="agreement-request-status">
-                        {request.status || "Submitted"}
+                        {getRequestStatus(request.status)}
                       </div>
 
                       <button
@@ -673,14 +693,13 @@ function CuratorAgreementRequests() {
                         className="agreement-view-details"
                         aria-expanded={isExpanded}
                         onClick={() =>
-                          setExpandedRequest(isExpanded ? null : request.id)
+                          setExpandedRequest(isExpanded ? null : requestId)
                         }
                       >
                         {isExpanded ? "Hide details ↑" : "View details →"}
                       </button>
                     </div>
 
-                    {/* EXPANDED DETAILS */}
                     {isExpanded && (
                       <div className="agreement-request-expanded">
                         <h4>Request Information</h4>
@@ -722,7 +741,7 @@ function CuratorAgreementRequests() {
 
                         <div className="agreement-tracking-note">
                           <strong>
-                            Current stage: {request.status || "Submitted"}
+                            Current stage: {getRequestStatus(request.status)}
                           </strong>
 
                           <p>

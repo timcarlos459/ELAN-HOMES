@@ -9,7 +9,13 @@ function readStorage(key) {
   try {
     const saved = localStorage.getItem(key);
     const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
+
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (item) =>
+            item !== null && typeof item === "object" && !Array.isArray(item),
+        )
+      : [];
   } catch {
     return [];
   }
@@ -25,6 +31,10 @@ function CuratorEnquiries() {
 
   useEffect(() => {
     document.title = "Curator Enquiries | ÉLAN HOMES";
+
+    return () => {
+      document.title = "ÉLAN HOMES";
+    };
   }, []);
 
   const filters = ["All", "New", "In Progress", "Responded", "Closed"];
@@ -34,7 +44,8 @@ function CuratorEnquiries() {
       ? enquiries
       : enquiries.filter(
           (item) =>
-            (item.status || "New").toLowerCase() === activeFilter.toLowerCase(),
+            String(item.status || "New").toLowerCase() ===
+            activeFilter.toLowerCase(),
         );
 
   function getResponse(enquiryId) {
@@ -49,8 +60,11 @@ function CuratorEnquiries() {
     if (!selectedEnquiry || !responseText.trim()) return;
 
     const enquiryId = selectedEnquiry.id;
+
+    if (enquiryId === undefined || enquiryId === null) return;
+
     const newResponse = {
-      id: `EER-${Date.now()}`,
+      id: `EER-${crypto.randomUUID()}`,
       enquiryId,
       message: responseText.trim(),
       submittedAt: new Date().toISOString(),
@@ -64,16 +78,22 @@ function CuratorEnquiries() {
       newResponse,
     ];
 
-    localStorage.setItem(RESPONSES_KEY, JSON.stringify(updatedResponses));
+    try {
+      localStorage.setItem(RESPONSES_KEY, JSON.stringify(updatedResponses));
 
-    setResponses(updatedResponses);
-    setSelectedEnquiry(null);
-    setResponseText("");
-    setSuccessMessage(
-      "Your update has been saved in this browser's demo records.",
-    );
+      setResponses(updatedResponses);
+      setSelectedEnquiry(null);
+      setResponseText("");
+      setSuccessMessage(
+        "Your update has been saved in this browser's demo records.",
+      );
 
-    window.setTimeout(() => setSuccessMessage(""), 4000);
+      window.setTimeout(() => setSuccessMessage(""), 4000);
+    } catch {
+      setSuccessMessage(
+        "Unable to save your update. Please check your browser storage.",
+      );
+    }
   }
 
   function formatDate(value) {
@@ -81,7 +101,9 @@ function CuratorEnquiries() {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) return "Date not provided";
+    if (Number.isNaN(date.getTime())) {
+      return "Date not provided";
+    }
 
     return date.toLocaleDateString("en-KE", {
       day: "numeric",
@@ -114,6 +136,7 @@ function CuratorEnquiries() {
 
         <div className="curator-enquiries-notice">
           <strong>Our communication policy</strong>
+
           <p>
             ÉLAN HOMES manages all communication with clients. Curators should
             submit property information, availability updates and other relevant
@@ -122,7 +145,13 @@ function CuratorEnquiries() {
         </div>
 
         {successMessage && (
-          <div className="curator-enquiries-success">{successMessage}</div>
+          <div
+            className="curator-enquiries-success"
+            role="status"
+            aria-live="polite"
+          >
+            {successMessage}
+          </div>
         )}
 
         <section className="curator-enquiries-summary">
@@ -135,8 +164,10 @@ function CuratorEnquiries() {
             <span>New</span>
             <strong>
               {
-                enquiries.filter((item) => (item.status || "New") === "New")
-                  .length
+                enquiries.filter(
+                  (item) =>
+                    String(item.status || "New").toLowerCase() === "new",
+                ).length
               }
             </strong>
           </div>
@@ -144,7 +175,12 @@ function CuratorEnquiries() {
           <div>
             <span>Responded</span>
             <strong>
-              {enquiries.filter((item) => item.status === "Responded").length}
+              {
+                enquiries.filter(
+                  (item) =>
+                    String(item.status || "").toLowerCase() === "responded",
+                ).length
+              }
             </strong>
           </div>
         </section>
@@ -184,19 +220,22 @@ function CuratorEnquiries() {
             </div>
           ) : (
             <div className="curator-enquiries-list">
-              {filteredEnquiries.map((enquiry) => {
+              {filteredEnquiries.map((enquiry, index) => {
                 const response = getResponse(enquiry.id);
 
                 return (
-                  <article className="curator-enquiry-card" key={enquiry.id}>
+                  <article
+                    className="curator-enquiry-card"
+                    key={enquiry.id || enquiry.reference || `enquiry-${index}`}
+                  >
                     <div className="curator-enquiry-top">
                       <span className="curator-enquiry-reference">
-                        {enquiry.reference || enquiry.id}
+                        {enquiry.reference || enquiry.id || "No reference"}
                       </span>
 
                       <span
-                        className={`curator-enquiry-status ${(
-                          enquiry.status || "New"
+                        className={`curator-enquiry-status ${String(
+                          enquiry.status || "New",
                         )
                           .toLowerCase()
                           .replaceAll(" ", "-")}`}
@@ -266,6 +305,7 @@ function CuratorEnquiries() {
             Need assistance? Contact the ÉLAN HOMES team through your official
             support channel.
           </p>
+
           <Link to="/curator">Return to Dashboard</Link>
 
           <p className="curator-enquiries-demo">
