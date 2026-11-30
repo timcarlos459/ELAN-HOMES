@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 
 import ScrollToTop from "./components/ScrollToTop";
 import SEO from "./components/SEO";
@@ -66,9 +66,7 @@ const MyBookings = lazy(() => import("./pages/MyBookings"));
 
 // CURATOR PAGES
 const CuratorDashboard = lazy(() => import("./pages/curator/CuratorDashboard"));
-
 const CuratorProfile = lazy(() => import("./pages/curator/CuratorProfile"));
-
 const CuratorAgreement = lazy(() => import("./pages/curator/CuratorAgreement"));
 
 const CuratorClientAgreement = lazy(
@@ -80,17 +78,27 @@ const CuratorAgreementRequests = lazy(
 );
 
 const CuratorEarnings = lazy(() => import("./pages/curator/CuratorEarnings"));
-
 const CuratorListings = lazy(() => import("./pages/curator/CuratorListings"));
-
 const CuratorEnquiries = lazy(() => import("./pages/curator/CuratorEnquiries"));
-
 const CuratorBookings = lazy(() => import("./pages/curator/CuratorBookings"));
-
 const CuratorWallet = lazy(() => import("./pages/curator/CuratorWallet"));
 
 // MY BOOSTS
 const CuratorBoosts = lazy(() => import("./pages/curator/CuratorBoosts"));
+
+// COMPANY PAGES
+const CompanyLogin = lazy(() => import("./pages/company/CompanyLogin"));
+const CompanyDashboard = lazy(() => import("./pages/company/CompanyDashboard"));
+
+// TECHNOLOGY & IT
+const TechnologyIT = lazy(
+  () => import("./pages/company/technology/TechnologyIT"),
+);
+
+// FINANCE & ACCOUNTS
+const FinanceAccounts = lazy(
+  () => import("./pages/company/finance/FinanceAccounts"),
+);
 
 // LOADING SCREEN
 function PageLoader() {
@@ -121,148 +129,136 @@ function Home() {
   );
 }
 
+// APPLICATION LAYOUT
+function AppLayout() {
+  const location = useLocation();
+
+  const isCompanyPortal = location.pathname.startsWith("/company");
+
+  return (
+    <div className={`app ${isCompanyPortal ? "company-app" : ""}`}>
+      {!isCompanyPortal && <Navbar />}
+
+      <main className="app-main">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            {/* HOME */}
+            <Route path="/" element={<Home />} />
+
+            {/* GENERAL PAGES */}
+            <Route path="/about" element={<About />} />
+
+            {/* PROPERTIES */}
+            <Route path="/properties" element={<Properties />} />
+            <Route
+              path="/properties/:id/request-viewing"
+              element={<RequestViewing />}
+            />
+            <Route path="/properties/:id" element={<PropertyDetails />} />
+
+            {/* STAYS */}
+            <Route path="/stays" element={<Stays />} />
+            <Route path="/stays/:id" element={<StayDetails />} />
+
+            {/* LAND */}
+            <Route path="/land" element={<Land />} />
+            <Route
+              path="/land/:id/request-viewing"
+              element={<RequestLandViewing />}
+            />
+            <Route path="/land/:id" element={<LandDetails />} />
+
+            {/* CENTRAL ENQUIRY SYSTEM */}
+            <Route path="/enquiry/:category/:id" element={<Enquiry />} />
+
+            {/* CUSTOMER ENQUIRY TRACKING */}
+            <Route path="/track-enquiry" element={<TrackEnquiry />} />
+
+            {/* CUSTOMER PAYMENTS AND RECEIPTS */}
+            <Route path="/payment/:invoiceId" element={<Payment />} />
+            <Route path="/receipt/:receiptId" element={<Receipt />} />
+
+            {/* OTHER PAGES */}
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/list-property" element={<ListProperty />} />
+
+            {/* DESTINATIONS */}
+            <Route path="/destinations" element={<ExploreDestinations />} />
+            <Route path="/destinations/:slug" element={<Destination />} />
+            <Route
+              path="/destinations/:slug/:locationSlug"
+              element={<Destination />}
+            />
+            <Route
+              path="/destinations/:slug/:countySlug/:locationSlug"
+              element={<Destination />}
+            />
+
+            {/* SUPPORT PAGES */}
+            <Route path="/help-centre" element={<HelpCentre />} />
+            <Route path="/booking-policy" element={<BookingPolicy />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/terms-and-conditions" element={<TermsConditions />} />
+            <Route path="/careers" element={<Careers />} />
+
+            {/* ACCOUNT PAGES */}
+            <Route path="/signin" element={<SignIn />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/verify-otp" element={<VerifyOTP />} />
+            <Route path="/account/reset-password" element={<ResetPassword />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/account/security" element={<AccountSecurity />} />
+            <Route path="/saved" element={<Saved />} />
+            <Route path="/bookings" element={<MyBookings />} />
+
+            {/* CURATOR PAGES */}
+            <Route path="/curator" element={<CuratorDashboard />} />
+            <Route path="/curator/profile" element={<CuratorProfile />} />
+            <Route path="/curator/agreement" element={<CuratorAgreement />} />
+            <Route
+              path="/curator/client-agreement"
+              element={<CuratorClientAgreement />}
+            />
+            <Route
+              path="/curator/agreement-requests"
+              element={<CuratorAgreementRequests />}
+            />
+            <Route path="/curator/earnings" element={<CuratorEarnings />} />
+            <Route path="/curator/listings" element={<CuratorListings />} />
+            <Route path="/curator/enquiries" element={<CuratorEnquiries />} />
+            <Route path="/curator/bookings" element={<CuratorBookings />} />
+            <Route path="/curator/wallet" element={<CuratorWallet />} />
+            <Route path="/curator/boosts" element={<CuratorBoosts />} />
+
+            {/* COMPANY PAGES */}
+            <Route path="/company/login" element={<CompanyLogin />} />
+            <Route path="/company/dashboard" element={<CompanyDashboard />} />
+
+            {/* EXISTING DEPARTMENT PAGES */}
+            <Route path="/company/technology" element={<TechnologyIT />} />
+            <Route path="/company/finance" element={<FinanceAccounts />} />
+          </Routes>
+        </Suspense>
+      </main>
+
+      {!isCompanyPortal && (
+        <>
+          <SupportChat />
+          <Footer />
+        </>
+      )}
+    </div>
+  );
+}
+
 // MAIN APP
 function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
-
-      <div className="app">
-        <Navbar />
-
-        <main className="app-main">
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* HOME */}
-              <Route path="/" element={<Home />} />
-
-              {/* GENERAL PAGES */}
-              <Route path="/about" element={<About />} />
-
-              {/* PROPERTIES */}
-              <Route path="/properties" element={<Properties />} />
-
-              <Route
-                path="/properties/:id/request-viewing"
-                element={<RequestViewing />}
-              />
-
-              <Route path="/properties/:id" element={<PropertyDetails />} />
-
-              {/* STAYS */}
-              <Route path="/stays" element={<Stays />} />
-              <Route path="/stays/:id" element={<StayDetails />} />
-
-              {/* LAND */}
-              <Route path="/land" element={<Land />} />
-
-              <Route
-                path="/land/:id/request-viewing"
-                element={<RequestLandViewing />}
-              />
-
-              <Route path="/land/:id" element={<LandDetails />} />
-
-              {/* CENTRAL ENQUIRY SYSTEM */}
-              <Route path="/enquiry/:category/:id" element={<Enquiry />} />
-
-              {/* CUSTOMER ENQUIRY TRACKING */}
-              <Route path="/track-enquiry" element={<TrackEnquiry />} />
-
-              {/* CUSTOMER PAYMENTS AND RECEIPTS */}
-              <Route path="/payment/:invoiceId" element={<Payment />} />
-
-              <Route path="/receipt/:receiptId" element={<Receipt />} />
-
-              {/* OTHER PAGES */}
-              <Route path="/contact" element={<Contact />} />
-              <Route path="/search" element={<Search />} />
-              <Route path="/list-property" element={<ListProperty />} />
-
-              {/* DESTINATIONS */}
-              <Route path="/destinations" element={<ExploreDestinations />} />
-
-              <Route path="/destinations/:slug" element={<Destination />} />
-
-              <Route
-                path="/destinations/:slug/:locationSlug"
-                element={<Destination />}
-              />
-
-              <Route
-                path="/destinations/:slug/:countySlug/:locationSlug"
-                element={<Destination />}
-              />
-
-              {/* SUPPORT PAGES */}
-              <Route path="/help-centre" element={<HelpCentre />} />
-              <Route path="/booking-policy" element={<BookingPolicy />} />
-              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-
-              <Route
-                path="/terms-and-conditions"
-                element={<TermsConditions />}
-              />
-
-              <Route path="/careers" element={<Careers />} />
-
-              {/* ACCOUNT PAGES */}
-              <Route path="/signin" element={<SignIn />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-
-              <Route path="/verify-otp" element={<VerifyOTP />} />
-
-              <Route
-                path="/account/reset-password"
-                element={<ResetPassword />}
-              />
-
-              <Route path="/account" element={<Account />} />
-
-              <Route path="/account/security" element={<AccountSecurity />} />
-
-              <Route path="/saved" element={<Saved />} />
-              <Route path="/bookings" element={<MyBookings />} />
-
-              {/* CURATOR PAGES */}
-              <Route path="/curator" element={<CuratorDashboard />} />
-
-              <Route path="/curator/profile" element={<CuratorProfile />} />
-
-              <Route path="/curator/agreement" element={<CuratorAgreement />} />
-
-              <Route
-                path="/curator/client-agreement"
-                element={<CuratorClientAgreement />}
-              />
-
-              <Route
-                path="/curator/agreement-requests"
-                element={<CuratorAgreementRequests />}
-              />
-
-              <Route path="/curator/earnings" element={<CuratorEarnings />} />
-
-              <Route path="/curator/listings" element={<CuratorListings />} />
-
-              <Route path="/curator/enquiries" element={<CuratorEnquiries />} />
-
-              <Route path="/curator/bookings" element={<CuratorBookings />} />
-
-              <Route path="/curator/wallet" element={<CuratorWallet />} />
-
-              {/* MY BOOSTS */}
-              <Route path="/curator/boosts" element={<CuratorBoosts />} />
-            </Routes>
-          </Suspense>
-        </main>
-
-        {/* FLOATING LIVE SUPPORT ON ALL PAGES */}
-        <SupportChat />
-
-        <Footer />
-      </div>
+      <AppLayout />
     </BrowserRouter>
   );
 }

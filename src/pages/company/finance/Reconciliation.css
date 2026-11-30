@@ -1,0 +1,570 @@
+/* =========================================
+   ÉLAN HOMES — PAYMENT RECONCILIATION
+========================================= */
+
+.finance-reconciliation {
+  width: 100%;
+  min-width: 0;
+  color: #292720;
+  animation: reconciliationFade 0.4s ease;
+}
+
+@keyframes reconciliationFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* HEADER */
+
+.reconciliation-header,
+.reconciliation-register-heading,
+.reconciliation-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.reconciliation-header {
+  margin-bottom: 28px;
+}
+
+.reconciliation-header h2 {
+  margin: 0;
+  color: #25241f;
+  font-family: Georgia, serif;
+  font-size: 29px;
+  font-weight: 500;
+}
+
+.reconciliation-header p {
+  margin: 9px 0 0;
+  color: #858176;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.finance-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: #a78a55;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.reconciliation-primary-btn {
+  min-height: 43px;
+  padding: 0 20px;
+  border: 1px solid #b99a62;
+  border-radius: 3px;
+  background: #25241f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.reconciliation-primary-btn:hover {
+  background: #a78a55;
+  border-color: #a78a55;
+}
+
+/* MESSAGE */
+
+.reconciliation-message {
+  margin-bottom: 20px;
+  padding: 13px 16px;
+  border: 1px solid #d8c7a3;
+  border-left: 3px solid #a78a55;
+  background: #f8f5ee;
+  color: #675331;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* SUMMARY */
+
+.reconciliation-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.reconciliation-summary-card {
+  min-width: 0;
+  padding: 21px 18px;
+  border: 1px solid #e9e5dc;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(35, 31, 22, 0.025);
+}
+
+.reconciliation-summary-card span {
+  display: block;
+  margin-bottom: 13px;
+  color: #827e73;
+  font-size: 11px;
+}
+
+.reconciliation-summary-card h3 {
+  margin: 0;
+  color: #282720;
+  font-family: Georgia, serif;
+  font-size: 21px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-summary-card small {
+  display: block;
+  margin-top: 9px;
+  color: #a29d91;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* VARIANCE */
+
+.reconciliation-variance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+  padding: 18px 20px;
+  border: 1px solid #e8e1d2;
+  background: #f8f6f1;
+}
+
+.reconciliation-variance div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.reconciliation-variance span {
+  color: #827b6e;
+  font-size: 11px;
+}
+
+.reconciliation-variance strong {
+  color: #302e26;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.reconciliation-variance p {
+  max-width: 440px;
+  margin: 0;
+  color: #898476;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* FORM */
+
+.reconciliation-form {
+  margin-bottom: 30px;
+  padding: 25px;
+  border: 1px solid #e7e1d5;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.reconciliation-form-heading {
+  margin-bottom: 22px;
+}
+
+.reconciliation-form-heading h3,
+.reconciliation-register-heading h3 {
+  margin: 0;
+  color: #292720;
+  font-family: Georgia, serif;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.reconciliation-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+}
+
+.reconciliation-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #625e54;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reconciliation-form-grid input,
+.reconciliation-form-grid select {
+  width: 100%;
+  min-height: 43px;
+  padding: 0 12px;
+  border: 1px solid #e5e0d6;
+  border-radius: 3px;
+  outline: none;
+  background: #fcfbf8;
+  color: #302e27;
+  font-family: inherit;
+  font-size: 12px;
+  transition: border-color 0.2s ease;
+}
+
+.reconciliation-form-grid input:focus,
+.reconciliation-form-grid select:focus {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.1);
+}
+
+.reconciliation-form-grid input::placeholder {
+  color: #aaa598;
+}
+
+.reconciliation-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.reconciliation-form-actions button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #ded8cc;
+  border-radius: 3px;
+  background: #fff;
+  color: #625e54;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.reconciliation-form-actions .reconciliation-primary-btn {
+  border-color: #b99a62;
+  background: #25241f;
+  color: #fff;
+}
+
+/* REGISTER */
+
+.reconciliation-register {
+  padding: 24px;
+  border: 1px solid #e9e5dc;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.reconciliation-register-heading {
+  margin-bottom: 22px;
+}
+
+.reconciliation-export-btn {
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid #d9c9a9;
+  border-radius: 3px;
+  background: #faf8f2;
+  color: #826a41;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.reconciliation-export-btn:hover {
+  background: #eee5d4;
+}
+
+/* FILTERS */
+
+.reconciliation-filters {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 180px 180px;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.reconciliation-filters input,
+.reconciliation-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 41px;
+  padding: 0 12px;
+  border: 1px solid #e8e3d9;
+  border-radius: 3px;
+  outline: none;
+  background: #fcfbf8;
+  color: #514e44;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.reconciliation-filters input:focus,
+.reconciliation-filters select:focus {
+  border-color: #b99a62;
+}
+
+/* TABLE */
+
+.reconciliation-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #eeeae2;
+}
+
+.reconciliation-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.reconciliation-table thead {
+  background: #f7f5f0;
+}
+
+.reconciliation-table th {
+  padding: 14px 13px;
+  border-bottom: 1px solid #e9e4d9;
+  color: #777266;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.reconciliation-table td {
+  padding: 15px 13px;
+  border-bottom: 1px solid #f0ede7;
+  color: #575449;
+  font-size: 11px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.reconciliation-table tbody tr:hover {
+  background: #fcfbf8;
+}
+
+.reconciliation-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.reconciliation-table td strong {
+  display: block;
+  color: #302e27;
+  font-size: 11px;
+}
+
+.reconciliation-table td small {
+  display: block;
+  margin-top: 5px;
+  color: #999487;
+  font-size: 9px;
+}
+
+/* VARIANCE VALUES */
+
+.reconciliation-zero {
+  color: #557451 !important;
+  font-weight: 700;
+}
+
+.reconciliation-positive {
+  color: #557451 !important;
+  font-weight: 700;
+}
+
+.reconciliation-negative {
+  color: #a45e4d !important;
+  font-weight: 700;
+}
+
+/* STATUS BADGES */
+
+.reconciliation-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reconciliation-status.matched {
+  background: #eaf3e9;
+  color: #50784e;
+}
+
+.reconciliation-status.unmatched {
+  background: #f7ece8;
+  color: #a45e4d;
+}
+
+.reconciliation-status.difference {
+  background: #f8f1df;
+  color: #967536;
+}
+
+.reconciliation-status.overpaid {
+  background: #edf0f6;
+  color: #65728e;
+}
+
+/* ACTIONS */
+
+.reconciliation-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.reconciliation-actions button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #d9c9a9;
+  border-radius: 3px;
+  background: #faf8f2;
+  color: #826a41;
+  font-size: 9px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.reconciliation-actions button:hover:not(:disabled) {
+  background: #eee5d4;
+}
+
+.reconciliation-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* EMPTY STATE */
+
+.reconciliation-empty {
+  padding: 35px !important;
+  color: #999487 !important;
+  text-align: center;
+}
+
+/* NOTE */
+
+.reconciliation-note {
+  margin: 18px 0 0;
+  color: #999487;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1100px) {
+  .reconciliation-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .reconciliation-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .reconciliation-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .reconciliation-filters input {
+    grid-column: 1 / -1;
+  }
+
+  .reconciliation-variance {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .reconciliation-form,
+  .reconciliation-register {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .reconciliation-header h2 {
+    font-size: 25px;
+  }
+
+  .reconciliation-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .reconciliation-summary-card {
+    padding: 17px;
+  }
+
+  .reconciliation-form-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .reconciliation-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .reconciliation-filters input {
+    grid-column: auto;
+  }
+
+  .reconciliation-register-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .reconciliation-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .reconciliation-form-actions button {
+    width: 100%;
+  }
+
+  .reconciliation-primary-btn {
+    width: 100%;
+  }
+}
+
+/* ACCESSIBILITY */
+
+.finance-reconciliation button:focus-visible,
+.finance-reconciliation input:focus-visible,
+.finance-reconciliation select:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finance-reconciliation,
+  .finance-reconciliation * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

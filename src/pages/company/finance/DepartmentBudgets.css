@@ -1,0 +1,699 @@
+/* =========================================
+   ÉLAN HOMES — DEPARTMENT BUDGETS
+========================================= */
+
+.department-budgets {
+  --budget-gold: #b99a62;
+  --budget-dark: #202020;
+  --budget-muted: #858585;
+  --budget-border: #e9e3d9;
+
+  width: 100%;
+  min-width: 0;
+  color: #242424;
+}
+
+/* PAGE HEADING */
+
+.budget-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.budget-page-heading > div > span,
+.budget-section-heading > div > span,
+.budget-form-heading > span {
+  color: var(--budget-gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.budget-page-heading h2 {
+  margin: 10px 0 8px;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.budget-page-heading p,
+.budget-section-heading p {
+  max-width: 680px;
+  margin: 0;
+  color: var(--budget-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* BUTTONS */
+
+.budget-primary-button {
+  min-height: 43px;
+  padding: 12px 19px;
+  border: 1px solid var(--budget-gold);
+  border-radius: 5px;
+  background: var(--budget-dark);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.budget-primary-button:hover {
+  background: var(--budget-gold);
+  color: var(--budget-dark);
+}
+
+.budget-cancel-button {
+  min-height: 43px;
+  padding: 12px 19px;
+  border: 1px solid var(--budget-border);
+  border-radius: 5px;
+  background: #fff;
+  color: #555;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.budget-cancel-button:hover {
+  border-color: var(--budget-gold);
+  color: #806638;
+}
+
+/* MESSAGES */
+
+.budget-message {
+  margin-bottom: 20px;
+  padding: 14px 17px;
+  border: 1px solid #e8dfce;
+  border-left: 3px solid var(--budget-gold);
+  border-radius: 5px;
+  background: #fff;
+  color: #665536;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* BUDGET FORM */
+
+.budget-form {
+  margin-bottom: 27px;
+  padding: 27px;
+  border: 1px solid var(--budget-border);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.budget-form-heading {
+  margin-bottom: 22px;
+}
+
+.budget-form-heading h3 {
+  margin: 9px 0 7px;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.budget-form-heading p {
+  margin: 0;
+  color: var(--budget-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.budget-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.budget-form-grid label,
+.budget-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #555;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.budget-form-grid input,
+.budget-form-grid select,
+.budget-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 1px solid #e3ded5;
+  border-radius: 4px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  outline: none;
+}
+
+.budget-form-grid input:focus,
+.budget-form-grid select:focus,
+.budget-filters select:focus {
+  border-color: var(--budget-gold);
+}
+
+.budget-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 23px;
+}
+
+/* FILTERS */
+
+.budget-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid var(--budget-border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+/* SUMMARY CARDS */
+
+.budget-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.budget-summary-card {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid var(--budget-border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.budget-summary-card > span {
+  color: #777;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.budget-summary-card h3 {
+  margin: 13px 0 7px;
+  font-size: 23px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.budget-summary-card small {
+  color: var(--budget-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.budget-negative {
+  color: #b44940 !important;
+}
+
+/* ALERT */
+
+.budget-alert {
+  margin-bottom: 27px;
+  padding: 19px 22px;
+  border: 1px solid #e7c8c4;
+  border-left: 4px solid #b44940;
+  border-radius: 5px;
+  background: #fff8f7;
+}
+
+.budget-alert strong {
+  color: #a43f36;
+  font-size: 12px;
+}
+
+.budget-alert p {
+  margin: 8px 0 0;
+  color: #775b57;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* SECTION HEADINGS */
+
+.budget-section-heading {
+  margin: 35px 0 19px;
+}
+
+.budget-section-heading h3 {
+  margin: 9px 0 7px;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+/* DEPARTMENT CARDS */
+
+.budget-department-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.budget-department-card {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid var(--budget-border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.budget-department-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 21px;
+}
+
+.budget-department-card-heading h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.budget-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 9px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.budget-status.within {
+  background: #eaf3ec;
+  color: #42734d;
+}
+
+.budget-status.warning {
+  background: #fbf1dc;
+  color: #98702d;
+}
+
+.budget-status.overspent {
+  background: #f8e6e3;
+  color: #a43f36;
+}
+
+.budget-status.pending {
+  background: #eeeaf5;
+  color: #69558d;
+}
+
+.budget-status.no-budget {
+  background: #efefef;
+  color: #777;
+}
+
+.budget-card-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 18px;
+}
+
+.budget-card-figures div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.budget-card-figures small {
+  color: var(--budget-muted);
+  font-size: 10px;
+}
+
+.budget-card-figures strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* PROGRESS BAR */
+
+.budget-progress-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #eeeae2;
+}
+
+.budget-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--budget-gold);
+  transition: width 0.3s ease;
+}
+
+.budget-progress-fill.is-overspent {
+  background: #b44940;
+}
+
+.budget-remaining {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.budget-remaining span {
+  color: var(--budget-muted);
+  font-size: 10px;
+}
+
+.budget-remaining strong {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.budget-empty-note {
+  display: block;
+  margin-top: 14px;
+  color: var(--budget-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* BUDGET REGISTER TABLE */
+
+.budget-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--budget-border);
+  border-radius: 6px;
+  background: #fff;
+  -webkit-overflow-scrolling: touch;
+}
+
+.budget-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.budget-table th {
+  padding: 15px 14px;
+  background: #f5f2ec;
+  color: #777;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.budget-table td {
+  padding: 15px 14px;
+  border-top: 1px solid #eeeae3;
+  color: #555;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.budget-table td:first-child {
+  color: #292929;
+  font-weight: 600;
+}
+
+.budget-table tbody tr:hover {
+  background: #fcfbf8;
+}
+
+.budget-empty-table {
+  padding: 30px !important;
+  color: var(--budget-muted) !important;
+  text-align: center;
+}
+
+/* GOVERNANCE */
+
+.budget-governance-note,
+.budget-demo-note {
+  margin-top: 22px;
+  padding: 20px 22px;
+  border-radius: 6px;
+  background: #f0ece3;
+}
+
+.budget-governance-note strong,
+.budget-demo-note strong {
+  display: block;
+  color: #806638;
+  font-size: 12px;
+}
+
+.budget-governance-note p,
+.budget-demo-note p {
+  margin: 9px 0 0;
+  color: #666;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.budget-demo-note {
+  border: 1px solid var(--budget-border);
+  background: #fff;
+}
+
+/* ACCESSIBILITY */
+
+.department-budgets button:focus-visible,
+.department-budgets input:focus-visible,
+.department-budgets select:focus-visible {
+  outline: 2px solid var(--budget-gold);
+  outline-offset: 3px;
+}
+
+.department-budgets *,
+.department-budgets *::before,
+.department-budgets *::after {
+  box-sizing: border-box;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 1100px) {
+  .budget-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .budget-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .budget-page-heading {
+    flex-direction: column;
+  }
+
+  .budget-department-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-page-heading h2 {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 520px) {
+  .budget-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-filters {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .budget-form {
+    padding: 19px;
+  }
+
+  .budget-summary-card {
+    padding: 18px;
+  }
+
+  .budget-department-card {
+    padding: 17px;
+  }
+
+  .budget-department-card-heading {
+    flex-direction: column;
+  }
+
+  .budget-card-figures {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .budget-page-heading .budget-primary-button {
+    width: 100%;
+  }
+
+  .budget-form-actions {
+    flex-direction: column;
+  }
+
+  .budget-form-actions button {
+    width: 100%;
+  }
+
+  .budget-governance-note,
+  .budget-demo-note {
+    padding: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .department-budgets *,
+  .department-budgets *::before,
+  .department-budgets *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* BUDGET RECORD ACTIONS */
+.budget-record-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 150px;
+}
+
+.budget-edit-button,
+.budget-delete-button {
+  border: 1px solid #c5a36b;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.budget-edit-button {
+  background: #f5f0e6;
+  color: #72572e;
+}
+
+.budget-edit-button:hover:not(:disabled) {
+  background: #e9dcc2;
+}
+
+.budget-delete-button {
+  background: #fff4f2;
+  border-color: #d7a49d;
+  color: #a33d32;
+}
+
+.budget-delete-button:hover {
+  background: #f8e2df;
+}
+
+.budget-edit-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.budget-change-pending-label {
+  display: block;
+  margin-top: 6px;
+  color: #98733b;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.budget-reason-field {
+  grid-column: 1 / -1;
+}
+
+.budget-reason-field textarea {
+  width: 100%;
+  min-height: 100px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #d9d1c3;
+  border-radius: 5px;
+  resize: vertical;
+  font: inherit;
+}
+
+.budget-change-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+  padding: 16px;
+  background: #f5f0e6;
+  border-left: 3px solid #b99a62;
+  border-radius: 5px;
+}
+
+.budget-change-comparison span {
+  color: #777;
+  font-size: 12px;
+}
+
+.budget-change-comparison strong {
+  color: #302719;
+  font-size: 14px;
+}
+
+.budget-record-actions button:focus-visible,
+.budget-reason-field textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .budget-record-actions {
+    min-width: 130px;
+  }
+
+  .budget-edit-button,
+  .budget-delete-button {
+    padding: 8px 10px;
+  }
+
+  .budget-change-comparison {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .budget-reason-field {
+    grid-column: auto;
+  }
+}
