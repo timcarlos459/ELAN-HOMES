@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import properties from "../data/properties";
+import { readProperties } from "../data/propertyStore";
 import SEO from "../components/SEO";
 import { createEnquiryRecord } from "../utils/enquiryRecords";
 import { isPropertyViewingDateAvailable } from "../utils/propertyViewingAvailability";
@@ -10,10 +10,9 @@ export default function RequestViewing() {
   const { id } = useParams();
 
   // FIND PROPERTY USING UUID
-  const property = properties.find(
-    (item) => item.id === id && item.status !== "demo",
+  const property = readProperties().find(
+    (item) => String(item.id) === String(id) && item.status !== "demo",
   );
-
   // LOCAL DATE FORMAT: YYYY-MM-DD
   const getLocalDate = () => {
     const date = new Date();
@@ -306,6 +305,8 @@ export default function RequestViewing() {
         "elanInvoices",
         JSON.stringify([...existingInvoices, invoiceRecord]),
       );
+      // NOTIFY COMPANY DASHBOARD
+      window.dispatchEvent(new Event("elanEnquiriesUpdated"));
 
       // DISPLAY CONFIRMATION
       setCreatedReference(`ELAN-${record.id.toUpperCase()}`);

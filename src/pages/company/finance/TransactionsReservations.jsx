@@ -1,60 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./TransactionsReservations.css";
 
-const initialRecords = [
-  {
-    id: "TRX001",
-    date: "2026-11-05",
-    reference: "PROP-001",
-    type: "Property Sale",
-    customer: "Demo Customer One",
-    curator: "Demo Curator One",
-    grossAmount: 45000000,
-    companyIncome: 450000,
-    curatorEarnings: 225000,
-    status: "Completed",
-    paymentStatus: "Received",
-  },
-  {
-    id: "TRX002",
-    date: "2026-11-12",
-    reference: "STAY-001",
-    type: "Stay Reservation",
-    customer: "Demo Customer Two",
-    curator: "Demo Curator Two",
-    grossAmount: 54000,
-    companyIncome: 10800,
-    curatorEarnings: 5400,
-    status: "Completed",
-    paymentStatus: "Received",
-  },
-  {
-    id: "TRX003",
-    date: "2026-11-18",
-    reference: "STAY-002",
-    type: "Stay Reservation",
-    customer: "Demo Customer Three",
-    curator: "Demo Curator One",
-    grossAmount: 36000,
-    companyIncome: 7200,
-    curatorEarnings: 3600,
-    status: "Pending",
-    paymentStatus: "Pending",
-  },
-  {
-    id: "TRX004",
-    date: "2026-11-22",
-    reference: "PROP-002",
-    type: "Property Sale",
-    customer: "Demo Customer Four",
-    curator: "Demo Curator Three",
-    grossAmount: 28000000,
-    companyIncome: 280000,
-    curatorEarnings: 140000,
-    status: "Pending",
-    paymentStatus: "Pending",
-  },
-];
+import {
+  readTransactions,
+  addTransaction,
+  updateTransaction,
+  subscribeToTransactionUpdates,
+} from "../../../data/transactionStore";
 
 const emptyForm = {
   date: "",
@@ -73,18 +25,31 @@ const formatCurrency = (amount) =>
   `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
 
 const TransactionsReservations = () => {
-  const [records, setRecords] = useState(initialRecords);
+  const [records, setRecords] = useState(() => readTransactions());
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
+  // Keep Finance updated whenever another department changes a record.
+  useEffect(() => {
+    const refreshRecords = () => {
+      setRecords(readTransactions());
+    };
+
+    const unsubscribe = subscribeToTransactionUpdates(refreshRecords);
+
+    return unsubscribe;
+  }, []);
+
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
       const searchMatch = [
         record.id,
         record.reference,
+        record.listingName,
+        record.listingLocation,
         record.customer,
         record.curator,
       ]
@@ -106,16 +71,24 @@ const TransactionsReservations = () => {
 
     const pending = records.filter((record) => record.status === "Pending");
 
+    const verifiedPayments = records.filter(
+      (record) =>
+        record.status === "Completed" && record.paymentStatus === "Received",
+    );
+
     return {
       count: records.length,
       completed: completed.length,
       pending: pending.length,
-      companyIncome: completed.reduce(
-        (sum, record) => sum + Number(record.companyIncome),
+
+      // Count company income only for completed records with received payment.
+      companyIncome: verifiedPayments.reduce(
+        (sum, record) => sum + Number(record.companyIncome || 0),
         0,
       ),
+
       curatorEarnings: records.reduce(
-        (sum, record) => sum + Number(record.curatorEarnings),
+        (sum, record) => sum + Number(record.curatorEarnings || 0),
         0,
       ),
     };
@@ -139,20 +112,10 @@ const TransactionsReservations = () => {
       !form.customer.trim() ||
       !form.curator.trim() ||
       !form.grossAmount ||
-      !form.companyIncome ||
-      !form.curatorEarnings
+      form.companyIncome === "" ||
+      form.curatorEarnings === ""
     ) {
       window.alert("Please complete all required fields.");
-      return;
-    }
-
-    const duplicate = records.some(
-      (record) =>
-        record.reference.toLowerCase() === form.reference.trim().toLowerCase(),
-    );
-
-    if (duplicate) {
-      window.alert("This transaction reference already exists.");
       return;
     }
 
@@ -177,20 +140,37 @@ const TransactionsReservations = () => {
 
     const newRecord = {
       ...form,
-      id: `TRX${String(Date.now()).slice(-6)}`,
+      id: `TRX${Date.now()}`,
       reference: form.reference.trim(),
       customer: form.customer.trim(),
       curator: form.curator.trim(),
       grossAmount,
       companyIncome,
       curatorEarnings,
+      createdAt: new Date().toISOString(),
+      source: "finance",
     };
 
-    setRecords((previous) => [newRecord, ...previous]);
-    setForm(emptyForm);
-    setShowForm(false);
+    try {
+      addTransaction(newRecord);
 
-    window.alert("Demonstration transaction record added.");
+      setRecords(readTransactions());
+      setForm(emptyForm);
+      setShowForm(false);
+
+      window.alert("Transaction record saved successfully.");
+    } catch (error) {
+      window.alert(error.message || "Could not save the transaction.");
+    }
+  };
+
+  const handleRecordUpdate = (record, changes) => {
+    try {
+      updateTransaction(record.id, changes);
+      setRecords(readTransactions());
+    } catch (error) {
+      window.alert(error.message || "Could not update this record.");
+    }
   };
 
   return (
@@ -200,7 +180,7 @@ const TransactionsReservations = () => {
           <span>BUSINESS FINANCIAL RECORDS</span>
           <h2>Transactions & Reservations</h2>
           <p>
-            Track property transactions, accommodation reservations, company
+            Manage property transactions, accommodation reservations, company
             earnings and curator commissions.
           </p>
         </div>
@@ -218,7 +198,7 @@ const TransactionsReservations = () => {
         <div className="transactions-stat-card">
           <span>Total Records</span>
           <h3>{totals.count}</h3>
-          <small>Recorded transactions</small>
+          <small>Shared financial records</small>
         </div>
 
         <div className="transactions-stat-card">
@@ -236,13 +216,13 @@ const TransactionsReservations = () => {
         <div className="transactions-stat-card">
           <span>Company Income</span>
           <h3>{formatCurrency(totals.companyIncome)}</h3>
-          <small>From completed records only</small>
+          <small>Completed records with received payments</small>
         </div>
 
         <div className="transactions-stat-card">
           <span>Curator Earnings</span>
           <h3>{formatCurrency(totals.curatorEarnings)}</h3>
-          <small>Recorded earnings</small>
+          <small>Recorded curator earnings</small>
         </div>
       </div>
 
@@ -252,8 +232,8 @@ const TransactionsReservations = () => {
             <span>NEW FINANCIAL RECORD</span>
             <h3>Add Transaction or Reservation</h3>
             <p>
-              Enter the transaction details and separate the company and curator
-              earnings.
+              Record a financial transaction and separate company income from
+              curator earnings.
             </p>
           </div>
 
@@ -374,7 +354,7 @@ const TransactionsReservations = () => {
 
           <div className="transactions-form-actions">
             <button type="submit" className="transactions-primary-button">
-              Save Demonstration Record
+              Save Financial Record
             </button>
 
             <button
@@ -395,14 +375,14 @@ const TransactionsReservations = () => {
         <div className="transactions-records-heading">
           <div>
             <span>TRANSACTION REGISTER</span>
-            <h3>Business Records</h3>
+            <h3>Shared Business Records</h3>
           </div>
         </div>
 
         <div className="transactions-filters">
           <input
             type="search"
-            placeholder="Search reference, customer or curator..."
+            placeholder="Search reference, listing, customer or curator..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -432,6 +412,7 @@ const TransactionsReservations = () => {
             <thead>
               <tr>
                 <th>Reference</th>
+                <th>Listing</th>
                 <th>Date</th>
                 <th>Type</th>
                 <th>Customer</th>
@@ -452,26 +433,55 @@ const TransactionsReservations = () => {
                       <strong>{record.reference}</strong>
                       <small>{record.id}</small>
                     </td>
+
+                    <td>
+                      <strong>{record.listingName || "Not linked"}</strong>
+                      <small>{record.listingLocation || "—"}</small>
+                    </td>
+
                     <td>{record.date}</td>
                     <td>{record.type}</td>
                     <td>{record.customer}</td>
-                    <td>{record.curator}</td>
+                    <td>{record.curator || "Not assigned"}</td>
                     <td>{formatCurrency(record.grossAmount)}</td>
                     <td>{formatCurrency(record.companyIncome)}</td>
                     <td>{formatCurrency(record.curatorEarnings)}</td>
+
                     <td>
-                      <span
-                        className={`transactions-status ${record.status.toLowerCase()}`}
+                      <select
+                        aria-label={`Transaction status for ${record.reference}`}
+                        value={record.status || "Pending"}
+                        onChange={(event) =>
+                          handleRecordUpdate(record, {
+                            status: event.target.value,
+                          })
+                        }
                       >
-                        {record.status}
-                      </span>
+                        <option>Pending</option>
+                        <option>Completed</option>
+                      </select>
                     </td>
-                    <td>{record.paymentStatus}</td>
+
+                    <td>
+                      <select
+                        aria-label={`Payment status for ${record.reference}`}
+                        value={record.paymentStatus || "Pending"}
+                        onChange={(event) =>
+                          handleRecordUpdate(record, {
+                            paymentStatus: event.target.value,
+                          })
+                        }
+                      >
+                        <option>Pending</option>
+                        <option>Partially Paid</option>
+                        <option>Received</option>
+                      </select>
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="10" className="transactions-empty">
+                  <td colSpan="11" className="transactions-empty">
                     No matching financial records found.
                   </td>
                 </tr>
@@ -487,17 +497,18 @@ const TransactionsReservations = () => {
           Property selling prices and customer reservation totals are not
           automatically company income. Only the company's verified earned
           commission or service fee should be recorded as company income.
-          Curator earnings must remain separately identifiable.
+          Curator earnings must remain separately identifiable. Payment status
+          should only be changed after Finance verifies the payment.
         </p>
       </div>
 
       <div className="transactions-demo-notice">
-        <strong>Demonstration module</strong>
+        <strong>Shared frontend records</strong>
         <p>
-          These sample records and newly added entries exist only in temporary
-          frontend state. They are not connected to real customer accounts,
-          property records, reservations, payments or curator statements.
-          Backend integration will establish verified records and permissions.
+          Finance and Property & Accommodation now use the same browser-based
+          transaction register. Updates made here are reflected in the other
+          department's workspace. This is a frontend demonstration using local
+          browser storage, not yet a secure multi-user backend.
         </p>
       </div>
     </div>

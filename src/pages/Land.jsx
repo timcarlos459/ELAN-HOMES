@@ -1,8 +1,7 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
-import landListings from "../data/land";
+import { readLand, subscribeToLandUpdates } from "../data/landStore";
 import "./Land.css";
 
 /* =================================
@@ -64,10 +63,30 @@ const locations = {
 };
 
 /* =================================
+   PUBLICATION RULES
+================================= */
+
+const isPubliclyAvailable = (land) =>
+  String(land.approvalStatus || "").toLowerCase() === "approved" &&
+  String(land.publicationStatus || "").toLowerCase() === "published" &&
+  String(land.status || "").toLowerCase() !== "demo" &&
+  String(land.status || "").toLowerCase() !== "removed" &&
+  String(land.status || "").toLowerCase() !== "inactive" &&
+  land.availabilityStatus !== "unavailable";
+
+/* =================================
    LAND PAGE
 ================================= */
 
 export default function Land() {
+  const [landListings, setLandListings] = useState(() => {
+    try {
+      return readLand();
+    } catch {
+      return [];
+    }
+  });
+
   const [region, setRegion] = useState("");
   const [destination, setDestination] = useState("");
   const [type, setType] = useState("");
@@ -75,27 +94,39 @@ export default function Land() {
   const [sortBy, setSortBy] = useState("recommended");
 
   /* =================================
-     FILTER LAND LISTINGS
-     DEMO TEMPORARILY ENABLED
+     SYNC WITH COMPANY INVENTORY
   ================================= */
 
-  const filteredLandListings = landListings.filter((land) => {
+  useEffect(() => {
+    const unsubscribe = subscribeToLandUpdates(() => {
+      try {
+        setLandListings(readLand());
+      } catch (error) {
+        console.error("Could not refresh public land listings:", error);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  /* =================================
+     FILTER PUBLIC LAND LISTINGS
+  ================================= */
+
+  const publicLandListings = landListings.filter(isPubliclyAvailable);
+
+  const filteredLandListings = publicLandListings.filter((land) => {
     const matchesRegion = !region || land.region === region;
 
-    const matchesDestination =
-      !destination || land.destination === destination;
+    const matchesDestination = !destination || land.destination === destination;
 
-    const matchesType = !type || land.type === type;
+    const landType = land.landUse || land.type || "";
 
-    const matchesPrice =
-      !maxPrice || Number(land.price) <= Number(maxPrice);
+    const matchesType = !type || landType === type;
 
-    return (
-      matchesRegion &&
-      matchesDestination &&
-      matchesType &&
-      matchesPrice
-    );
+    const matchesPrice = !maxPrice || Number(land.price) <= Number(maxPrice);
+
+    return matchesRegion && matchesDestination && matchesType && matchesPrice;
   });
 
   /* =================================
@@ -199,8 +230,6 @@ export default function Land() {
           </div>
 
           <div className="land-filters">
-            {/* REGION */}
-
             <select
               value={region}
               onChange={(e) => {
@@ -217,8 +246,6 @@ export default function Land() {
               ))}
             </select>
 
-            {/* DESTINATION */}
-
             <select
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
@@ -233,16 +260,12 @@ export default function Land() {
               ))}
             </select>
 
-            {/* LAND TYPE */}
-
             <select value={type} onChange={(e) => setType(e.target.value)}>
               <option value="">All Land Types</option>
               <option value="Residential">Residential</option>
               <option value="Commercial">Commercial</option>
               <option value="Agricultural">Agricultural</option>
             </select>
-
-            {/* MAXIMUM PRICE */}
 
             <select
               value={maxPrice}
@@ -262,8 +285,6 @@ export default function Land() {
               <option value="250000000">Up to KSh 250M</option>
             </select>
 
-            {/* SORT BY */}
-
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
               <option value="recommended">Recommended</option>
               <option value="price-low">Price: Lowest to Highest</option>
@@ -281,9 +302,9 @@ export default function Land() {
             {sortedLandListings.map((land) => (
               <article className="land-card" key={land.id}>
                 <div className="land-card-content">
-                  <span>{land.type} Land</span>
+                  <span>{land.landUse || land.type} Land</span>
 
-                  <h3>{land.title}</h3>
+                  <h3>{land.title || land.name}</h3>
 
                   <p>
                     {land.destination}, {land.region}
@@ -291,12 +312,12 @@ export default function Land() {
 
                   <strong>{formatPrice(land.price)}</strong>
 
-                  <p>{land.size}</p>
+                  <p>{land.size || land.landSize || land.plotSize || ""}</p>
 
                   <Link
                     to={`/land/${land.id}`}
                     className="land-card-link"
-                    aria-label={`View details for ${land.title}`}
+                    aria-label={`View details for ${land.title || land.name}`}
                   >
                     View Land Details <span>↗</span>
                   </Link>

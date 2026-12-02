@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
-import stays from "../data/stays";
+import { readStays, subscribeToStayUpdates } from "../data/staysStore";
 import { isStayDateRangeAvailable } from "../utils/stayAvailability";
 import SEO from "../components/SEO";
 import "./Stays.css";
@@ -195,6 +195,18 @@ export default function Stays() {
   const initialBudget = searchParams.get("budget") || "All Prices";
 
   /* =================================
+     SHARED STAYS INVENTORY
+  ================================= */
+
+  const [stays, setStays] = useState(() => readStays());
+
+  useEffect(() => {
+    return subscribeToStayUpdates(() => {
+      setStays(readStays());
+    });
+  }, []);
+
+  /* =================================
      FILTER STATES
   ================================= */
 
@@ -294,6 +306,11 @@ export default function Stays() {
         ? [selectedStay.image]
         : [];
 
+  const safeActivePhoto = Math.min(
+    activePhoto,
+    Math.max(currentGallery.length - 1, 0),
+  );
+
   const nextPhoto = () => {
     setActivePhoto((current) =>
       currentGallery.length ? (current + 1) % currentGallery.length : 0,
@@ -347,6 +364,17 @@ export default function Stays() {
   ================================= */
 
   const filteredStays = stays.filter((stay) => {
+    // Only approved listings appear publicly.
+    const isApproved =
+      !stay.approvalStatus || stay.approvalStatus === "approved";
+
+    // Exclude unavailable, inactive and removed listings.
+    const isPubliclyAvailable =
+      stay.availabilityStatus !== "unavailable" &&
+      stay.status !== "unavailable" &&
+      stay.status !== "inactive" &&
+      stay.status !== "removed";
+
     const matchesRegion = region === "All Regions" || stay.region === region;
 
     const matchesDestination =
@@ -379,6 +407,8 @@ export default function Stays() {
       !hasValidDateRange || isStayDateRangeAvailable(stay, checkIn, checkOut);
 
     return (
+      isApproved &&
+      isPubliclyAvailable &&
       matchesRegion &&
       matchesDestination &&
       matchesRequestedLocation &&
@@ -585,15 +615,10 @@ export default function Stays() {
               onChange={(event) => setMaxPrice(event.target.value)}
             >
               <option value="All Prices">All Prices</option>
-
               <option value="5000">Up to KSh 5,000</option>
-
               <option value="10000">Up to KSh 10,000</option>
-
               <option value="20000">Up to KSh 20,000</option>
-
               <option value="30000">Up to KSh 30,000</option>
-
               <option value="50000">Up to KSh 50,000</option>
             </select>
           </div>
@@ -757,7 +782,6 @@ export default function Stays() {
                     <div className="stay-card-bottom">
                       <div>
                         <strong>{formatPrice(stay.price)}</strong>
-
                         <span> / night</span>
                       </div>
 
@@ -824,7 +848,6 @@ export default function Stays() {
             <div className="stay-gallery-header">
               <div>
                 <span>ÉLAN HOMES COLLECTION</span>
-
                 <h2>{selectedStay.name}</h2>
               </div>
 
@@ -842,8 +865,8 @@ export default function Stays() {
 
             <div className="stay-gallery-main">
               <img
-                src={currentGallery[activePhoto]}
-                alt={`${selectedStay.name} photo ${activePhoto + 1}`}
+                src={currentGallery[safeActivePhoto]}
+                alt={`${selectedStay.name} photo ${safeActivePhoto + 1}`}
               />
 
               {currentGallery.length > 1 && (
@@ -869,7 +892,7 @@ export default function Stays() {
               )}
 
               <span className="stay-gallery-counter">
-                {activePhoto + 1} / {currentGallery.length}
+                {safeActivePhoto + 1} / {currentGallery.length}
               </span>
             </div>
 
@@ -882,13 +905,15 @@ export default function Stays() {
                     type="button"
                     key={`${selectedStay.id}-${index}`}
                     className={
-                      activePhoto === index
+                      safeActivePhoto === index
                         ? "stay-gallery-thumbnail active"
                         : "stay-gallery-thumbnail"
                     }
                     onClick={() => setActivePhoto(index)}
                     aria-label={`Open photo ${index + 1}`}
-                    aria-current={activePhoto === index ? "true" : undefined}
+                    aria-current={
+                      safeActivePhoto === index ? "true" : undefined
+                    }
                   >
                     <img
                       src={photo}
@@ -905,7 +930,6 @@ export default function Stays() {
 
             <div className="stay-gallery-footer">
               <span>{selectedStay.location}</span>
-
               <strong>{formatPrice(selectedStay.price)} / night</strong>
             </div>
           </div>

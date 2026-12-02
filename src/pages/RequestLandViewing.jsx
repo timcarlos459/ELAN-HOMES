@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import SEO from "../components/SEO";
-import landListings from "../data/land";
+import { readLand } from "../data/landStore";
 import { createEnquiryRecord } from "../utils/enquiryRecords";
 import { isLandViewingDateAvailable } from "../utils/landViewingAvailability";
 import "./RequestLandViewing.css";
@@ -10,7 +10,7 @@ export default function RequestLandViewing() {
   const { id } = useParams();
 
   // FIND LAND USING ITS UUID
-  const land = landListings.find((item) => item.id === id);
+  const land = readLand().find((item) => String(item.id) === String(id));
 
   // LOCAL DATE FORMAT: YYYY-MM-DD
   const getLocalDate = () => {
@@ -313,6 +313,9 @@ export default function RequestLandViewing() {
         "elanInvoices",
         JSON.stringify([...existingInvoices, invoiceRecord]),
       );
+
+      // NOTIFY COMPANY DASHBOARD THAT A NEW ENQUIRY HAS ARRIVED
+      window.dispatchEvent(new Event("elanEnquiriesUpdated"));
 
       // DISPLAY CONFIRMATION
       setCreatedReference(`ELAN-${record.id.toUpperCase()}`);

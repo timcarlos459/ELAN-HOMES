@@ -94,7 +94,10 @@ const CompanyDashboard = lazy(() => import("./pages/company/CompanyDashboard"));
 const TechnologyIT = lazy(
   () => import("./pages/company/technology/TechnologyIT"),
 );
-
+// PROPERTY & ACCOMMODATION
+const PropertyAccommodation = lazy(
+  () => import("./pages/company/property-accommodation/PropertyAccommodation"),
+);
 // FINANCE & ACCOUNTS
 const FinanceAccounts = lazy(
   () => import("./pages/company/finance/FinanceAccounts"),
@@ -235,10 +238,13 @@ function AppLayout() {
             {/* COMPANY PAGES */}
             <Route path="/company/login" element={<CompanyLogin />} />
             <Route path="/company/dashboard" element={<CompanyDashboard />} />
-
             {/* EXISTING DEPARTMENT PAGES */}
             <Route path="/company/technology" element={<TechnologyIT />} />
             <Route path="/company/finance" element={<FinanceAccounts />} />
+            <Route
+              path="/company/departments/property-accommodation"
+              element={<PropertyAccommodation />}
+            />
           </Routes>
         </Suspense>
       </main>

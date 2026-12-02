@@ -1,0 +1,505 @@
+.access-change-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #292722;
+}
+
+.access-change-heading,
+.access-change-card-top,
+.access-change-form-actions,
+.access-change-heading > div,
+.access-change-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.access-change-eyebrow,
+.access-change-form-heading > span {
+  color: #b99a62;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.access-change-heading h2 {
+  margin: 8px 0;
+  font-size: clamp(25px, 3vw, 34px);
+  color: #24221e;
+}
+
+.access-change-heading p,
+.access-change-notice p {
+  margin: 0;
+  color: #77736a;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+.access-change-primary,
+.access-change-secondary,
+.access-change-actions button,
+.access-change-reset {
+  border: 0;
+  border-radius: 7px;
+  padding: 12px 17px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.access-change-primary {
+  background: #b99a62;
+  color: #fff;
+}
+
+.access-change-primary:hover {
+  background: #9f814b;
+}
+
+.access-change-secondary {
+  background: #eeeae2;
+  color: #514b40;
+}
+
+.access-change-notice {
+  padding: 19px 21px;
+  border-left: 4px solid #b99a62;
+  background: #f5f1e9;
+  border-radius: 6px;
+}
+
+.access-change-notice strong {
+  display: block;
+  margin-bottom: 7px;
+  color: #3b362d;
+  font-size: 13px;
+}
+
+.access-change-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.access-change-stats article {
+  padding: 19px;
+  border: 1px solid #e9e4da;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(35, 30, 20, 0.035);
+}
+
+.access-change-stats span,
+.access-change-details span {
+  display: block;
+  color: #817c72;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.access-change-stats strong {
+  display: block;
+  margin-top: 10px;
+  color: #292722;
+  font-size: 27px;
+}
+
+.access-change-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid #e9e4da;
+}
+
+.access-change-tabs button {
+  padding: 12px 17px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #77736a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.access-change-tabs button.active {
+  border-bottom-color: #b99a62;
+  color: #8e713f;
+}
+
+.access-change-form,
+.access-change-workflow,
+.access-change-policy {
+  padding: 24px;
+  border: 1px solid #e9e4da;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.access-change-form-heading {
+  margin-bottom: 22px;
+}
+
+.access-change-form-heading h3,
+.access-change-workflow > h3,
+.access-change-policy h3 {
+  margin: 8px 0 0;
+  color: #302d27;
+  font-size: 20px;
+}
+
+.access-change-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+
+.access-change-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #514c42;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.access-change-form-grid input,
+.access-change-form-grid select,
+.access-change-form-grid textarea,
+.access-change-filters input,
+.access-change-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid #ded9ce;
+  border-radius: 6px;
+  outline: none;
+  background: #fff;
+  color: #353129;
+  font: inherit;
+  font-size: 12px;
+}
+
+.access-change-form-grid input:focus,
+.access-change-form-grid select:focus,
+.access-change-form-grid textarea:focus,
+.access-change-filters input:focus,
+.access-change-filters select:focus {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
+}
+
+.access-change-form-grid textarea {
+  resize: vertical;
+}
+
+.access-change-full {
+  grid-column: 1 / -1;
+}
+
+.access-change-form-actions {
+  justify-content: flex-start;
+  margin-top: 22px;
+}
+
+.access-change-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 12px;
+}
+
+.access-change-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.access-change-card {
+  padding: 21px;
+  border: 1px solid #e9e4da;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(35, 30, 20, 0.035);
+}
+
+.access-change-card-top {
+  align-items: flex-start;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #eeeae2;
+}
+
+.access-change-reference {
+  color: #a48650;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.access-change-card-top h3 {
+  margin: 6px 0 3px;
+  color: #292722;
+  font-size: 17px;
+}
+
+.access-change-card-top p {
+  margin: 0;
+  color: #817c72;
+  font-size: 11px;
+}
+
+.access-change-status {
+  display: inline-block;
+  max-width: 230px;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: #f0eee9;
+  color: #665d4e;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.access-change-status.pending-hr-confirmation,
+.access-change-status.pending-director-approval,
+.access-change-status.pending-ceo-approval {
+  background: #fff3dc;
+  color: #956b22;
+}
+
+.access-change-status.pending-it-implementation {
+  background: #eaf0fa;
+  color: #46628b;
+}
+
+.access-change-status.implemented---demo-only {
+  background: #e6f3e9;
+  color: #397249;
+}
+
+.access-change-status.rejected-by-hr,
+.access-change-status.rejected-by-director,
+.access-change-status.rejected-by-ceo {
+  background: #f9e9e7;
+  color: #a44840;
+}
+
+.access-change-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+  padding: 19px 0;
+}
+
+.access-change-details strong {
+  display: block;
+  margin-top: 6px;
+  color: #38342d;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.access-change-reason {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #f7f5f0;
+  color: #696359;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.access-change-reason strong {
+  color: #373229;
+}
+
+.access-change-approvals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 16px 0;
+}
+
+.access-change-approvals span {
+  padding: 7px 10px;
+  border: 1px solid #e8e3d9;
+  border-radius: 5px;
+  color: #696359;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.access-change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.access-change-actions button {
+  background: #b99a62;
+  color: #fff;
+}
+
+.access-change-actions button:hover {
+  background: #9f814b;
+}
+
+.access-change-actions button.danger {
+  background: #f7e9e6;
+  color: #a44840;
+}
+
+.access-change-actions button.danger:hover {
+  background: #efd4d0;
+}
+
+.access-change-implementation {
+  margin: 14px 0 0;
+  color: #397249;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.access-change-empty {
+  padding: 35px;
+  border: 1px dashed #d9d2c5;
+  border-radius: 8px;
+  color: #817c72;
+  text-align: center;
+  font-size: 13px;
+}
+
+.access-change-reset {
+  align-self: flex-start;
+  background: #f2eee7;
+  color: #71654f;
+}
+
+.access-change-reset:hover {
+  background: #e8e1d5;
+}
+
+.access-change-workflow-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 22px;
+}
+
+.access-change-workflow-steps article {
+  padding: 17px;
+  border: 1px solid #e9e4da;
+  border-radius: 8px;
+  background: #faf9f6;
+}
+
+.access-change-workflow-steps article > span {
+  color: #b99a62;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.access-change-workflow-steps h4 {
+  margin: 12px 0 8px;
+  color: #39352d;
+  font-size: 13px;
+}
+
+.access-change-workflow-steps p {
+  margin: 0;
+  color: #77736a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.access-change-policy ul {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin: 22px 0 0;
+  padding-left: 20px;
+}
+
+.access-change-policy li {
+  padding-left: 5px;
+  color: #686257;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.access-change-demo-note {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 7px;
+  background: #f7f5f0;
+  color: #77736a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1100px) {
+  .access-change-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .access-change-workflow-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .access-change-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .access-change-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .access-change-form-grid,
+  .access-change-details,
+  .access-change-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .access-change-full {
+    grid-column: auto;
+  }
+
+  .access-change-card-top {
+    flex-direction: column;
+  }
+
+  .access-change-workflow-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .access-change-form,
+  .access-change-workflow,
+  .access-change-policy {
+    padding: 17px;
+  }
+
+  .access-change-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .access-change-form-actions button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .access-change-page *,
+  .access-change-page *::before,
+  .access-change-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

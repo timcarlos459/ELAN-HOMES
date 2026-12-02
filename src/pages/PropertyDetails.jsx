@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import properties from "../data/properties";
+import {
+  readProperties,
+  subscribeToPropertyUpdates,
+} from "../data/propertyStore";
 import { getSavedListings, toggleSavedListing } from "../utils/savedListings";
 import SEO from "../components/SEO";
 import "./PropertyDetails.css";
@@ -9,14 +12,31 @@ export default function PropertyDetails() {
   const { id } = useParams();
 
   /* =====================================
+     SHARED PROPERTY INVENTORY
+  ===================================== */
+
+  const [properties, setProperties] = useState(() => readProperties());
+
+  useEffect(() => {
+    const refreshProperties = () => {
+      setProperties(readProperties());
+    };
+
+    return subscribeToPropertyUpdates(refreshProperties);
+  }, []);
+
+  /* =====================================
      FIND PROPERTY
   ===================================== */
 
   const property = properties.find(
     (item) =>
-      item.id === id &&
-      item.status !== "demo" &&
-      item.availabilityStatus !== "demo",
+      String(item.id) === String(id) &&
+      String(item.status || "").toLowerCase() !== "demo" &&
+      String(item.availabilityStatus || "").toLowerCase() !== "demo" &&
+      !["pending", "rejected"].includes(
+        String(item.approvalStatus || "").toLowerCase(),
+      ),
   );
 
   /* =====================================
@@ -27,13 +47,14 @@ export default function PropertyDetails() {
     property?.availabilityStatus || property?.status || "",
   ).toLowerCase();
 
-  const isSold = propertyStatus === "sold";
+  const isSold = propertyStatus === "sold" || property?.isSold === true;
 
   const isAvailable =
     !isSold && propertyStatus !== "unavailable" && propertyStatus !== "blocked";
 
   const isApproved =
-    String(property?.approvalStatus || "").toLowerCase() === "approved";
+    !property?.approvalStatus ||
+    String(property.approvalStatus).toLowerCase() === "approved";
 
   const isFeatured =
     isApproved && property?.promotion?.status === "active" && isAvailable;
@@ -60,6 +81,15 @@ export default function PropertyDetails() {
   const [savedListings, setSavedListings] = useState(() => getSavedListings());
 
   const [showAccountOptions, setShowAccountOptions] = useState(false);
+
+  /* =====================================
+     SAFE GALLERY IMAGE INDEX
+  ===================================== */
+
+  const activeImageIndex = Math.min(
+    selectedImage,
+    Math.max(gallery.length - 1, 0),
+  );
 
   /* =====================================
      SAVED PROPERTY
@@ -247,8 +277,8 @@ export default function PropertyDetails() {
                 aria-label="Open full-screen property gallery"
               >
                 <img
-                  src={gallery[selectedImage]}
-                  alt={`${property.name} - Photo ${selectedImage + 1}`}
+                  src={gallery[activeImageIndex]}
+                  alt={`${property.name} - Photo ${activeImageIndex + 1}`}
                   decoding="async"
                 />
 
@@ -282,11 +312,11 @@ export default function PropertyDetails() {
                   type="button"
                   key={`${image}-${index}`}
                   className={`gallery-thumbnail ${
-                    selectedImage === index ? "active" : ""
+                    activeImageIndex === index ? "active" : ""
                   }`}
                   onClick={() => setSelectedImage(index)}
                   aria-label={`View property photo ${index + 1}`}
-                  aria-pressed={selectedImage === index}
+                  aria-pressed={activeImageIndex === index}
                 >
                   <img
                     src={image}
@@ -513,13 +543,13 @@ export default function PropertyDetails() {
               onClick={(event) => event.stopPropagation()}
             >
               <img
-                src={gallery[selectedImage]}
-                alt={`${property.name} - Photo ${selectedImage + 1}`}
+                src={gallery[activeImageIndex]}
+                alt={`${property.name} - Photo ${activeImageIndex + 1}`}
                 decoding="async"
               />
 
               <p>
-                {selectedImage + 1} / {gallery.length}
+                {activeImageIndex + 1} / {gallery.length}
                 {" — "}
                 {property.name}
               </p>

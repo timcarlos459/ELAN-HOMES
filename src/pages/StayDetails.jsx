@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import stays from "../data/stays";
+import { readStays, subscribeToStayUpdates } from "../data/staysStore";
 import { getSavedListings, toggleSavedListing } from "../utils/savedListings";
 import {
   isStayDateRangeAvailable,
@@ -117,14 +117,55 @@ const formatPrice = (price) => {
 };
 
 /* =================================
+   PUBLIC LISTING CHECK
+================================= */
+
+const isPubliclyAvailableStay = (stay) => {
+  if (!stay) return false;
+
+  const isApproved = !stay.approvalStatus || stay.approvalStatus === "approved";
+
+  const isNotRemoved =
+    stay.status !== "removed" &&
+    stay.status !== "inactive" &&
+    stay.status !== "unavailable";
+
+  const isAvailable = stay.availabilityStatus !== "unavailable";
+
+  const isNotHotel = String(stay.type || "").toLowerCase() !== "hotel";
+
+  return isApproved && isNotRemoved && isAvailable && isNotHotel;
+};
+
+/* =================================
    STAY DETAILS PAGE
 ================================= */
 
 export default function StayDetails() {
   const { id } = useParams();
 
+  return <StayDetailsContent key={id} />;
+}
+
+function StayDetailsContent() {
+  const { id } = useParams();
+
+  /* =================================
+     SHARED STAYS INVENTORY
+  ================================= */
+
+  const [stays, setStays] = useState(() => readStays());
+
+  useEffect(() => {
+    return subscribeToStayUpdates(() => {
+      setStays(readStays());
+    });
+  }, []);
+
   // UUID STRING LOOKUP
-  const stay = stays.find((item) => String(item.id) === String(id));
+  const stay = stays.find(
+    (item) => String(item.id) === String(id) && isPubliclyAvailableStay(item),
+  );
 
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");

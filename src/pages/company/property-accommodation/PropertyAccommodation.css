@@ -1,0 +1,392 @@
+/* PROPERTY & ACCOMMODATION DEPARTMENT */
+
+.pa-dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: #f6f4ef;
+  color: #24231f;
+  font-family: Arial, sans-serif;
+}
+
+/* SIDEBAR */
+
+.pa-sidebar {
+  width: 270px;
+  min-width: 270px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: #171714;
+  color: #f8f5ee;
+  padding: 30px 20px 22px;
+}
+
+.pa-sidebar-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0 12px 35px;
+}
+
+.pa-brand-name {
+  color: #c5a36b;
+  font-family: Georgia, serif;
+  font-size: 29px;
+  letter-spacing: 5px;
+}
+
+.pa-brand-subtitle {
+  margin-top: 5px;
+  color: #ded8ca;
+  font-size: 10px;
+  letter-spacing: 4px;
+}
+
+.pa-sidebar-heading {
+  padding: 0 12px;
+  color: #a99a7b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.pa-department-name {
+  padding: 10px 12px 20px;
+  margin: 0;
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pa-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pa-nav-item {
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  padding: 13px 12px;
+  background: transparent;
+  color: #c7c3b9;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pa-nav-item:hover {
+  background: #292822;
+  color: #fff;
+}
+
+.pa-nav-item.active {
+  background: #c5a36b;
+  color: #171714;
+  font-weight: 700;
+}
+
+.pa-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+  padding: 30px 12px 0;
+  color: #c5a36b;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.pa-sidebar-footer small {
+  color: #aaa69b;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+/* MAIN CONTENT */
+
+.pa-main {
+  flex: 1;
+  min-width: 0;
+  padding: 0 35px 45px;
+}
+
+.pa-topbar {
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e4e0d7;
+  margin-bottom: 35px;
+}
+
+.pa-topbar-label {
+  color: #a18a61;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.pa-topbar h1 {
+  margin: 7px 0 0;
+  color: #26251f;
+  font-family: Georgia, serif;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.pa-user-placeholder {
+  border: 1px solid #e1d9ca;
+  border-radius: 30px;
+  padding: 10px 16px;
+  color: #706b60;
+  background: #fff;
+  font-size: 12px;
+}
+
+/* SECTION HEADINGS */
+
+.pa-section {
+  max-width: 1450px;
+  margin: 0 auto;
+}
+
+.pa-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 27px;
+}
+
+.pa-eyebrow {
+  color: #a18a61;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.pa-section-heading h2 {
+  margin: 9px 0;
+  color: #26251f;
+  font-family: Georgia, serif;
+  font-size: 29px;
+  font-weight: 500;
+}
+
+.pa-section-heading p {
+  max-width: 680px;
+  margin: 0;
+  color: #777267;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* STATISTICS */
+
+.pa-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 17px;
+  margin-bottom: 25px;
+}
+
+.pa-stat-card {
+  min-height: 135px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid #e9e4d9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pa-stat-card span {
+  color: #777267;
+  font-size: 12px;
+}
+
+.pa-stat-card strong {
+  color: #29271f;
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.pa-stat-card small {
+  color: #9a9487;
+  font-size: 11px;
+}
+
+/* CONTENT CARDS */
+
+.pa-content-card {
+  margin-bottom: 22px;
+  padding: 27px;
+  border: 1px solid #e9e4d9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pa-content-card h3 {
+  margin: 0 0 20px;
+  color: #29271f;
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.pa-content-card > p {
+  color: #777267;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.pa-responsibility-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.pa-responsibility-grid > div {
+  padding: 17px;
+  border-left: 3px solid #c5a36b;
+  background: #faf9f6;
+}
+
+.pa-responsibility-grid h4 {
+  margin: 0 0 9px;
+  color: #37342d;
+  font-size: 14px;
+}
+
+.pa-responsibility-grid p {
+  margin: 0;
+  color: #777267;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* PLACEHOLDER WORKSPACES */
+
+.pa-placeholder-notice {
+  padding: 15px;
+  border: 1px solid #eadfc9;
+  border-radius: 5px;
+  background: #fbf8f1;
+  color: #776849 !important;
+}
+
+.pa-feature-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 23px;
+}
+
+.pa-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid #eeeae2;
+  border-radius: 5px;
+  color: #5f5b52;
+  font-size: 13px;
+}
+
+.pa-feature-dot {
+  width: 7px;
+  height: 7px;
+  min-width: 7px;
+  border-radius: 50%;
+  background: #c5a36b;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1100px) {
+  .pa-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pa-main {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .pa-dashboard {
+    flex-direction: column;
+  }
+
+  .pa-sidebar {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding: 20px;
+  }
+
+  .pa-sidebar-brand {
+    padding-bottom: 20px;
+  }
+
+  .pa-sidebar-footer {
+    display: none;
+  }
+
+  .pa-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pa-main {
+    padding: 0 17px 30px;
+  }
+
+  .pa-topbar {
+    min-height: 85px;
+  }
+
+  .pa-topbar h1 {
+    font-size: 20px;
+  }
+
+  .pa-user-placeholder {
+    display: none;
+  }
+
+  .pa-section-heading h2 {
+    font-size: 25px;
+  }
+
+  .pa-responsibility-grid,
+  .pa-feature-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .pa-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pa-navigation {
+    grid-template-columns: 1fr;
+  }
+
+  .pa-content-card {
+    padding: 19px;
+  }
+}

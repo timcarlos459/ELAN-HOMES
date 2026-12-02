@@ -1,0 +1,489 @@
+.land-management {
+  width: 100%;
+  color: #292722;
+}
+
+.land-refresh-button,
+.land-filter-buttons button {
+  border: 1px solid #d9d0c1;
+  background: #fff;
+  color: #514a3e;
+  padding: 10px 15px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.land-refresh-button:hover,
+.land-filter-buttons button:hover {
+  border-color: #b99a62;
+  color: #9a7842;
+}
+
+.land-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 25px 0 30px;
+}
+
+.land-stat-card {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e9e3d9;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.land-stat-card span {
+  color: #827b70;
+  font-size: 12px;
+}
+
+.land-stat-card strong {
+  color: #292722;
+  font-size: 27px;
+  font-weight: 600;
+}
+
+.land-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #e9e3d9;
+  margin-bottom: 22px;
+}
+
+.land-toolbar h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+  color: #292722;
+}
+
+.land-toolbar p {
+  color: #827b70;
+  font-size: 12px;
+  margin: 0;
+}
+
+.land-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.land-filter-buttons button.active {
+  background: #292722;
+  color: #fff;
+  border-color: #292722;
+}
+
+.land-message,
+.land-error {
+  padding: 13px 16px;
+  border-radius: 7px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.land-message {
+  background: #f4f0e7;
+  color: #685536;
+  border: 1px solid #e4d7bd;
+}
+
+.land-error {
+  background: #fff0ed;
+  color: #a13f32;
+  border: 1px solid #edc7c0;
+}
+
+.land-empty-state {
+  padding: 45px 20px;
+  text-align: center;
+  background: #fff;
+  border: 1px dashed #d9d0c1;
+  border-radius: 10px;
+  color: #827b70;
+}
+
+.land-empty-state h3 {
+  color: #292722;
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+
+.land-empty-state p {
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.land-list {
+  display: grid;
+  gap: 20px;
+}
+
+.land-card {
+  background: #fff;
+  border: 1px solid #e9e3d9;
+  border-radius: 10px;
+  padding: 22px;
+}
+
+.land-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.land-category {
+  display: inline-block;
+  color: #a18450;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  margin-bottom: 8px;
+}
+
+.land-card-header h3 {
+  font-size: 18px;
+  color: #292722;
+  margin: 0 0 7px;
+}
+
+.land-card-header p {
+  font-size: 12px;
+  color: #827b70;
+  margin: 0;
+}
+
+.land-status {
+  display: inline-block;
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 7px 11px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.land-status.published {
+  background: #eaf3e9;
+  color: #426b43;
+}
+
+.land-status.unpublished {
+  background: #f3eee4;
+  color: #8b7042;
+}
+
+.land-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.land-photo-grid img {
+  width: 100%;
+  height: 135px;
+  object-fit: cover;
+  border-radius: 7px;
+  background: #f2eee7;
+}
+
+.land-details-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding: 17px 0;
+  border-top: 1px solid #eee9e0;
+  border-bottom: 1px solid #eee9e0;
+}
+
+.land-details-grid div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.land-details-grid span,
+.land-description span {
+  color: #898174;
+  font-size: 11px;
+}
+
+.land-details-grid strong {
+  color: #39352e;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.land-description {
+  padding-top: 17px;
+}
+
+.land-description p,
+.land-review-note p {
+  color: #6f695f;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 7px 0 0;
+}
+
+.land-review-note {
+  margin-top: 17px;
+  padding: 14px;
+  background: #f8f5ef;
+  border-radius: 7px;
+}
+
+.land-review-note strong {
+  color: #6c5734;
+  font-size: 12px;
+}
+
+.land-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.land-publish-button,
+.land-unpublish-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 11px 17px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.land-publish-button {
+  background: #292722;
+  color: #fff;
+}
+
+.land-publish-button:hover {
+  background: #a18450;
+}
+
+.land-unpublish-button {
+  background: #f1ece3;
+  color: #66553b;
+}
+
+.land-unpublish-button:hover {
+  background: #e5dac7;
+}
+
+.land-publish-button:disabled,
+.land-unpublish-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.land-development-note {
+  margin-top: 25px;
+  padding: 15px 17px;
+  border-left: 3px solid #b99a62;
+  background: #f8f5ef;
+  color: #746b5d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.land-development-note strong {
+  color: #51442f;
+}
+
+@media (max-width: 900px) {
+  .land-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .land-photo-grid img {
+    height: 115px;
+  }
+}
+
+@media (max-width: 600px) {
+  .land-stat-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .land-stat-card {
+    padding: 17px;
+  }
+
+  .land-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .land-filter-buttons {
+    width: 100%;
+  }
+
+  .land-filter-buttons button {
+    flex: 1;
+  }
+
+  .land-card {
+    padding: 15px;
+  }
+
+  .land-card-header {
+    flex-direction: column;
+  }
+
+  .land-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .land-photo-grid img {
+    height: 120px;
+  }
+
+  .land-details-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 17px 12px;
+  }
+
+  .land-card-actions {
+    justify-content: stretch;
+  }
+
+  .land-publish-button,
+  .land-unpublish-button {
+    width: 100%;
+  }
+}
+
+.land-curator-section {
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid rgba(185, 154, 98, 0.35);
+  border-radius: 10px;
+  background: rgba(185, 154, 98, 0.06);
+}
+
+.land-curator-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.land-curator-heading span {
+  color: #b99a62;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+.land-curator-heading h4 {
+  margin: 6px 0 0;
+}
+
+.land-curator-edit-button,
+.land-curator-save-button {
+  border: 1px solid #b99a62;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: #b99a62;
+  color: #171717;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.land-curator-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.land-curator-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.land-curator-checkbox input {
+  width: 17px;
+  height: 17px;
+  accent-color: #b99a62;
+}
+
+.land-curator-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.land-curator-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.land-curator-fields input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid rgba(185, 154, 98, 0.35);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.land-curator-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.land-curator-cancel-button {
+  border: 1px solid rgba(185, 154, 98, 0.5);
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.land-curator-save-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.land-curator-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.land-curator-summary small {
+  opacity: 0.7;
+}
+
+@media (max-width: 650px) {
+  .land-curator-fields {
+    grid-template-columns: 1fr;
+  }
+}

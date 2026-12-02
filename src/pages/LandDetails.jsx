@@ -1,18 +1,65 @@
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import SEO from "../components/SEO";
-import landListings from "../data/land";
+import { readLand, subscribeToLandUpdates } from "../data/landStore";
 import "./LandDetails.css";
+
+/* =================================
+   PUBLICATION RULES
+================================= */
+
+const isPubliclyAvailable = (land) =>
+  String(land.approvalStatus || "").toLowerCase() === "approved" &&
+  String(land.publicationStatus || "").toLowerCase() === "published" &&
+  !["demo", "removed", "inactive"].includes(
+    String(land.status || "").toLowerCase(),
+  ) &&
+  land.availabilityStatus !== "unavailable";
+
+/* =================================
+   LAND DETAILS
+================================= */
 
 export default function LandDetails() {
   const { id } = useParams();
 
-  const land =
-    landListings.find((item) => item.id === id && item.status !== "demo") ||
-    landListings.find((item) => item.id === id);
+  const [landListings, setLandListings] = useState(() => {
+    try {
+      return readLand();
+    } catch {
+      return [];
+    }
+  });
 
-  const [imageIndex, setImageIndex] = useState(0);
+  const [gallerySelection, setGallerySelection] = useState({
+    id: null,
+    index: 0,
+  });
+
+  const imageIndex = gallerySelection.id === id ? gallerySelection.index : 0;
   const [showAccountOptions, setShowAccountOptions] = useState(false);
+
+  /* =================================
+     SYNC WITH SHARED INVENTORY
+  ================================= */
+
+  useEffect(() => {
+    const unsubscribe = subscribeToLandUpdates(() => {
+      try {
+        setLandListings(readLand());
+      } catch (error) {
+        console.error("Could not refresh land details:", error);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  const land = landListings.find(
+    (item) =>
+      String(item.id ?? item.listingId) === String(id) &&
+      isPubliclyAvailable(item),
+  );
 
   const viewingRequestPath = land
     ? `/land/${land.id}/request-viewing`
@@ -49,7 +96,8 @@ export default function LandDetails() {
           <span>ÉLAN HOMES LAND COLLECTION</span>
           <h1>Land Listing Not Available</h1>
           <p>
-            This land listing may have been removed or is no longer available.
+            This land listing may have been removed, unpublished or is no longer
+            available.
           </p>
           <Link to="/land">Explore Land Opportunities</Link>
         </div>
@@ -57,11 +105,15 @@ export default function LandDetails() {
     );
   }
 
-  const images = land.images?.length
-    ? land.images
-    : land.image
-      ? [land.image]
-      : [];
+  const images =
+    Array.isArray(land.images) && land.images.length
+      ? land.images
+      : land.image
+        ? [land.image]
+        : [];
+
+  const safeImageIndex =
+    images.length > 0 && imageIndex < images.length ? imageIndex : 0;
 
   const isSold = land.availabilityStatus === "sold";
   const isAvailable = land.availabilityStatus === "available";
@@ -79,14 +131,24 @@ export default function LandDetails() {
   };
 
   const availabilityLabel = (value) => {
-    if (value === true || value === "Available") return "Available";
-    if (value === false || value === "Not Available") return "Not Available";
-    return "Not specified";
+    if (value === true || value === "Available" || value === "available") {
+      return "Available";
+    }
+
+    if (
+      value === false ||
+      value === "Not Available" ||
+      value === "unavailable"
+    ) {
+      return "Not Available";
+    }
+
+    return value || "Not specified";
   };
 
   const landSpecifications = [
     { label: "Land Type", value: land.type },
-    { label: "Land Size", value: land.size },
+    { label: "Land Size", value: land.size || land.landSize || land.plotSize },
     { label: "Location", value: land.destination },
     { label: "Region", value: land.region },
     { label: "Land Use", value: land.landUse },
@@ -105,9 +167,11 @@ export default function LandDetails() {
     (item) => item.value && item.value !== "Not specified",
   );
 
-  const seoTitle = `${land.title} | Land for Sale | ÉLAN HOMES`;
+  const title = land.title || land.name || "Land Listing";
 
-  const seoDescription = `Explore ${land.title} in ${land.destination}, ${land.region}, Kenya. Contact ÉLAN HOMES for further information.`;
+  const seoTitle = `${title} | Land for Sale | ÉLAN HOMES`;
+
+  const seoDescription = `Explore ${title} in ${land.destination || ""}, ${land.region || ""}, Kenya. Contact ÉLAN HOMES for further information.`;
 
   return (
     <main className="land-details-page">
@@ -119,7 +183,7 @@ export default function LandDetails() {
           <span>/</span>
           <Link to="/land">Land</Link>
           <span>/</span>
-          <span>{land.title}</span>
+          <span>{title}</span>
         </nav>
 
         <div className="land-details-heading">
@@ -128,7 +192,7 @@ export default function LandDetails() {
               ÉLAN HOMES LAND COLLECTION
             </span>
 
-            <h1>{land.title}</h1>
+            <h1>{title}</h1>
 
             <p>
               {land.destination}, {land.region}, Kenya
@@ -154,8 +218,8 @@ export default function LandDetails() {
               {images.length > 0 ? (
                 <>
                   <img
-                    src={images[imageIndex]}
-                    alt={land.title}
+                    src={images[safeImageIndex]}
+                    alt={title}
                     className="land-details-main-image"
                   />
 
@@ -165,11 +229,16 @@ export default function LandDetails() {
                         <button
                           type="button"
                           key={`${image}-${index}`}
-                          className={imageIndex === index ? "active" : ""}
-                          onClick={() => setImageIndex(index)}
+                          className={safeImageIndex === index ? "active" : ""}
+                          onClick={() =>
+                            setGallerySelection({
+                              id,
+                              index,
+                            })
+                          }
                           aria-label={`View image ${index + 1}`}
                         >
-                          <img src={image} alt={`${land.title} ${index + 1}`} />
+                          <img src={image} alt={`${title} ${index + 1}`} />
                         </button>
                       ))}
                     </div>

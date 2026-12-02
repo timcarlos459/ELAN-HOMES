@@ -1,0 +1,529 @@
+.technology-budget {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #292722;
+}
+
+.technology-budget-heading,
+.technology-budget-section-heading,
+.technology-budget-panel-heading,
+.technology-budget-submit-report,
+.technology-budget-progress-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.technology-budget-heading > div > span,
+.technology-budget-section-heading span,
+.technology-budget-panel > span,
+.technology-budget-panel-heading span,
+.technology-budget-submit-report span {
+  color: #a1844f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.technology-budget-heading h2 {
+  margin: 7px 0;
+  font-size: clamp(23px, 3vw, 30px);
+}
+
+.technology-budget-heading p,
+.technology-budget-section-heading p {
+  margin: 0;
+  color: #77736a;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.technology-budget-role,
+.technology-budget-access label,
+.technology-budget-report-panel > label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #625e55;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.technology-budget select,
+.technology-budget input,
+.technology-budget textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid #dedbd3;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  color: #302e29;
+  font: inherit;
+  font-size: 13px;
+}
+
+.technology-budget select:focus,
+.technology-budget input:focus,
+.technology-budget textarea:focus {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
+}
+
+.technology-budget button {
+  padding: 11px 16px;
+  border: 1px solid #b99a62;
+  border-radius: 6px;
+  background: #b99a62;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.technology-budget button:hover {
+  background: #9e804a;
+  border-color: #9e804a;
+}
+
+.technology-budget button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.technology-budget button.secondary {
+  border-color: #d8d3c9;
+  background: #fff;
+  color: #555149;
+}
+
+.technology-budget-message,
+.technology-budget-alert,
+.technology-budget-warning {
+  padding: 14px 16px;
+  border: 1px solid #e7d6b5;
+  border-radius: 7px;
+  background: #fbf7ef;
+  color: #725c32;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.technology-budget-alert p,
+.technology-budget-warning {
+  margin-bottom: 0;
+}
+
+.technology-budget-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e8e5de;
+}
+
+.technology-budget-tabs button {
+  border-color: #e4e0d7;
+  background: #fff;
+  color: #625e55;
+}
+
+.technology-budget-tabs button.active {
+  border-color: #292722;
+  background: #292722;
+  color: #fff;
+}
+
+.technology-budget-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.technology-budget-summary article,
+.technology-budget-panel,
+.technology-budget-report-panel,
+.technology-budget-adjustment-panel,
+.technology-budget-access {
+  padding: 20px;
+  border: 1px solid #e9e5dc;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.technology-budget-summary article {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.technology-budget-summary article span,
+.technology-budget-report-totals span {
+  color: #77736a;
+  font-size: 12px;
+}
+
+.technology-budget-summary article strong {
+  font-size: clamp(18px, 2vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.technology-budget-summary article small,
+.technology-budget-history small,
+.technology-budget-form small {
+  color: #89847a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.technology-budget .negative {
+  color: #b5473d;
+}
+
+.technology-budget-panel h3,
+.technology-budget-form h3,
+.technology-budget-approval-flow h3,
+.technology-budget-access h3 {
+  margin: 8px 0 12px;
+  font-size: 17px;
+}
+
+.technology-budget-panel p,
+.technology-budget-approval-flow li,
+.technology-budget-access p {
+  color: #77736a;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.technology-budget-panel-heading > strong {
+  font-size: 22px;
+}
+
+.technology-budget-progress {
+  height: 10px;
+  margin: 20px 0 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #efede7;
+}
+
+.technology-budget-progress > div {
+  height: 100%;
+  border-radius: inherit;
+  background: #b99a62;
+}
+
+.technology-budget-progress > div.over {
+  background: #b5473d;
+}
+
+.technology-budget-progress-labels {
+  color: #77736a;
+  font-size: 12px;
+}
+
+.technology-budget-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.technology-budget-section-heading {
+  align-items: flex-end;
+}
+
+.technology-budget-section-heading h3 {
+  margin: 6px 0;
+  font-size: 20px;
+}
+
+.technology-budget-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid #e8e3d8;
+  border-radius: 9px;
+  background: #fbfaf7;
+}
+
+.technology-budget-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.technology-budget-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #625e55;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.technology-budget-form label.full {
+  grid-column: 1 / -1;
+}
+
+.technology-budget-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.technology-budget-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e9e5dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.technology-budget-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.technology-budget-table th,
+.technology-budget-table td {
+  padding: 14px 15px;
+  border-bottom: 1px solid #eeeae3;
+  font-size: 12px;
+}
+
+.technology-budget-table th {
+  background: #f8f6f1;
+  color: #625e55;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.technology-budget-table td {
+  color: #514e47;
+}
+
+.technology-budget-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.technology-budget-table td.empty {
+  padding: 30px;
+  color: #89847a;
+  text-align: center;
+}
+
+.technology-budget-week-range,
+.technology-budget-report-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.technology-budget-week-range > div,
+.technology-budget-report-totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px;
+  border-radius: 7px;
+  background: #f8f6f1;
+}
+
+.technology-budget-week-range small {
+  color: #77736a;
+  font-size: 11px;
+}
+
+.technology-budget-week-range strong,
+.technology-budget-report-totals strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.technology-budget-report-totals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.technology-budget-submit-report {
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #e9e5dc;
+}
+
+.technology-budget-submit-report > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.technology-budget-submit-report > div > strong {
+  font-size: 14px;
+}
+
+.technology-budget-submit-report p {
+  margin: 0;
+  color: #77736a;
+  font-size: 12px;
+}
+
+.technology-budget-history {
+  display: flex;
+  flex-direction: column;
+}
+
+.technology-budget-history > div {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eeeae3;
+}
+
+.technology-budget-history > div:last-child {
+  border-bottom: 0;
+}
+
+.technology-budget-history > div > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.technology-budget-history > div > strong {
+  font-size: 13px;
+}
+
+.technology-budget-report-status {
+  padding: 6px 9px;
+  border-radius: 20px;
+  background: #f4efe4;
+  color: #80683f;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.technology-budget-approval-flow {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e9e5dc;
+}
+
+.technology-budget-approval-flow ol {
+  padding-left: 20px;
+}
+
+.technology-budget-access {
+  max-width: 650px;
+}
+
+.technology-budget-access label {
+  max-width: 300px;
+  margin-top: 20px;
+}
+
+.technology-budget-access > small {
+  display: block;
+  margin-top: 15px;
+  color: #89847a;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.technology-budget-demo-note {
+  padding: 15px 17px;
+  border-left: 3px solid #b99a62;
+  background: #f8f6f1;
+}
+
+.technology-budget-demo-note strong {
+  font-size: 12px;
+}
+
+.technology-budget-demo-note p {
+  margin: 6px 0 0;
+  color: #77736a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .technology-budget-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .technology-budget-heading,
+  .technology-budget-section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .technology-budget-summary,
+  .technology-budget-form-grid,
+  .technology-budget-week-range,
+  .technology-budget-report-totals {
+    grid-template-columns: 1fr;
+  }
+
+  .technology-budget-form label.full {
+    grid-column: auto;
+  }
+
+  .technology-budget-history > div {
+    grid-template-columns: 1fr auto;
+  }
+
+  .technology-budget-history > div > strong {
+    grid-column: 1;
+  }
+
+  .technology-budget-history .technology-budget-report-status {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .technology-budget-submit-report {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .technology-budget-progress-labels {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+.technology-budget button:focus-visible,
+.technology-budget input:focus-visible,
+.technology-budget select:focus-visible,
+.technology-budget textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.technology-budget button:disabled:hover {
+  background: #b99a62;
+  border-color: #b99a62;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .technology-budget *,
+  .technology-budget *::before,
+  .technology-budget *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
