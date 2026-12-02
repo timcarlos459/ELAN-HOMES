@@ -7,6 +7,10 @@ import CuratorSubmissions from "./CuratorSubmissions";
 import LandManagement from "./LandManagement";
 import ViewingRequests from "./ViewingRequests";
 import Transactions from "./Transactions";
+import Enquiries from "./Enquiries";
+import OwnersManagement from "./OwnersManagement";
+import DepartmentBudget from "./DepartmentBudget";
+import WeeklyExpenditure from "./WeeklyExpenditure";
 
 const sections = [
   { id: "overview", label: "Department Overview" },
@@ -20,7 +24,7 @@ const sections = [
   },
   { id: "transactions", label: "Transactions" },
   { id: "enquiries", label: "Enquiries" },
-  { id: "owners", label: "Owners & Providers" },
+  { id: "owners", label: "Curator Management" },
   { id: "budget", label: "Department Budget" },
   { id: "reports", label: "Weekly Expenditure" },
 ];
@@ -136,60 +140,16 @@ function PropertyAccommodation() {
         return <Transactions />;
 
       case "enquiries":
-        return (
-          <PlaceholderSection
-            title="Client Enquiries"
-            description="Coordinate enquiries relating to property sales and accommodation."
-            features={[
-              "Record new enquiries",
-              "Assign follow-up responsibility",
-              "Track enquiry status",
-              "Maintain communication history",
-            ]}
-          />
-        );
+        return <Enquiries />;
 
       case "owners":
-        return (
-          <PlaceholderSection
-            title="Owners & Providers"
-            description="Maintain records of property owners and accommodation providers."
-            features={[
-              "Maintain owner and provider profiles",
-              "Link owners to their listings",
-              "Record agreements and documents",
-              "Track listing relationships",
-            ]}
-          />
-        );
+        return <OwnersManagement />;
 
       case "budget":
-        return (
-          <PlaceholderSection
-            title="Department Budget"
-            description="Department financial management will be developed using the company's shared Finance records."
-            features={[
-              "View approved departmental allocation",
-              "Record authorised expenditure",
-              "Monitor remaining budget",
-              "Submit budget change requests",
-            ]}
-          />
-        );
+        return <DepartmentBudget />;
 
       case "reports":
-        return (
-          <PlaceholderSection
-            title="Weekly Expenditure Reports"
-            description="Prepare and submit the department's weekly expenditure reports to Finance & Accounts."
-            features={[
-              "Prepare weekly expenditure summaries",
-              "Include expense details and receipt references",
-              "Submit reports to Finance",
-              "Track report review status",
-            ]}
-          />
-        );
+        return <WeeklyExpenditure />;
 
       default:
         return null;
@@ -243,38 +203,6 @@ function PropertyAccommodation() {
         {renderSection()}
       </main>
     </div>
-  );
-}
-
-function PlaceholderSection({ title, description, features }) {
-  return (
-    <section className="pa-section">
-      <div className="pa-section-heading">
-        <div>
-          <span className="pa-eyebrow">PROPERTY & ACCOMMODATION</span>
-          <h2>{title}</h2>
-          <p>{description}</p>
-        </div>
-      </div>
-
-      <div className="pa-content-card">
-        <h3>Workspace</h3>
-
-        <p className="pa-placeholder-notice">
-          This workspace has been created. Its detailed management functions
-          will be added in the next development steps.
-        </p>
-
-        <div className="pa-feature-list">
-          {features.map((feature) => (
-            <div className="pa-feature-item" key={feature}>
-              <span className="pa-feature-dot" />
-              {feature}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
   );
 }
 

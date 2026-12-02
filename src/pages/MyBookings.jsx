@@ -3,6 +3,61 @@ import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
 import "./MyBookings.css";
 
+const saveCustomerRequest = (record, request) => {
+  const updateRecords = (key, required = true) => {
+    let saved;
+
+    try {
+      saved = JSON.parse(localStorage.getItem(key) || "[]");
+    } catch {
+      throw new Error(`Could not read records from ${key}`);
+    }
+
+    if (!Array.isArray(saved)) {
+      throw new Error(`Invalid records in ${key}`);
+    }
+
+    let matched = false;
+
+    const updated = saved.map((item) => {
+      if (item.id !== record.id) return item;
+
+      matched = true;
+
+      const existingRequests = Array.isArray(item.customerRequests)
+        ? item.customerRequests
+        : [];
+
+      return {
+        ...item,
+        customerRequests: [...existingRequests, request],
+      };
+    });
+
+    if (!matched) {
+      if (required) {
+        throw new Error(`Matching record not found in ${key}`);
+      }
+
+      return false;
+    }
+
+    localStorage.setItem(key, JSON.stringify(updated));
+    return true;
+  };
+
+  // The central enquiry record is required.
+  updateRecords("elanEnquiries");
+
+  // Update the matching stay booking when it exists.
+  if (record.category === "stay") {
+    updateRecords("elanBookings", false);
+  }
+
+  window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+  window.dispatchEvent(new Event("elanBookingsUpdated"));
+};
+
 export default function MyBookings() {
   // LOAD ALL ENQUIRIES AND STAY BOOKINGS
   const [records] = useState(() => {
@@ -430,7 +485,39 @@ export default function MyBookings() {
       return;
     }
 
-    setRequestPrepared(true);
+    try {
+      saveCustomerRequest(activeCancellation, {
+        id: crypto.randomUUID(),
+        type: "stay_cancellation",
+        status: "Pending Review",
+        requestedAt: new Date().toISOString(),
+        customerName:
+          activeCancellation.customerName ||
+          activeCancellation.customer?.fullName ||
+          "",
+        customerEmail:
+          activeCancellation.customerEmail ||
+          activeCancellation.customer?.email ||
+          "",
+        customerPhone:
+          activeCancellation.customerPhone ||
+          activeCancellation.customer?.phone ||
+          "",
+        bookingReference:
+          activeCancellation.bookingReference || activeCancellation.id,
+        details: {
+          checkIn: activeCancellation.checkIn || "",
+          checkOut: activeCancellation.checkOut || "",
+          amount: activeCancellation.total || 0,
+          policyAcknowledged: true,
+        },
+      });
+
+      setRequestPrepared(true);
+    } catch (error) {
+      console.error("Stay cancellation request failed:", error);
+      alert("Your request could not be saved. Please try again.");
+    }
   };
 
   // PROPERTY AND LAND VIEWING CANCELLATION FUNCTIONS
@@ -454,9 +541,49 @@ export default function MyBookings() {
       return;
     }
 
-    setViewingCancellationPrepared(true);
-  };
+    try {
+      saveCustomerRequest(activeViewingCancellation, {
+        id: crypto.randomUUID(),
+        type: "viewing_cancellation",
+        status: "Pending Review",
+        requestedAt: new Date().toISOString(),
+        customerName:
+          activeViewingCancellation.customerName ||
+          activeViewingCancellation.customer?.fullName ||
+          "",
+        customerEmail:
+          activeViewingCancellation.customerEmail ||
+          activeViewingCancellation.customer?.email ||
+          "",
+        customerPhone:
+          activeViewingCancellation.customerPhone ||
+          activeViewingCancellation.customer?.phone ||
+          "",
+        bookingReference:
+          activeViewingCancellation.reference || activeViewingCancellation.id,
+        details: {
+          category: activeViewingCancellation.category || "",
+          viewingDate:
+            activeViewingCancellation.viewingDetails?.preferredDate ||
+            activeViewingCancellation.preferredDate ||
+            activeViewingCancellation.viewingDate ||
+            "",
+          viewingTime:
+            activeViewingCancellation.viewingDetails?.preferredTime ||
+            activeViewingCancellation.preferredTime ||
+            activeViewingCancellation.viewingTime ||
+            "",
+          viewingFeePaid: isViewingFeePaid(activeViewingCancellation),
+          policyAcknowledged: true,
+        },
+      });
 
+      setViewingCancellationPrepared(true);
+    } catch (error) {
+      console.error("Viewing cancellation request failed:", error);
+      alert("Your request could not be saved. Please try again.");
+    }
+  };
   // EARLY CHECKOUT FUNCTIONS
   const openEarlyCheckout = (booking) => {
     setActiveEarlyCheckout(booking);
@@ -480,7 +607,38 @@ export default function MyBookings() {
       return;
     }
 
-    setEarlyCheckoutPrepared(true);
+    try {
+      saveCustomerRequest(activeEarlyCheckout, {
+        id: crypto.randomUUID(),
+        type: "early_checkout",
+        status: "Pending Review",
+        requestedAt: new Date().toISOString(),
+        customerName:
+          activeEarlyCheckout.customerName ||
+          activeEarlyCheckout.customer?.fullName ||
+          "",
+        customerEmail:
+          activeEarlyCheckout.customerEmail ||
+          activeEarlyCheckout.customer?.email ||
+          "",
+        customerPhone:
+          activeEarlyCheckout.customerPhone ||
+          activeEarlyCheckout.customer?.phone ||
+          "",
+        bookingReference:
+          activeEarlyCheckout.bookingReference || activeEarlyCheckout.id,
+        details: {
+          originalCheckOut: activeEarlyCheckout.checkOut || "",
+          noticeArrangement: earlyCheckoutNotice,
+          policyAcknowledged: true,
+        },
+      });
+
+      setEarlyCheckoutPrepared(true);
+    } catch (error) {
+      console.error("Early checkout request failed:", error);
+      alert("Your request could not be saved. Please try again.");
+    }
   };
 
   // CATEGORY COUNTS

@@ -14,12 +14,21 @@ const readEnquiries = () => {
   }
 };
 
+const saveEnquiries = (records) => {
+  localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(records));
+  window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+};
+
+const getRequestTypeValue = (record) =>
+  record?.enquiryType || record?.type || "";
+
 const isViewingRequest = (record) =>
-  record?.enquiryType === "property_viewing" ||
-  record?.enquiryType === "land_viewing";
+  ["property_viewing", "land_viewing"].includes(getRequestTypeValue(record));
 
 const getRequestType = (record) =>
-  record?.enquiryType === "land_viewing" ? "Land Viewing" : "Property Viewing";
+  getRequestTypeValue(record) === "land_viewing"
+    ? "Land Viewing"
+    : "Property Viewing";
 
 const getListingName = (record) =>
   record?.listingName ||
@@ -53,13 +62,23 @@ const getCustomerPhone = (record) =>
   record?.customerPhone || record?.phone || record?.customer?.phone || "";
 
 const getRequestDate = (record) =>
-  record?.preferredDate || record?.viewingDate || record?.requestedDate || "";
+  record?.viewingDetails?.preferredDate ||
+  record?.preferredDate ||
+  record?.viewingDate ||
+  record?.requestedDate ||
+  "";
 
 const getRequestTime = (record) =>
-  record?.preferredTime || record?.viewingTime || "";
+  record?.viewingDetails?.preferredTime ||
+  record?.preferredTime ||
+  record?.viewingTime ||
+  "";
 
 const getViewingStatus = (record) =>
-  record?.viewingStatus || record?.status || "pending";
+  record?.viewingStatus ||
+  record?.viewingDetails?.status ||
+  record?.status ||
+  "pending";
 
 const formatStatus = (status) =>
   String(status || "pending")
@@ -89,16 +108,15 @@ const formatMoney = (amount, currency = "KES") => {
 
   if (!Number.isFinite(numericAmount)) return String(amount);
 
-  return new Intl.NumberFormat("en-KE", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(numericAmount);
-};
-
-const saveEnquiries = (records) => {
-  localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(records));
-  window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+  try {
+    return new Intl.NumberFormat("en-KE", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(numericAmount);
+  } catch {
+    return `${currency} ${numericAmount.toLocaleString("en-KE")}`;
+  }
 };
 
 function ViewingRequests() {
@@ -133,11 +151,12 @@ function ViewingRequests() {
 
   const filteredRequests = useMemo(() => {
     return viewingRequests.filter((record) => {
+      const requestType = getRequestTypeValue(record);
+
       const typeMatches =
         activeFilter === "all" ||
-        (activeFilter === "property" &&
-          record.enquiryType === "property_viewing") ||
-        (activeFilter === "land" && record.enquiryType === "land_viewing");
+        (activeFilter === "property" && requestType === "property_viewing") ||
+        (activeFilter === "land" && requestType === "land_viewing");
 
       const currentStatus = String(getViewingStatus(record)).toLowerCase();
 
@@ -170,11 +189,13 @@ function ViewingRequests() {
 
   const pendingCount = viewingRequests.filter((record) => {
     const status = String(getViewingStatus(record)).toLowerCase();
+
     return ["pending", "requested", "awaiting_review"].includes(status);
   }).length;
 
   const confirmedCount = viewingRequests.filter((record) => {
     const status = String(getViewingStatus(record)).toLowerCase();
+
     return ["confirmed", "viewing_confirmed"].includes(status);
   }).length;
 
@@ -184,7 +205,9 @@ function ViewingRequests() {
   ).length;
 
   const updateRequest = (id, changes) => {
-    const updatedRecords = enquiries.map((record) =>
+    const currentRecords = readEnquiries();
+
+    const updatedRecords = currentRecords.map((record) =>
       String(record.id) === String(id)
         ? {
             ...record,
@@ -204,6 +227,12 @@ function ViewingRequests() {
     updateRequest(record.id, {
       status: "confirmed",
       viewingStatus: "confirmed",
+      viewingDetails: {
+        ...record.viewingDetails,
+        preferredDate: getRequestDate(record),
+        preferredTime: getRequestTime(record),
+        status: "confirmed",
+      },
       decisionAt: confirmedAt,
       reviewedAt: confirmedAt,
       reviewedBy: "Property & Accommodation Department",
@@ -215,7 +244,7 @@ function ViewingRequests() {
   };
 
   const handleDecline = (record) => {
-    const confirmedAt = new Date().toISOString();
+    const declinedAt = new Date().toISOString();
 
     const reason = window.prompt(
       "Enter a reason for declining this viewing request (optional):",
@@ -226,8 +255,14 @@ function ViewingRequests() {
     updateRequest(record.id, {
       status: "declined",
       viewingStatus: "declined",
-      decisionAt: confirmedAt,
-      reviewedAt: confirmedAt,
+      viewingDetails: {
+        ...record.viewingDetails,
+        preferredDate: getRequestDate(record),
+        preferredTime: getRequestTime(record),
+        status: "declined",
+      },
+      decisionAt: declinedAt,
+      reviewedAt: declinedAt,
       reviewedBy: "Property & Accommodation Department",
       departmentNote: reason.trim(),
     });
@@ -258,6 +293,12 @@ function ViewingRequests() {
       viewingTime: rescheduleTime,
       status: "rescheduled",
       viewingStatus: "rescheduled",
+      viewingDetails: {
+        ...record.viewingDetails,
+        preferredDate: rescheduleDate,
+        preferredTime: rescheduleTime,
+        status: "rescheduled",
+      },
       decisionAt: rescheduledAt,
       reviewedAt: rescheduledAt,
       reviewedBy: "Property & Accommodation Department",
@@ -303,7 +344,9 @@ function ViewingRequests() {
       <div className="vr-header">
         <div>
           <span className="vr-eyebrow">PROPERTY & ACCOMMODATION</span>
+
           <h2>Viewing Requests</h2>
+
           <p>
             Review and manage customer requests to view properties and land.
           </p>
@@ -318,6 +361,7 @@ function ViewingRequests() {
       {message && (
         <div className="vr-message" role="status">
           {message}
+
           <button
             type="button"
             onClick={() => setMessage("")}
@@ -407,7 +451,9 @@ function ViewingRequests() {
       {filteredRequests.length === 0 ? (
         <div className="vr-empty">
           <div className="vr-empty-icon">⌕</div>
+
           <h3>No viewing requests found</h3>
+
           <p>
             Property and land viewing requests will appear here when customers
             submit them through the website.
@@ -417,6 +463,7 @@ function ViewingRequests() {
         <div className="vr-request-list">
           {filteredRequests.map((record) => {
             const status = String(getViewingStatus(record)).toLowerCase();
+
             const isEditing = String(editingId) === String(record.id);
 
             return (
@@ -425,7 +472,7 @@ function ViewingRequests() {
                   <div>
                     <span
                       className={`vr-type ${
-                        record.enquiryType === "land_viewing"
+                        getRequestTypeValue(record) === "land_viewing"
                           ? "land"
                           : "property"
                       }`}
@@ -434,6 +481,7 @@ function ViewingRequests() {
                     </span>
 
                     <h3>{getListingName(record)}</h3>
+
                     <p className="vr-location">{getLocation(record)}</p>
                   </div>
 
@@ -589,7 +637,7 @@ function ViewingRequests() {
 
                     <div className="vr-actions">
                       {!["confirmed", "viewing_confirmed"].includes(status) &&
-                        !["declined"].includes(status) && (
+                        status !== "declined" && (
                           <button
                             type="button"
                             className="vr-primary-button"
@@ -599,24 +647,24 @@ function ViewingRequests() {
                           </button>
                         )}
 
-                      {!["declined"].includes(status) && (
-                        <button
-                          type="button"
-                          className="vr-secondary-button"
-                          onClick={() => openReschedule(record)}
-                        >
-                          Reschedule
-                        </button>
-                      )}
+                      {status !== "declined" && (
+                        <>
+                          <button
+                            type="button"
+                            className="vr-secondary-button"
+                            onClick={() => openReschedule(record)}
+                          >
+                            Reschedule
+                          </button>
 
-                      {!["declined"].includes(status) && (
-                        <button
-                          type="button"
-                          className="vr-danger-button"
-                          onClick={() => handleDecline(record)}
-                        >
-                          Decline
-                        </button>
+                          <button
+                            type="button"
+                            className="vr-danger-button"
+                            onClick={() => handleDecline(record)}
+                          >
+                            Decline
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

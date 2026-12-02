@@ -1,0 +1,254 @@
+.vr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #171714;
+}
+
+.vr-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.vr-eyebrow {
+  color: #9a783f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.vr-heading h2 {
+  margin: 9px 0;
+  color: #171714;
+  font-size: 25px;
+}
+
+.vr-heading p {
+  max-width: 650px;
+  color: #514d44;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.vr-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.vr-stat-card {
+  padding: 20px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 9px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vr-stat-card span {
+  color: #514d44;
+  font-size: 12px;
+}
+
+.vr-stat-card strong {
+  color: #9a783f;
+  font-size: 27px;
+}
+
+.vr-stat-card small {
+  color: #625d52;
+  font-size: 11px;
+}
+
+.vr-empty-state {
+  padding: 45px 20px;
+  border: 1px dashed rgba(185, 154, 98, 0.5);
+  border-radius: 9px;
+  background: #fff;
+  text-align: center;
+}
+
+.vr-empty-state h3 {
+  margin-bottom: 10px;
+  color: #8c6b35;
+}
+
+.vr-empty-state p {
+  color: #514d44;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.vr-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.vr-request-card {
+  padding: 22px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 10px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vr-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.vr-reference {
+  color: #8c6b35;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  overflow-wrap: anywhere;
+}
+
+.vr-card-header h3 {
+  margin: 9px 0 5px;
+  color: #171714;
+  font-size: 17px;
+}
+
+.vr-card-header p {
+  color: #514d44;
+  font-size: 12px;
+}
+
+.vr-status {
+  padding: 7px 11px;
+  border: 1px solid rgba(154, 120, 63, 0.45);
+  border-radius: 20px;
+  color: #765a2c;
+  background: #faf6ed;
+  font-size: 10px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.vr-status.status-confirmed,
+.vr-status.status-viewing-confirmed {
+  border-color: #8bb99a;
+  color: #24643c;
+  background: #edf7f0;
+}
+
+.vr-status.status-declined {
+  border-color: #d9a0a0;
+  color: #963b3b;
+  background: #fff1f1;
+}
+
+.vr-details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+  padding: 18px;
+  border: 1px solid #e9e3d7;
+  border-radius: 8px;
+  background: #f8f6f1;
+}
+
+.vr-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.vr-detail span,
+.vr-message > span {
+  color: #514d44;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vr-detail strong {
+  color: #171714;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.vr-message {
+  padding: 15px;
+  border-left: 3px solid #b99a62;
+  border-radius: 4px;
+  background: #f8f6f1;
+}
+
+.vr-message p {
+  margin-top: 8px;
+  color: #29271f;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.vr-coordination-note {
+  padding: 15px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.vr-coordination-note strong {
+  color: #8c6b35;
+  font-size: 12px;
+}
+
+.vr-coordination-note p {
+  margin-top: 8px;
+  color: #39362f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.vr-notice {
+  padding: 15px;
+  border: 1px solid #e8dfce;
+  border-radius: 8px;
+  background: #f8f6f1;
+  color: #39362f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .vr-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vr-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .vr-heading,
+  .vr-card-header {
+    flex-direction: column;
+  }
+
+  .vr-stat-grid,
+  .vr-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vr-request-card {
+    padding: 16px;
+  }
+
+  .vr-status {
+    align-self: flex-start;
+  }
+}

@@ -103,6 +103,16 @@ const FinanceAccounts = lazy(
   () => import("./pages/company/finance/FinanceAccounts"),
 );
 
+// CUSTOMERS & RESERVATIONS
+const CustomersReservations = lazy(
+  () => import("./pages/company/customers-reservations/CustomersReservations"),
+);
+
+// CUSTOMER SERVICE
+const CustomerService = lazy(
+  () => import("./pages/company/customer-service/CustomerService"),
+);
+
 // LOADING SCREEN
 function PageLoader() {
   return (
@@ -240,10 +250,22 @@ function AppLayout() {
             <Route path="/company/dashboard" element={<CompanyDashboard />} />
             {/* EXISTING DEPARTMENT PAGES */}
             <Route path="/company/technology" element={<TechnologyIT />} />
+
             <Route path="/company/finance" element={<FinanceAccounts />} />
+
             <Route
               path="/company/departments/property-accommodation"
               element={<PropertyAccommodation />}
+            />
+
+            <Route
+              path="/company/departments/customers-reservations"
+              element={<CustomersReservations />}
+            />
+
+            <Route
+              path="/company/departments/customer-service"
+              element={<CustomerService />}
             />
           </Routes>
         </Suspense>

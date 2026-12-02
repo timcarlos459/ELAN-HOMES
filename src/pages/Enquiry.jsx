@@ -5,6 +5,7 @@ import { getListingById } from "../utils/listingLookup";
 import createEnquiryRecord from "../utils/enquiryRecords";
 import generateEnquiryReference from "../utils/enquiryReference";
 import { isStayDateRangeAvailable } from "../utils/stayAvailability";
+import { isPropertyViewingDateAvailable } from "../utils/propertyViewingAvailability";
 
 import "./Enquiry.css";
 
@@ -12,19 +13,25 @@ function Enquiry() {
   const { category, id } = useParams();
   const [searchParams] = useSearchParams();
 
+  const categoryKey = category?.toLowerCase();
+
+  // A viewing request is opened using ?type=viewing
+  const isViewingRequest =
+    categoryKey === "property" && searchParams.get("type") === "viewing";
+
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
     phone: "",
     message: "",
+    preferredDate: "",
+    preferredTime: "",
   });
 
   const [submitted, setSubmitted] = useState(false);
   const [createdRecord, setCreatedRecord] = useState(null);
   const [copied, setCopied] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
-
-  const categoryKey = category?.toLowerCase();
 
   const categoryLabels = {
     property: "Property",
@@ -124,6 +131,17 @@ function Enquiry() {
       (listing.guests == null || guests <= Number(listing.guests)),
     );
 
+  // PROPERTY VIEWING VALIDATION
+  const validViewingRequest =
+    isViewingRequest &&
+    Boolean(
+      listing &&
+      isValidDate(formData.preferredDate) &&
+      formData.preferredDate >= getToday() &&
+      formData.preferredTime &&
+      isPropertyViewingDateAvailable(listing, formData.preferredDate),
+    );
+
   // FORMATTING
   const formatDate = (date) => {
     if (!date) return "";
@@ -179,6 +197,13 @@ function Enquiry() {
         throw new Error("The selected listing could not be found.");
       }
 
+      // VALIDATE PROPERTY VIEWING REQUEST
+      if (isViewingRequest && !validViewingRequest) {
+        throw new Error(
+          "Please select a valid future viewing date and time. The selected date may also be unavailable for this property.",
+        );
+      }
+
       // A STAY REQUEST MUST HAVE VALID BOOKING DETAILS.
       if (categoryKey === "stay" && !validStayBooking) {
         throw new Error(
@@ -205,9 +230,23 @@ function Enquiry() {
             : null,
       });
 
+      // ADD VIEWING INFORMATION TO THE CENTRAL RECORD
       const enquiryRecord = {
         ...record,
+
         createdAt: record.createdAt || new Date().toISOString(),
+
+        ...(isViewingRequest
+          ? {
+              enquiryType: "property_viewing",
+              type: "property_viewing",
+              viewingDetails: {
+                preferredDate: formData.preferredDate,
+                preferredTime: formData.preferredTime,
+                status: "Requested",
+              },
+            }
+          : {}),
       };
 
       // READ EXISTING ENQUIRIES
@@ -291,6 +330,9 @@ function Enquiry() {
         localStorage.setItem("elanBookings", JSON.stringify(updatedBookings));
       }
 
+      // NOTIFY COMPANY ENQUIRY WORKSPACES
+      window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+
       setCreatedRecord(enquiryRecord);
       setSubmitted(true);
     } catch (error) {
@@ -366,15 +408,17 @@ function Enquiry() {
           <span className="enquiry-eyebrow">ÉLAN HOMES CUSTOMER SUPPORT</span>
 
           <h1>
-            {categoryKey === "stay"
-              ? "Complete Your Booking Request"
-              : "Send an Enquiry"}
+            {isViewingRequest
+              ? "Arrange a Property Viewing"
+              : categoryKey === "stay"
+                ? "Complete Your Booking Request"
+                : "Send an Enquiry"}
           </h1>
 
           <p>
-            Interested in this listing? Send your enquiry to ÉLAN HOMES. Our
-            team will coordinate with the owner or authorised representative and
-            communicate the response to you.
+            {isViewingRequest
+              ? "Choose your preferred viewing date and time. Our team will coordinate with the property owner or authorised representative and contact you to confirm the arrangements."
+              : "Interested in this listing? Send your enquiry to ÉLAN HOMES. Our team will coordinate with the owner or authorised representative and communicate the response to you."}
           </p>
         </div>
 
@@ -413,7 +457,79 @@ function Enquiry() {
           <section className="enquiry-form-section">
             {submitted ? (
               <div className="enquiry-success">
-                {categoryKey === "stay" && validStayBooking ? (
+                {isViewingRequest ? (
+                  <>
+                    <h2>Viewing Request Recorded</h2>
+
+                    <p>
+                      Your property viewing request has been recorded
+                      successfully. Our Customers & Reservations team will
+                      coordinate with the Property & Accommodation department
+                      and the authorised property representative.
+                    </p>
+
+                    <div className="enquiry-reference">
+                      <span>VIEWING REQUEST REFERENCE</span>
+
+                      <strong>{referenceNumber}</strong>
+
+                      <button
+                        type="button"
+                        className="enquiry-copy-reference"
+                        onClick={handleCopyReference}
+                      >
+                        {copied
+                          ? "Reference Copied ✓"
+                          : "Copy Viewing Reference"}
+                      </button>
+                    </div>
+
+                    <div className="enquiry-booking-summary">
+                      <h3>Preferred Viewing Details</h3>
+
+                      <div className="enquiry-booking-details">
+                        <div>
+                          <span>Property</span>
+                          <strong>{listingName}</strong>
+                        </div>
+
+                        <div>
+                          <span>Location</span>
+                          <strong>{listingLocation}</strong>
+                        </div>
+
+                        <div>
+                          <span>Preferred Date</span>
+                          <strong>
+                            {formatDate(
+                              new Date(
+                                `${createdRecord.viewingDetails.preferredDate}T00:00:00`,
+                              ),
+                            )}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <span>Preferred Time</span>
+                          <strong>
+                            {createdRecord.viewingDetails.preferredTime}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="enquiry-booking-status">
+                      <span>Current Viewing Status</span>
+                      <strong>AWAITING CONFIRMATION</strong>
+                    </div>
+
+                    <p>
+                      Your selected date and time are preferences, not a
+                      confirmed appointment. We will contact you using the
+                      details provided to confirm the viewing.
+                    </p>
+                  </>
+                ) : categoryKey === "stay" && validStayBooking ? (
                   <>
                     <h2>Booking Request Recorded</h2>
 
@@ -593,14 +709,74 @@ function Enquiry() {
             ) : (
               <>
                 <div className="enquiry-form-heading">
-                  <h2>Customer Information</h2>
+                  <h2>
+                    {isViewingRequest
+                      ? "Your Viewing Details"
+                      : "Customer Information"}
+                  </h2>
 
                   <p>
-                    Please provide your contact details and enquiry below. Our
-                    customer relations team will assist you with your request
-                    and coordinate the next steps.
+                    {isViewingRequest
+                      ? "Select your preferred date and time. The viewing will only be confirmed after our team has coordinated the arrangements."
+                      : "Please provide your contact details and enquiry below. Our customer relations team will assist you with your request and coordinate the next steps."}
                   </p>
                 </div>
+
+                {/* PROPERTY VIEWING PREFERENCES */}
+                {isViewingRequest && (
+                  <div className="enquiry-booking-summary">
+                    <h3>Preferred Viewing Appointment</h3>
+
+                    <div className="enquiry-form-group">
+                      <label htmlFor="preferredDate">
+                        Preferred Viewing Date
+                      </label>
+
+                      <input
+                        type="date"
+                        id="preferredDate"
+                        name="preferredDate"
+                        value={formData.preferredDate}
+                        onChange={handleChange}
+                        min={getToday()}
+                        required
+                      />
+                    </div>
+
+                    <div className="enquiry-form-group">
+                      <label htmlFor="preferredTime">
+                        Preferred Viewing Time
+                      </label>
+
+                      <input
+                        type="time"
+                        id="preferredTime"
+                        name="preferredTime"
+                        value={formData.preferredTime}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
+
+                    {formData.preferredDate &&
+                      isValidDate(formData.preferredDate) &&
+                      formData.preferredDate >= getToday() &&
+                      !isPropertyViewingDateAvailable(
+                        listing,
+                        formData.preferredDate,
+                      ) && (
+                        <p role="alert" className="enquiry-form-error">
+                          This property is not available for viewing on the
+                          selected date. Please choose another date.
+                        </p>
+                      )}
+
+                    <p>
+                      Your selected date and time are a preference. ÉLAN HOMES
+                      will contact you to confirm the appointment.
+                    </p>
+                  </div>
+                )}
 
                 {/* STAY BOOKING SUMMARY BEFORE SUBMISSION */}
                 {categoryKey === "stay" && (
@@ -709,20 +885,28 @@ function Enquiry() {
                   </div>
 
                   <div className="enquiry-form-group">
-                    <label htmlFor="message">Your Message (Optional)</label>
+                    <label htmlFor="message">
+                      {isViewingRequest
+                        ? "Additional Viewing Information (Optional)"
+                        : "Your Message (Optional)"}
+                    </label>
 
                     <textarea
                       id="message"
                       name="message"
                       value={formData.message}
                       onChange={handleChange}
-                      placeholder="Write your message (optional)"
+                      placeholder={
+                        isViewingRequest
+                          ? "Any additional information about your preferred viewing?"
+                          : "Write your message (optional)"
+                      }
                       rows="5"
                     />
                   </div>
 
                   <div className="enquiry-privacy-note">
-                    Your enquiry is addressed to ÉLAN HOMES. We coordinate
+                    Your request is addressed to ÉLAN HOMES. We coordinate
                     communication with the relevant listing owner or authorised
                     representative. Owner contact details are not shared
                     directly through this form.
@@ -737,11 +921,16 @@ function Enquiry() {
                   <button
                     type="submit"
                     className="enquiry-submit-button"
-                    disabled={categoryKey === "stay" && !validStayBooking}
+                    disabled={
+                      (categoryKey === "stay" && !validStayBooking) ||
+                      (isViewingRequest && !validViewingRequest)
+                    }
                   >
-                    {categoryKey === "stay"
-                      ? "Submit Booking Request"
-                      : "Submit Enquiry"}
+                    {isViewingRequest
+                      ? "Submit Viewing Request"
+                      : categoryKey === "stay"
+                        ? "Submit Booking Request"
+                        : "Submit Enquiry"}
                   </button>
                 </form>
               </>

@@ -21,8 +21,14 @@ const departments = [
     path: "/company/finance",
   },
   {
+    name: "Customers & Reservations",
+    description: "Customer records, property viewings and stay reservations",
+    icon: "▣",
+    path: "/company/departments/customers-reservations",
+  },
+  {
     name: "Customer Service",
-    description: "Customer enquiries and support",
+    description: "Customer enquiries, complaints and support",
     icon: "✉",
     path: "/company/departments/customer-service",
   },
@@ -55,7 +61,7 @@ const departments = [
 const overviewItems = [
   {
     label: "Departments",
-    value: "08",
+    value: "09",
     description: "Company departments",
     icon: "▦",
   },
@@ -183,7 +189,7 @@ function CompanyDashboard() {
               <span>THE ORGANISATION</span>
               <h2>Company Departments</h2>
             </div>
-            <small>08 Departments</small>
+            <small>09 Departments</small>
           </div>
 
           <div className="company-departments-grid">

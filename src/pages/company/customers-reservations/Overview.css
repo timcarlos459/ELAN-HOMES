@@ -1,0 +1,168 @@
+/* CUSTOMERS & RESERVATIONS OVERVIEW */
+
+.cr-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  width: 100%;
+}
+
+.cr-overview-heading h2 {
+  margin: 9px 0;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.cr-overview-heading p {
+  max-width: 750px;
+  color: #999;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.cr-overview-eyebrow {
+  color: #b99a62;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.cr-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.cr-overview-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 21px;
+  border: 1px solid rgba(185, 154, 98, 0.2);
+  border-radius: 9px;
+  background: rgba(185, 154, 98, 0.035);
+}
+
+.cr-overview-stat span {
+  color: #999;
+  font-size: 12px;
+}
+
+.cr-overview-stat strong {
+  color: #b99a62;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.cr-overview-stat small {
+  color: #777;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.cr-overview-card {
+  padding: 23px;
+  border: 1px solid rgba(185, 154, 98, 0.2);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.cr-overview-card > h3 {
+  margin: 0 0 20px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cr-overview-responsibilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.cr-overview-responsibility {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.cr-overview-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #b99a62;
+}
+
+.cr-overview-responsibility h4,
+.cr-overview-connections h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cr-overview-responsibility p,
+.cr-overview-connections p {
+  margin: 0;
+  color: #999;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.cr-overview-connections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.cr-overview-connections > div {
+  padding: 18px;
+  border: 1px solid rgba(185, 154, 98, 0.15);
+  border-radius: 8px;
+  background: rgba(185, 154, 98, 0.035);
+}
+
+.cr-overview-tag {
+  display: inline-block;
+  margin-bottom: 13px;
+  color: #b99a62;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.cr-overview-notice {
+  padding: 17px;
+  border: 1px solid rgba(185, 154, 98, 0.2);
+  border-radius: 8px;
+  color: #999;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+@media (max-width: 1000px) {
+  .cr-overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .cr-overview-responsibilities,
+  .cr-overview-connections {
+    grid-template-columns: 1fr;
+  }
+
+  .cr-overview-card {
+    padding: 17px;
+  }
+}
+
+@media (max-width: 420px) {
+  .cr-overview-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .cr-overview-heading h2 {
+    font-size: 21px;
+  }
+}

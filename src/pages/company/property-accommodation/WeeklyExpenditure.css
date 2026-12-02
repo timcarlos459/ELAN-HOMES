@@ -1,0 +1,279 @@
+.pa-weekly-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.pa-weekly-summary article {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e9e3d8;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pa-weekly-summary article span {
+  color: #77716a;
+  font-size: 13px;
+}
+
+.pa-weekly-summary article strong {
+  color: #25231f;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+
+.pa-weekly-negative {
+  color: #b42318 !important;
+}
+
+.pa-weekly-message {
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border: 1px solid #d8c49e;
+  border-radius: 8px;
+  background: #fbf7ef;
+  color: #5d4927;
+  font-size: 14px;
+}
+
+.pa-weekly-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.pa-weekly-fields,
+.pa-weekly-expense-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.pa-weekly-fields label,
+.pa-weekly-expense-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #514d46;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pa-weekly-fields input,
+.pa-weekly-expense-fields input,
+.pa-weekly-expense-fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid #ded8ce;
+  border-radius: 7px;
+  background: #fff;
+  color: #292722;
+  font: inherit;
+  font-weight: 400;
+}
+
+.pa-weekly-fields input:focus,
+.pa-weekly-expense-fields input:focus,
+.pa-weekly-expense-fields select:focus {
+  outline: none;
+  border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.13);
+}
+
+.pa-weekly-expense-heading,
+.pa-weekly-expense-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pa-weekly-expense-heading p {
+  color: #77716a;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.pa-weekly-add-button,
+.pa-weekly-submit-button {
+  border: none;
+  border-radius: 7px;
+  padding: 12px 18px;
+  background: #b99a62;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pa-weekly-add-button:hover,
+.pa-weekly-submit-button:hover {
+  background: #967746;
+}
+
+.pa-weekly-expense-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.pa-weekly-expense-card {
+  padding: 20px;
+  border: 1px solid #e9e3d8;
+  border-radius: 10px;
+  background: #fdfcf9;
+}
+
+.pa-weekly-expense-card-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eee8df;
+}
+
+.pa-weekly-expense-card-heading strong {
+  color: #292722;
+}
+
+.pa-weekly-remove-button {
+  padding: 7px 12px;
+  border: 1px solid #e5c8c5;
+  border-radius: 6px;
+  background: #fff;
+  color: #a13c35;
+  cursor: pointer;
+}
+
+.pa-weekly-remove-button:hover {
+  background: #fff4f2;
+}
+
+.pa-weekly-receipt-field {
+  grid-column: 1 / -1;
+}
+
+.pa-weekly-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 22px;
+  padding: 18px 0 4px;
+  border-top: 1px solid #e9e3d8;
+  color: #514d46;
+}
+
+.pa-weekly-total-row strong {
+  color: #25231f;
+  font-size: 20px;
+}
+
+.pa-weekly-submission-note p {
+  margin: 12px 0;
+  color: #716b63;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.pa-weekly-submit-button {
+  margin-top: 10px;
+}
+
+.pa-weekly-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.pa-weekly-history article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #e9e3d8;
+  border-radius: 9px;
+  background: #fdfcf9;
+}
+
+.pa-weekly-history article > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pa-weekly-history article strong {
+  color: #292722;
+}
+
+.pa-weekly-history article span,
+.pa-weekly-history article small {
+  color: #716b63;
+  font-size: 13px;
+}
+
+.pa-weekly-status {
+  flex-shrink: 0;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #f1eee8;
+  color: #5f574a !important;
+  font-size: 12px !important;
+  font-weight: 600;
+}
+
+.pa-weekly-status.submitted {
+  background: #fdf3dc;
+  color: #85621e !important;
+}
+
+.pa-weekly-status.reviewed {
+  background: #e8f3e9;
+  color: #28633a !important;
+}
+
+.pa-weekly-status.returned-for-correction {
+  background: #fbe9e7;
+  color: #a13c35 !important;
+}
+
+@media (max-width: 900px) {
+  .pa-weekly-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .pa-weekly-summary,
+  .pa-weekly-fields,
+  .pa-weekly-expense-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .pa-weekly-expense-heading,
+  .pa-weekly-history article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pa-weekly-receipt-field {
+    grid-column: auto;
+  }
+
+  .pa-weekly-add-button,
+  .pa-weekly-submit-button {
+    width: 100%;
+  }
+
+  .pa-weekly-total-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

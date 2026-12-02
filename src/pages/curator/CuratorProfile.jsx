@@ -182,6 +182,7 @@ function updateCuratorRegistry(application) {
 
 function notifyDashboard() {
   window.dispatchEvent(new Event("elanCuratorApplicationUpdated"));
+  window.dispatchEvent(new Event("elanCuratorRegistryUpdated"));
 }
 
 function CuratorProfile() {

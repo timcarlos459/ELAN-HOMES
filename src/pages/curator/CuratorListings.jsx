@@ -9,6 +9,7 @@ const APPLICATION_KEY = "elanCuratorApplication";
 const LISTINGS_KEY = "elanCuratorListings";
 const UPDATE_REQUESTS_KEY = "elanListingUpdateRequests";
 const REMOVAL_REQUESTS_KEY = "elanListingRemovalRequests";
+const CURATOR_REGISTRY_KEY = "elanCurators";
 
 // TEMPORARY PREVIEW IDENTITY — NOT A REAL CURATOR ID
 const PREVIEW_OWNER_ID = "elan-preview-owner";
@@ -144,6 +145,9 @@ const saveAllListings = async (records) => {
 
     transaction.oncomplete = () => {
       db.close();
+
+      window.dispatchEvent(new Event("elanCuratorListingsUpdated"));
+
       resolve(true);
     };
 
@@ -190,6 +194,59 @@ const readOwnedRecords = (key, curatorId) => {
   return readStorage(key).filter(
     (record) => String(record.curatorId || "") === String(curatorId),
   );
+};
+
+// GET THIS CURATOR'S COMPANY LISTING REVIEW HISTORY
+const getCuratorListingReviews = (curatorId) => {
+  const curators = readStorage(CURATOR_REGISTRY_KEY);
+
+  const curator = curators.find(
+    (item) => String(item.curatorId) === String(curatorId),
+  );
+
+  return Array.isArray(curator?.listingReviews) ? curator.listingReviews : [];
+};
+// CONNECT COMPANY REVIEW DETAILS TO EACH LISTING
+const attachReviewDetails = (records, curatorId) => {
+  const reviewHistory = getCuratorListingReviews(curatorId);
+
+  return records
+    .filter((listing) => String(listing.curatorId || "") === String(curatorId))
+    .map((listing) => {
+      const registryReview = reviewHistory.find(
+        (review) => String(review.listingId) === String(listing.id),
+      );
+
+      const listingDecision = String(
+        listing.approvalStatus || "",
+      ).toLowerCase();
+
+      const registryDecision = String(
+        registryReview?.decision || "",
+      ).toLowerCase();
+
+      const finalDecision = ["approved", "rejected"].includes(registryDecision)
+        ? registryDecision
+        : ["approved", "rejected"].includes(listingDecision)
+          ? listingDecision
+          : listing.approvalStatus || registryReview?.decision || "";
+
+      return {
+        ...listing,
+
+        reviewNote:
+          listing.reviewNote ||
+          listing.reviewComment ||
+          registryReview?.reviewNote ||
+          "",
+
+        reviewedBy: listing.reviewedBy || registryReview?.reviewedBy || "",
+
+        reviewedAt: listing.reviewedAt || registryReview?.reviewedAt || "",
+
+        approvalStatus: finalDecision,
+      };
+    });
 };
 
 // COMPRESS IMAGE BEFORE SAVING
@@ -278,7 +335,7 @@ function CuratorListings() {
   const [removalNote, setRemovalNote] = useState("");
   const [message, setMessage] = useState("");
 
-  // LOAD LISTINGS FROM INDEXEDDB
+  // LOAD AND REFRESH LISTINGS FROM INDEXEDDB
   useEffect(() => {
     document.title = "My Listings | ÉLAN HOMES";
 
@@ -289,21 +346,15 @@ function CuratorListings() {
         const allListings = await getAllListings();
 
         if (isMounted) {
-          setListings(
-            allListings.filter(
-              (listing) =>
-                String(listing.curatorId || "") === String(curatorId),
-            ),
-          );
+          setListings(attachReviewDetails(allListings, curatorId));
+
+          setLoadingListings(false);
         }
       } catch (error) {
         console.error("Unable to load curator listings:", error);
 
         if (isMounted) {
           setMessage("Unable to load your listings. Please refresh the page.");
-        }
-      } finally {
-        if (isMounted) {
           setLoadingListings(false);
         }
       }
@@ -311,8 +362,15 @@ function CuratorListings() {
 
     loadListings();
 
+    // Listen for company review decisions and listing changes.
+    window.addEventListener("elanCuratorListingsUpdated", loadListings);
+    window.addEventListener("focus", loadListings);
+
     return () => {
       isMounted = false;
+
+      window.removeEventListener("elanCuratorListingsUpdated", loadListings);
+      window.removeEventListener("focus", loadListings);
     };
   }, [curatorId]);
 

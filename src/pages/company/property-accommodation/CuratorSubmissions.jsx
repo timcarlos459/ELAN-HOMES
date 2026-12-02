@@ -10,6 +10,8 @@ const DATABASE_VERSION = 1;
 const STORE_NAME = "listings";
 const RECORD_KEY = "allListings";
 
+const CURATOR_REGISTRY_KEY = "elanCurators";
+
 const openCuratorDatabase = () =>
   new Promise((resolve, reject) => {
     if (!window.indexedDB) {
@@ -36,21 +38,28 @@ const openCuratorDatabase = () =>
 const readCuratorSubmissions = async () => {
   const database = await openCuratorDatabase();
 
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, "readonly");
-    const request = transaction.objectStore(STORE_NAME).get(RECORD_KEY);
+  try {
+    return await new Promise((resolve, reject) => {
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        resolve([]);
+        return;
+      }
 
-    request.onsuccess = () => {
-      const result = request.result;
-      resolve(Array.isArray(result?.records) ? result.records : []);
-      database.close();
-    };
+      const transaction = database.transaction(STORE_NAME, "readonly");
+      const request = transaction.objectStore(STORE_NAME).get(RECORD_KEY);
 
-    request.onerror = () => {
-      reject(request.error || new Error("Could not read submissions."));
-      database.close();
-    };
-  });
+      request.onsuccess = () => {
+        const result = request.result;
+        resolve(Array.isArray(result?.records) ? result.records : []);
+      };
+
+      request.onerror = () => {
+        reject(request.error || new Error("Could not read submissions."));
+      };
+    });
+  } finally {
+    database.close();
+  }
 };
 
 const saveCuratorSubmissions = async (submissions) => {
@@ -79,6 +88,87 @@ const saveCuratorSubmissions = async (submissions) => {
       reject(transaction.error || new Error("The review could not be saved."));
     };
   });
+};
+
+// Record the listing decision against the curator's registry entry.
+// This does not change the curator's account verification status.
+const updateCuratorListingReview = (listing, decision, note) => {
+  const curatorId = listing.curatorId || listing.ownerId;
+
+  if (!curatorId) {
+    return false;
+  }
+
+  try {
+    const saved = localStorage.getItem(CURATOR_REGISTRY_KEY);
+    const curators = saved ? JSON.parse(saved) : [];
+
+    if (!Array.isArray(curators)) {
+      return false;
+    }
+
+    let matched = false;
+
+    const updatedCurators = curators.map((curator) => {
+      if (String(curator.curatorId) !== String(curatorId)) {
+        return curator;
+      }
+
+      matched = true;
+
+      const previousReviews = Array.isArray(curator.listingReviews)
+        ? curator.listingReviews
+        : [];
+
+      const listingId = String(listing.id ?? listing.listingId ?? "");
+
+      const reviewRecord = {
+        listingId,
+        listingTitle:
+          listing.title ||
+          listing.name ||
+          listing.propertyName ||
+          "Untitled listing",
+        category: getCategory(listing),
+        decision,
+        reviewNote: note,
+        reviewedBy: "Property & Accommodation Department",
+        reviewedAt: new Date().toISOString(),
+      };
+
+      const existingIndex = previousReviews.findIndex(
+        (review) => String(review.listingId) === listingId,
+      );
+
+      const updatedReviews = [...previousReviews];
+
+      if (existingIndex >= 0) {
+        updatedReviews[existingIndex] = reviewRecord;
+      } else {
+        updatedReviews.push(reviewRecord);
+      }
+
+      return {
+        ...curator,
+        listingReviews: updatedReviews,
+        lastListingReview: reviewRecord,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+
+    if (!matched) {
+      return false;
+    }
+
+    localStorage.setItem(CURATOR_REGISTRY_KEY, JSON.stringify(updatedCurators));
+
+    window.dispatchEvent(new Event("elanCuratorRegistryUpdated"));
+
+    return true;
+  } catch (error) {
+    console.error("Unable to update curator listing review:", error);
+    return false;
+  }
 };
 
 const getListingId = (listing) => String(listing.id ?? listing.listingId ?? "");
@@ -376,7 +466,7 @@ function CuratorSubmissions() {
         }
       }
 
-      // APPROVE LAND AND ADD IT TO THE CENTRAL LAND INVENTORY
+      // APPROVE LAND
       if (decision === "approved" && category === "land") {
         const alreadyExists = readLand().some((land) => String(land.id) === id);
 
@@ -387,38 +477,29 @@ function CuratorSubmissions() {
             curatorId,
             curatorName,
             curatorAssigned: true,
-
             region: listing.region || listing.county || "",
             destination: listing.destination || listing.area || "",
             location,
-
             type: getLandUse(listing),
             landUse: getLandUse(listing),
-
             price,
             size: getLandSize(listing),
-
             status: "For Sale",
             availabilityStatus: "available",
             approvalStatus: "approved",
             publicationStatus: "unpublished",
-
             blockedViewingDates: Array.isArray(listing.blockedViewingDates)
               ? listing.blockedViewingDates
               : [],
-
             titleDeed: listing.titleDeed || "Not provided",
             ownershipDocuments: listing.ownershipDocuments || "Not provided",
             accessRoad: listing.accessRoad || "Not provided",
             water: listing.water || "Not provided",
             electricity: listing.electricity || "Not provided",
-
             terrain: listing.terrain || "Not provided",
-
             image: photos[0] || listing.image || "",
             images:
               photos.length > 0 ? photos : listing.image ? [listing.image] : [],
-
             description: listing.description || "",
             reviewNote: note,
             approvedAt: new Date().toISOString(),
@@ -426,7 +507,7 @@ function CuratorSubmissions() {
         }
       }
 
-      // SAVE THE COMPANY'S REVIEW DECISION TO THE CURATOR RECORD
+      // SAVE THE LISTING REVIEW DECISION
       const currentRecords = await readCuratorSubmissions();
 
       const updatedRecords = currentRecords.map((record) =>
@@ -446,6 +527,14 @@ function CuratorSubmissions() {
 
       await saveCuratorSubmissions(updatedRecords);
 
+      // ALSO RECORD THE DECISION IN THE CURATOR REGISTRY.
+      // The curator's account verification status is deliberately preserved.
+      const registryUpdated = updateCuratorListingReview(
+        listing,
+        decision,
+        note,
+      );
+
       setSubmissions(updatedRecords);
       setReviewNotes((current) => ({ ...current, [id]: "" }));
 
@@ -454,9 +543,9 @@ function CuratorSubmissions() {
       setMessage(
         decision === "approved"
           ? category === "land"
-            ? "Land submission approved and added to the central land inventory. It is not yet published on the public website."
-            : "Submission approved and added to the official inventory."
-          : "Submission rejected. The decision and review note have been recorded.",
+            ? `Land submission approved and added to the central land inventory. It is not yet published on the public website.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`
+            : `Submission approved and added to the official inventory.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`
+          : `Submission rejected. The decision and review note have been recorded.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`,
       );
     } catch (error) {
       setMessage(error.message || "The review could not be completed.");

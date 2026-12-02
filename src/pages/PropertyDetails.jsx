@@ -111,14 +111,17 @@ export default function PropertyDetails() {
      VIEWING REQUEST LINKS
   ===================================== */
 
+  // Connect directly to the existing central enquiry form.
   const viewingRequestPath = property
-    ? `/properties/${property.id}/request-viewing`
+    ? `/enquiry/property/${property.id}?type=viewing`
     : "/properties";
 
+  // Preserve the viewing request destination through sign-in.
   const signInLink = `/signin?redirect=${encodeURIComponent(
     viewingRequestPath,
   )}`;
 
+  // Preserve the viewing request destination through registration.
   const registerLink = `/register?redirect=${encodeURIComponent(
     viewingRequestPath,
   )}`;
@@ -481,7 +484,7 @@ export default function PropertyDetails() {
                   className="property-enquiry-btn"
                   onClick={() => setShowAccountOptions(true)}
                 >
-                  Request Viewing ↗
+                  Arrange a Viewing ↗
                 </button>
 
                 <p className="viewing-fee-notice">

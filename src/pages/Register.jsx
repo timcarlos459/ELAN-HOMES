@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import SEO from "../components/SEO";
+import { createCustomer, findCustomerByEmail } from "../data/customerStore";
 import "./Register.css";
 
 const CURATOR_CATEGORIES = [
@@ -27,7 +28,6 @@ const CURATOR_CATEGORIES = [
 const CURATOR_REGISTRY_KEY = "elanCurators";
 const CURATOR_APPLICATION_KEY = "elanCuratorApplication";
 
-// Read saved curator records safely.
 const getSavedCurators = () => {
   try {
     const saved = JSON.parse(
@@ -40,7 +40,6 @@ const getSavedCurators = () => {
   }
 };
 
-// Generate the next available demo Curator ID.
 const generateCuratorId = () => {
   const curators = getSavedCurators();
 
@@ -55,7 +54,6 @@ const generateCuratorId = () => {
     }
   });
 
-  // Also check the currently saved application.
   try {
     const savedApplication = JSON.parse(
       localStorage.getItem(CURATOR_APPLICATION_KEY) || "null",
@@ -207,7 +205,6 @@ export default function Register() {
       try {
         const existingCurators = getSavedCurators();
 
-        // Prevent registering the same email twice in this browser demo.
         const existingCurator = existingCurators.find(
           (curator) =>
             curator.profile?.email?.toLowerCase() === email ||
@@ -228,7 +225,6 @@ export default function Register() {
 
         const now = new Date().toISOString();
 
-        // This matches the profile structure used by CuratorProfile.jsx.
         const profile = {
           curatorId,
           curatorName,
@@ -244,8 +240,6 @@ export default function Register() {
           description: "",
         };
 
-        // Registration creates the application record.
-        // The curator must still complete and submit their profile.
         const application = {
           curatorId,
           curatorName,
@@ -255,7 +249,6 @@ export default function Register() {
           registeredAt: now,
         };
 
-        // Save the curator in the local demo registry.
         const updatedCurators = [
           ...existingCurators,
           {
@@ -273,7 +266,6 @@ export default function Register() {
           JSON.stringify(updatedCurators),
         );
 
-        // Save the application for CuratorProfile.jsx.
         localStorage.setItem(
           CURATOR_APPLICATION_KEY,
           JSON.stringify(application),
@@ -295,10 +287,47 @@ export default function Register() {
       }
     }
 
-    // EXPLORER REGISTRATION
-    alert(
-      "Your Explorer registration details have passed frontend validation.\n\nAccount creation and email OTP verification will become available when secure authentication is connected.",
-    );
+    // EXPLORER CUSTOMER REGISTRATION
+    if (formData.accountType === "explorer") {
+      try {
+        const existingCustomer = findCustomerByEmail(email);
+
+        if (existingCustomer) {
+          alert(
+            "A customer record already exists for this email address. Please sign in instead.",
+          );
+          return;
+        }
+
+        const result = createCustomer({
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          email,
+          phone: normalizedPhone,
+        });
+
+        if (!result.created) {
+          alert(
+            "A customer record already exists for this email address. Please sign in instead.",
+          );
+          return;
+        }
+
+        alert(
+          `Your ÉLAN HOMES Explorer registration details have been saved.\n\nCustomer ID: ${result.customer.customerId}\n\nName: ${result.customer.fullName}\n\nYour customer record has been added to the Customers & Reservations system.\n\nAccount creation and email OTP verification will become available when secure authentication is connected.`,
+        );
+
+        return;
+      } catch (error) {
+        console.error("Explorer registration error:", error);
+
+        alert(
+          "Your customer details could not be saved in this browser. Please try again.",
+        );
+
+        return;
+      }
+    }
   };
 
   return (
@@ -310,8 +339,6 @@ export default function Register() {
       />
 
       <div className="register-container">
-        {/* BRAND SECTION */}
-
         <div className="register-brand">
           <Link to="/" className="register-logo">
             ÉLAN <span>HOMES</span>
@@ -328,8 +355,6 @@ export default function Register() {
         </div>
 
         <form className="register-form" onSubmit={handleSubmit}>
-          {/* ACCOUNT TYPE SELECTION */}
-
           <div className="register-account-section">
             <div className="register-account-heading">
               <h2>Choose Your Account</h2>
@@ -337,8 +362,6 @@ export default function Register() {
             </div>
 
             <div className="register-account-options">
-              {/* EXPLORER */}
-
               <label
                 className={`register-account-option ${
                   formData.accountType === "explorer" ? "selected" : ""
@@ -370,8 +393,6 @@ export default function Register() {
                   </span>
                 </span>
               </label>
-
-              {/* CURATOR */}
 
               <label
                 className={`register-account-option ${
@@ -406,8 +427,6 @@ export default function Register() {
               </label>
             </div>
           </div>
-
-          {/* CURATOR CATEGORY SELECTION */}
 
           {formData.accountType === "curator" && (
             <section className="register-category-section">
@@ -466,8 +485,6 @@ export default function Register() {
               </p>
             </section>
           )}
-
-          {/* PERSONAL DETAILS */}
 
           <div className="register-section-heading">
             <h2>Personal Information</h2>
@@ -534,8 +551,6 @@ export default function Register() {
               required
             />
           </div>
-
-          {/* PASSWORD */}
 
           <div className="register-section-heading">
             <h2>Account Security</h2>
@@ -606,8 +621,6 @@ export default function Register() {
             </div>
           </div>
 
-          {/* TERMS */}
-
           <label className="register-terms">
             <input
               type="checkbox"
@@ -634,8 +647,6 @@ export default function Register() {
             </span>
           </label>
 
-          {/* REGISTRATION NOTICE */}
-
           {formData.accountType === "curator" ? (
             <p className="register-category-note">
               Curator registrations receive a unique Curator ID. You can
@@ -645,12 +656,12 @@ export default function Register() {
             </p>
           ) : (
             <p className="register-category-note">
-              Account creation and email verification will be activated when
-              secure authentication services are connected.
+              Explorer registration details will be added to the Customers &
+              Reservations customer records. Secure account creation and email
+              verification will be activated when authentication services are
+              connected.
             </p>
           )}
-
-          {/* SUBMIT */}
 
           <button type="submit" className="register-submit">
             {formData.accountType === "curator"
@@ -658,8 +669,6 @@ export default function Register() {
               : "CREATE ACCOUNT"}
           </button>
         </form>
-
-        {/* SIGN IN */}
 
         <div className="register-divider">
           <span>ALREADY HAVE AN ACCOUNT?</span>

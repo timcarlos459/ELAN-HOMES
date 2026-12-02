@@ -1,0 +1,151 @@
+.cs-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.cso-welcome,
+.cso-section,
+.cso-coordination {
+  padding: 30px;
+  background: #fff;
+  border: 1px solid #e9e4da;
+  border-radius: 10px;
+}
+
+.cso-eyebrow {
+  color: #a58a5a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.cso-welcome h2,
+.cso-coordination h2 {
+  margin: 13px 0;
+  color: #28251f;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.cso-welcome > p,
+.cso-coordination > p {
+  max-width: 800px;
+  margin: 0;
+  color: #77736b;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.cso-section-heading {
+  margin-bottom: 22px;
+}
+
+.cso-section-heading h2 {
+  margin: 9px 0 0;
+  color: #28251f;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.cso-responsibility-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cso-responsibility-card {
+  padding: 22px;
+  border: 1px solid #eee9df;
+  border-radius: 8px;
+  background: #fcfbf9;
+  transition: 0.2s ease;
+}
+
+.cso-responsibility-card:hover {
+  border-color: #b99a62;
+  transform: translateY(-2px);
+}
+
+.cso-number {
+  color: #b99a62;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.cso-responsibility-card h3 {
+  margin: 13px 0 9px;
+  color: #302c25;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cso-responsibility-card p {
+  margin: 0;
+  color: #77736b;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.cso-coordination > p {
+  margin-top: 12px;
+}
+
+.cso-department-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 22px;
+}
+
+.cso-department-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 5px;
+  border-bottom: 1px solid #eee9df;
+}
+
+.cso-department-list > div:last-child {
+  border-bottom: none;
+}
+
+.cso-department-list strong {
+  color: #383329;
+  font-size: 13px;
+}
+
+.cso-department-list span {
+  color: #89847a;
+  font-size: 12px;
+  text-align: right;
+}
+
+@media (max-width: 650px) {
+  .cso-welcome,
+  .cso-section,
+  .cso-coordination {
+    padding: 22px;
+  }
+
+  .cso-responsibility-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cso-department-list > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .cso-department-list span {
+    text-align: left;
+  }
+
+  .cso-welcome h2,
+  .cso-coordination h2 {
+    font-size: 21px;
+  }
+}

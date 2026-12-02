@@ -1,0 +1,252 @@
+.dcw-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #171714;
+}
+
+.dcw-heading h2 {
+  margin: 9px 0;
+  color: #171714;
+  font-size: 25px;
+}
+
+.dcw-heading p {
+  max-width: 680px;
+  color: #514d44;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.dcw-eyebrow {
+  color: #9a783f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.dcw-information {
+  padding: 18px;
+  border-left: 3px solid #b99a62;
+  border-radius: 6px;
+  background: #f8f6f1;
+}
+
+.dcw-information strong {
+  color: #171714;
+  font-size: 13px;
+}
+
+.dcw-information p {
+  margin-top: 8px;
+  color: #39362f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.dcw-panel {
+  padding: 22px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.dcw-panel > h3 {
+  margin-bottom: 20px;
+  color: #171714;
+  font-size: 17px;
+}
+
+.dcw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.dcw-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dcw-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dcw-form-group label {
+  color: #39362f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dcw-form-group input,
+.dcw-form-group select,
+.dcw-form-group textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #d9d2c5;
+  border-radius: 7px;
+  outline: none;
+  background: #faf9f6;
+  color: #171714;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.dcw-form-group input::placeholder,
+.dcw-form-group textarea::placeholder {
+  color: #777166;
+}
+
+.dcw-form-group input:focus,
+.dcw-form-group select:focus,
+.dcw-form-group textarea:focus {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
+}
+
+.dcw-form-group textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.dcw-submit {
+  align-self: flex-start;
+  padding: 12px 22px;
+  border: 1px solid #a4864e;
+  border-radius: 6px;
+  background: #b99a62;
+  color: #171714;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.dcw-submit:hover {
+  background: #a4864e;
+  color: #fff;
+}
+
+.dcw-feedback {
+  color: #765a2c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dcw-empty {
+  padding: 35px 20px;
+  border: 1px dashed #d5c8ad;
+  border-radius: 8px;
+  background: #faf9f6;
+  text-align: center;
+}
+
+.dcw-empty h4 {
+  margin-bottom: 8px;
+  color: #171714;
+}
+
+.dcw-empty p {
+  color: #514d44;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.dcw-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.dcw-record-card {
+  padding: 18px;
+  border: 1px solid #e5dfd3;
+  border-radius: 8px;
+  background: #faf9f6;
+}
+
+.dcw-record-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.dcw-reference {
+  color: #8c6b35;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}
+
+.dcw-record-header h4 {
+  margin-top: 8px;
+  color: #171714;
+  font-size: 15px;
+}
+
+.dcw-status {
+  padding: 6px 10px;
+  border: 1px solid #d5c39e;
+  border-radius: 20px;
+  background: #f8f1e4;
+  color: #765a2c;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dcw-description {
+  margin: 15px 0;
+  color: #29271f;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.dcw-record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding-top: 13px;
+  border-top: 1px solid #e5dfd3;
+}
+
+.dcw-record-meta span {
+  color: #514d44;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.dcw-notice {
+  padding: 15px;
+  border: 1px solid #e5dfd3;
+  border-radius: 8px;
+  background: #f8f6f1;
+  color: #39362f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 700px) {
+  .dcw-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dcw-panel {
+    padding: 16px;
+  }
+
+  .dcw-record-header {
+    flex-direction: column;
+  }
+
+  .dcw-status {
+    align-self: flex-start;
+  }
+}
