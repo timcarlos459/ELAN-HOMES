@@ -1,0 +1,241 @@
+.hro-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  color: #242424;
+}
+
+.hro-welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 32px;
+  border-radius: 14px;
+  background: #171717;
+  color: #fff;
+}
+
+.hro-eyebrow {
+  margin: 0 0 10px;
+  color: #c5a36b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.hro-welcome h2 {
+  margin: 0 0 12px;
+  font-size: 27px;
+  font-weight: 600;
+}
+
+.hro-welcome p:last-child {
+  max-width: 680px;
+  margin: 0;
+  color: #d0d0d0;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.hro-welcome-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 76px;
+  height: 76px;
+  border: 1px solid #8d754d;
+  border-radius: 50%;
+  color: #c5a36b;
+  font-size: 32px;
+}
+
+.hro-notice {
+  padding: 17px 20px;
+  border-left: 4px solid #c5a36b;
+  border-radius: 6px;
+  background: #f5f0e7;
+  color: #514632;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.hro-section-heading {
+  margin-bottom: 16px;
+}
+
+.hro-section-heading h3 {
+  margin: 0 0 6px;
+  color: #242424;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.hro-section-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.hro-responsibilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hro-responsibility-card {
+  padding: 21px;
+  border: 1px solid #e9e3d9;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.hro-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 15px;
+  border-radius: 9px;
+  background: #f5f0e7;
+  color: #9b7c4d;
+  font-size: 19px;
+}
+
+.hro-responsibility-card h4 {
+  margin: 0 0 9px;
+  color: #252525;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.hro-responsibility-card p {
+  margin: 0;
+  color: #777;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.hro-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.hro-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #e9e3d9;
+  border-radius: 9px;
+  background: #fff;
+  color: #292929;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.hro-shortcut:hover {
+  transform: translateY(-2px);
+  border-color: #c5a36b;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.05);
+}
+
+.hro-shortcut-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 39px;
+  height: 39px;
+  border-radius: 8px;
+  background: #f5f0e7;
+  color: #9b7c4d;
+  font-size: 17px;
+}
+
+.hro-shortcut span:nth-child(2) {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hro-shortcut-arrow {
+  color: #a58a5c;
+  font-size: 19px;
+}
+
+.hro-coordination {
+  padding: 22px;
+  border: 1px solid #e9e3d9;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.hro-coordination h3 {
+  margin: 0 0 9px;
+  font-size: 16px;
+}
+
+.hro-coordination p {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.hro-footer-note {
+  padding-top: 17px;
+  border-top: 1px solid #e9e3d9;
+  color: #888;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1000px) {
+  .hro-responsibilities,
+  .hro-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .hro-welcome {
+    padding: 23px;
+  }
+
+  .hro-welcome h2 {
+    font-size: 22px;
+  }
+
+  .hro-welcome-icon {
+    width: 54px;
+    height: 54px;
+    font-size: 24px;
+  }
+
+  .hro-responsibilities,
+  .hro-shortcuts {
+    grid-template-columns: 1fr;
+  }
+
+  .hro-responsibility-card,
+  .hro-coordination {
+    padding: 17px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hro-welcome-icon {
+    display: none;
+  }
+}

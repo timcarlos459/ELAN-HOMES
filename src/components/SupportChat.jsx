@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import "./SupportChat.css";
 
 const BOOKING_PRIVACY_RESPONSE =
-  "I can help with general booking questions, but I cannot access individual booking records. Please select Talk to a Human Agent so our support team can securely check your booking.";
+  "I can help with general booking questions, but I cannot access individual booking records. Please use the Contact page for general assistance. Secure human support will become available after account authentication is implemented.";
 
 const PRIVATE_INFORMATION_RESPONSE =
-  "For your security, I cannot access personal account information, payment records or individual transactions. Please select Talk to a Human Agent for assistance.";
+  "For your security, I cannot access personal account information, payment records or individual transactions. Secure human support will become available after account authentication is implemented.";
 
 const createMessageId = () => {
   if (globalThis.crypto?.randomUUID) {
@@ -180,7 +180,7 @@ const getAIResponse = (question) => {
       "booking refund policy",
     ])
   ) {
-    return "Cancellation and early-checkout requests follow the applicable ÉLAN HOMES Booking Policy. Please review the published Booking Policy for the relevant conditions. For a specific booking or refund, select Talk to a Human Agent.";
+    return "Cancellation and early-checkout requests follow the applicable ÉLAN HOMES Booking Policy. Please review the published Booking Policy for the relevant conditions. For a specific booking or refund, use our Contact page for general assistance. Secure human support will be activated later.";
   }
 
   // 9. Listing submission.
@@ -231,7 +231,7 @@ const getAIResponse = (question) => {
       "how to join",
     ])
   ) {
-    return "You can browse publicly available ÉLAN HOMES listings without signing in. To access account features, select Register to create an account or Sign In if you already have one. Account registration and verification services will be connected to the secure backend.";
+    return "You can browse publicly available ÉLAN HOMES listings without signing in. To register, select Register. Existing account holders can use Sign In. Secure account authentication and verification are still being developed, so human Live Support is not yet available.";
   }
 
   // 12. Website navigation.
@@ -265,11 +265,11 @@ const getAIResponse = (question) => {
       "complaint",
     ])
   ) {
-    return "For personal assistance, complaints or questions that require staff attention, select Talk to a Human Agent below. You can also visit our Contact page. The live human support request system is still being connected.";
+    return "Human Live Support is currently unavailable while secure account authentication is being developed. You can visit our Contact page for general enquiries. Please do not send passwords, M-Pesa PINs or verification codes.";
   }
 
   // 14. Default response.
-  return "I can help with general questions about ÉLAN HOMES, properties, land, stays, viewing requests, listing submissions, promotions and published policies. I cannot access private customer records, verify payments or manage individual bookings. For personal assistance, please select Talk to a Human Agent.";
+  return "I can help with general questions about ÉLAN HOMES, properties, land, stays, viewing requests, listing submissions, promotions and published policies. I cannot access private customer records, verify payments or manage individual bookings. Human Live Support will become available after secure account authentication is implemented.";
 };
 
 export default function SupportChat() {
@@ -311,6 +311,7 @@ export default function SupportChat() {
     setMessage("");
   };
 
+  // Human support is intentionally locked until backend authentication exists.
   const requestHumanAgent = () => {
     setSupportMode("human");
   };
@@ -339,7 +340,7 @@ export default function SupportChat() {
               <p>
                 {supportMode === "ai"
                   ? "AI Assistant · General Information"
-                  : "Human Customer Support"}
+                  : "Human Support · Not Yet Available"}
               </p>
             </div>
 
@@ -358,17 +359,24 @@ export default function SupportChat() {
               <div className="elan-support-login">
                 <div className="elan-support-login-icon">♙</div>
 
-                <h3>Talk to a Human Agent</h3>
+                <h3>Human Live Support</h3>
 
                 <p>
-                  Our customer support team can assist with individual bookings,
-                  payment enquiries, refunds, complaints and account-related
-                  matters.
+                  Human support is not yet available. ÉLAN HOMES is developing
+                  secure account authentication and identity verification before
+                  opening this service.
                 </p>
 
                 <p>
-                  For your security, our team may need to verify your identity
-                  before discussing private account or booking information.
+                  When activated, only verified, signed-in ÉLAN EXPLORER and
+                  ÉLAN CURATOR account holders will be able to access human
+                  support.
+                </p>
+
+                <p>
+                  <strong>
+                    No support request or ticket has been created.
+                  </strong>
                 </p>
 
                 <Link
@@ -376,14 +384,13 @@ export default function SupportChat() {
                   className="elan-support-submit elan-support-login-link"
                   onClick={closeChat}
                 >
-                  CONTACT ÉLAN HOMES
+                  VISIT CONTACT PAGE
                 </Link>
 
                 <p className="elan-support-register-text">
-                  The human support request and conversation system is not
-                  connected yet. Contacting us through this link opens the
-                  Contact page; it does not automatically create a support
-                  ticket.
+                  The Contact page is for general enquiries. It does not provide
+                  access to private booking records or create a verified Live
+                  Support conversation.
                 </p>
 
                 <button
@@ -450,7 +457,7 @@ export default function SupportChat() {
                   <p>Need personal assistance?</p>
 
                   <button type="button" onClick={requestHumanAgent}>
-                    TALK TO A HUMAN AGENT
+                    HUMAN SUPPORT — COMING SOON
                   </button>
                 </div>
 

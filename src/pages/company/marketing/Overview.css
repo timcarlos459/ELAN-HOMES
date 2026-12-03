@@ -1,0 +1,314 @@
+/* =========================================
+   MARKETING OVERVIEW
+========================================= */
+
+.marketing-overview {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 27px;
+  color: #222;
+}
+
+.marketing-overview-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.marketing-eyebrow,
+.marketing-section-heading > div > span {
+  color: #b99a62;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.7px;
+}
+
+.marketing-overview-heading h1 {
+  margin: 9px 0;
+  font-size: 29px;
+  font-weight: 600;
+  color: #171717;
+}
+
+.marketing-overview-heading p {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.marketing-overview-date {
+  padding: 10px 14px;
+  border: 1px solid rgba(185, 154, 98, 0.4);
+  color: #9a7b46;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+/* WELCOME SECTION */
+
+.marketing-overview-welcome {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  min-height: 205px;
+  padding: 35px 40px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #171717;
+  color: white;
+}
+
+.marketing-overview-welcome > div:first-child {
+  max-width: 650px;
+  position: relative;
+  z-index: 1;
+}
+
+.marketing-overview-welcome > div > span {
+  color: #c5a36b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.marketing-overview-welcome h2 {
+  margin: 14px 0 11px;
+  color: #fff;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.marketing-overview-welcome p {
+  max-width: 620px;
+  margin: 0;
+  color: #c5c5c5;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.marketing-welcome-symbol {
+  color: rgba(185, 154, 98, 0.23);
+  font-size: 150px;
+  font-family: Georgia, serif;
+  line-height: 1;
+  font-weight: 400;
+}
+
+/* STATISTICS */
+
+.marketing-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.marketing-stat-card {
+  min-width: 0;
+  padding: 21px 19px;
+  border: 1px solid #e9e2d6;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.marketing-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #777;
+  font-size: 11px;
+}
+
+.marketing-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: #f5f0e6;
+  color: #b99a62;
+  font-size: 17px;
+}
+
+.marketing-stat-card > strong {
+  display: block;
+  margin-top: 18px;
+  color: #1c1c1c;
+  font-size: 29px;
+  font-weight: 600;
+}
+
+.marketing-stat-card > p {
+  margin: 7px 0 0;
+  color: #999;
+  font-size: 10px;
+}
+
+/* WORKSPACES */
+
+.marketing-overview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.marketing-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.marketing-section-heading h2 {
+  margin: 7px 0 0;
+  color: #222;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.marketing-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.marketing-quick-card {
+  padding: 22px 19px;
+  border: 1px solid #e9e2d6;
+  border-radius: 7px;
+  background: #fff;
+  transition: 0.2s ease;
+}
+
+.marketing-quick-card:hover {
+  border-color: #b99a62;
+  transform: translateY(-2px);
+}
+
+.marketing-quick-card > span {
+  color: #b99a62;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.marketing-quick-card h3 {
+  margin: 15px 0 9px;
+  color: #222;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.marketing-quick-card p {
+  margin: 0;
+  color: #888;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* NOTICE */
+
+.marketing-overview-notice {
+  padding: 23px 25px;
+  border-left: 3px solid #b99a62;
+  background: #fff;
+}
+
+.marketing-overview-notice span {
+  color: #b99a62;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.marketing-overview-notice h3 {
+  margin: 9px 0;
+  color: #222;
+  font-size: 15px;
+}
+
+.marketing-overview-notice p {
+  margin: 0;
+  color: #888;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.marketing-demo-note {
+  margin: -8px 0 0;
+  color: #999;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* TABLET */
+
+@media (max-width: 1100px) {
+  .marketing-stats-grid,
+  .marketing-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .marketing-overview {
+    gap: 21px;
+  }
+
+  .marketing-overview-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .marketing-overview-heading h1 {
+    font-size: 24px;
+  }
+
+  .marketing-overview-welcome {
+    min-height: auto;
+    padding: 26px 22px;
+  }
+
+  .marketing-overview-welcome h2 {
+    font-size: 20px;
+  }
+
+  .marketing-welcome-symbol {
+    display: none;
+  }
+
+  .marketing-stats-grid {
+    gap: 10px;
+  }
+
+  .marketing-stat-card {
+    padding: 16px 13px;
+  }
+
+  .marketing-stat-card > strong {
+    font-size: 25px;
+  }
+
+  .marketing-quick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .marketing-quick-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 360px) {
+  .marketing-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,10 +1,20 @@
 import { useState } from "react";
 import "./CustomerService.css";
+
+import Overview from "./Overview";
+import LiveSupportWorkspace from "./LiveSupportWorkspace";
 import CustomerInquiries from "./CustomerInquiries";
 import ComplaintsIssues from "./ComplaintsIssues";
+import CustomerServiceCases from "./CustomerServiceCases";
+import Escalations from "./Escalations";
+import CustomerCommunications from "./CustomerCommunications";
+import CustomerFollowUps from "./CustomerFollowUps";
+import DepartmentBudget from "./DepartmentBudget";
+import WeeklyExpenditure from "./WeeklyExpenditure";
 
 const sections = [
   { id: "overview", label: "Overview", icon: "◈" },
+  { id: "livesupport", label: "Live Support", icon: "💬" },
   { id: "inquiries", label: "Customer Inquiries", icon: "✉" },
   { id: "complaints", label: "Complaints & Issues", icon: "⚑" },
   { id: "cases", label: "Customer Service Cases", icon: "▤" },
@@ -22,44 +32,49 @@ function CustomerService() {
   const activeItem = sections.find((section) => section.id === activeSection);
 
   const renderSection = () => {
-    if (activeSection === "overview") {
-      return (
-        <div className="cs-overview-intro">
-          <span className="cs-eyebrow">CUSTOMER SERVICE DEPARTMENT</span>
-          <h2>Service & Customer Experience</h2>
-          <p>
-            Manage customer assistance, complaints, service cases, communication
-            and follow-ups across ÉLAN HOMES.
-          </p>
+    switch (activeSection) {
+      case "overview":
+        return <Overview />;
 
-          <div className="cs-overview-notice">
-            <strong>Department Workspace</strong>
-            <span>
-              Select a workspace from the sidebar to manage its activities.
-            </span>
+      case "livesupport":
+        return <LiveSupportWorkspace />;
+
+      case "inquiries":
+        return <CustomerInquiries />;
+
+      case "complaints":
+        return <ComplaintsIssues />;
+
+      case "cases":
+        return <CustomerServiceCases />;
+
+      case "escalations":
+        return <Escalations />;
+
+      case "communications":
+        return <CustomerCommunications />;
+
+      case "followups":
+        return <CustomerFollowUps />;
+
+      case "budget":
+        return <DepartmentBudget />;
+
+      case "reports":
+        return <WeeklyExpenditure />;
+
+      default:
+        return (
+          <div className="cs-coming-soon">
+            <span className="cs-eyebrow">{activeItem?.label}</span>
+            <h2>{activeItem?.label}</h2>
+            <p>
+              This workspace will be built and connected to the department's
+              shared company records.
+            </p>
           </div>
-        </div>
-      );
+        );
     }
-
-    if (activeSection === "inquiries") {
-      return <CustomerInquiries />;
-    }
-
-    if (activeSection === "complaints") {
-      return <ComplaintsIssues />;
-    }
-
-    return (
-      <div className="cs-coming-soon">
-        <span className="cs-eyebrow">{activeItem?.label}</span>
-        <h2>{activeItem?.label}</h2>
-        <p>
-          This workspace will be built and connected to the department's shared
-          company records.
-        </p>
-      </div>
-    );
   };
 
   return (

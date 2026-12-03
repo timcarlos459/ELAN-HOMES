@@ -1,0 +1,347 @@
+.csc-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #e9e5dc;
+}
+
+.csc-heading h2 {
+  margin: 8px 0;
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.csc-heading p {
+  margin: 0;
+  color: #999;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.csc-eyebrow {
+  color: #b99a62;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.csc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.csc-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid rgba(185, 154, 98, 0.2);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.csc-stat span {
+  color: #999;
+  font-size: 12px;
+}
+
+.csc-stat strong {
+  color: #b99a62;
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.csc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.csc-toolbar input,
+.csc-toolbar select {
+  min-height: 43px;
+  padding: 0 13px;
+  border: 1px solid rgba(185, 154, 98, 0.25);
+  border-radius: 6px;
+  background: #171717;
+  color: #e9e5dc;
+  font-size: 12px;
+}
+
+.csc-toolbar input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.csc-toolbar select {
+  min-width: 175px;
+}
+
+.csc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.csc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 21px;
+  border: 1px solid rgba(185, 154, 98, 0.2);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.csc-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.csc-reference {
+  color: #b99a62;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.csc-card-top h3 {
+  margin: 7px 0 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.csc-status {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: rgba(185, 154, 98, 0.12);
+  color: #d1b77f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.csc-status.resolved {
+  background: rgba(65, 150, 105, 0.13);
+  color: #82c69e;
+}
+
+.csc-status.in-progress {
+  background: rgba(65, 125, 180, 0.14);
+  color: #8eb9df;
+}
+
+.csc-status.under-review {
+  background: rgba(185, 154, 98, 0.15);
+  color: #d1b77f;
+}
+
+.csc-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding: 15px 0;
+  border-top: 1px solid rgba(185, 154, 98, 0.12);
+  border-bottom: 1px solid rgba(185, 154, 98, 0.12);
+}
+
+.csc-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.csc-details span,
+.csc-description > span,
+.csc-review-note > span {
+  color: #999;
+  font-size: 11px;
+}
+
+.csc-details strong {
+  color: #e9e5dc;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.csc-description p,
+.csc-review-note p {
+  margin: 8px 0 0;
+  color: #c4c0b8;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.csc-review-note {
+  padding: 14px;
+  border-left: 2px solid #b99a62;
+  background: rgba(185, 154, 98, 0.06);
+}
+
+.csc-card-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.csc-card-actions button,
+.csc-modal-actions button {
+  padding: 10px 17px;
+  border: 1px solid #b99a62;
+  border-radius: 5px;
+  background: transparent;
+  color: #d5bd8c;
+  font-size: 11px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.csc-card-actions button:hover,
+.csc-modal-actions button:hover {
+  background: #b99a62;
+  color: #111;
+}
+
+.csc-empty {
+  padding: 45px 20px;
+  border: 1px dashed rgba(185, 154, 98, 0.3);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.csc-empty > span {
+  color: #b99a62;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.csc-empty h3 {
+  margin: 12px 0 7px;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.csc-empty p {
+  color: #999;
+  font-size: 12px;
+}
+
+.csc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.csc-modal {
+  width: 100%;
+  max-width: 560px;
+  padding: 25px;
+  border: 1px solid rgba(185, 154, 98, 0.35);
+  border-radius: 10px;
+  background: #191919;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+
+.csc-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.csc-modal-heading h2 {
+  margin: 8px 0 0;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.csc-modal-heading > button {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: #b99a62;
+  font-size: 27px;
+  cursor: pointer;
+}
+
+.csc-modal label {
+  display: block;
+  margin-bottom: 9px;
+  color: #c4c0b8;
+  font-size: 12px;
+}
+
+.csc-modal textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid rgba(185, 154, 98, 0.25);
+  border-radius: 6px;
+  outline: none;
+  resize: vertical;
+  background: #111;
+  color: #eee;
+  font: inherit;
+  font-size: 13px;
+}
+
+.csc-modal textarea:focus {
+  border-color: #b99a62;
+}
+
+.csc-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.csc-modal-actions .csc-resolve-button {
+  background: #b99a62;
+  color: #111;
+}
+
+@media (max-width: 900px) {
+  .csc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .csc-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .csc-card {
+    padding: 15px;
+  }
+
+  .csc-card-top {
+    flex-direction: column;
+  }
+
+  .csc-toolbar {
+    flex-direction: column;
+  }
+
+  .csc-toolbar input,
+  .csc-toolbar select {
+    width: 100%;
+  }
+
+  .csc-modal-actions {
+    flex-direction: column;
+  }
+
+  .csc-modal-actions button {
+    width: 100%;
+  }
+}

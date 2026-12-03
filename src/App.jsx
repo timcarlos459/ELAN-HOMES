@@ -113,6 +113,19 @@ const CustomerService = lazy(
   () => import("./pages/company/customer-service/CustomerService"),
 );
 
+// MARKETING
+const Marketing = lazy(() => import("./pages/company/marketing/Marketing"));
+
+// CURATOR RELATIONS
+const CuratorRelations = lazy(
+  () => import("./pages/company/curator-relations/CuratorRelations"),
+);
+
+// HUMAN RESOURCES
+const HumanResources = lazy(
+  () => import("./pages/company/human-resources/HumanResources"),
+);
+
 // LOADING SCREEN
 function PageLoader() {
   return (
@@ -266,6 +279,21 @@ function AppLayout() {
             <Route
               path="/company/departments/customer-service"
               element={<CustomerService />}
+            />
+
+            <Route
+              path="/company/departments/marketing"
+              element={<Marketing />}
+            />
+
+            <Route
+              path="/company/departments/curator-relations"
+              element={<CuratorRelations />}
+            />
+
+            <Route
+              path="/company/departments/human-resources"
+              element={<HumanResources />}
             />
           </Routes>
         </Suspense>

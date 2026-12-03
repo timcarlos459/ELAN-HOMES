@@ -1,0 +1,524 @@
+.lpp-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #252525;
+}
+
+.lpp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lpp-header h2 {
+  margin: 0 0 8px;
+  color: #191919;
+  font-size: 25px;
+}
+
+.lpp-header p,
+.lpp-panel-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.lpp-primary-btn {
+  padding: 12px 19px;
+  border: none;
+  border-radius: 6px;
+  background: #b99a62;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.lpp-primary-btn:hover {
+  background: #987a45;
+}
+
+.lpp-notice {
+  padding: 15px 17px;
+  border-left: 3px solid #b99a62;
+  border-radius: 5px;
+  background: #f8f5ee;
+  color: #695b42;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.lpp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.lpp-stat-card {
+  padding: 19px;
+  border: 1px solid #e9e5dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.lpp-stat-card span {
+  display: block;
+  margin-bottom: 12px;
+  color: #777;
+  font-size: 12px;
+}
+
+.lpp-stat-card strong {
+  color: #1d1d1d;
+  font-size: 27px;
+}
+
+.lpp-panel {
+  padding: 22px;
+  border: 1px solid #e9e5dc;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.lpp-panel-heading {
+  margin-bottom: 20px;
+}
+
+.lpp-panel-heading h3 {
+  margin: 0 0 7px;
+  color: #222;
+  font-size: 17px;
+}
+
+.lpp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.lpp-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.lpp-search input,
+.lpp-toolbar select,
+.lpp-detail-actions select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #dedbd3;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  outline: none;
+}
+
+.lpp-toolbar select {
+  width: auto;
+  min-width: 170px;
+}
+
+.lpp-search input:focus,
+.lpp-toolbar select:focus,
+.lpp-form input:focus,
+.lpp-form select:focus,
+.lpp-form textarea:focus,
+.lpp-detail-actions select:focus {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
+}
+
+.lpp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.lpp-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+}
+
+.lpp-table th {
+  padding: 14px 12px;
+  background: #f7f5f0;
+  color: #777;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.lpp-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #eeeae2;
+  color: #444;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.lpp-table tr:last-child td {
+  border-bottom: none;
+}
+
+.lpp-table td strong {
+  color: #252525;
+}
+
+.lpp-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #f1eee7;
+  color: #74613e;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lpp-status.active {
+  background: #e7f3e9;
+  color: #347344;
+}
+
+.lpp-status.draft {
+  background: #f0efed;
+  color: #666;
+}
+
+.lpp-status.under-review {
+  background: #eaf0fa;
+  color: #49668f;
+}
+
+.lpp-status.pending-approval {
+  background: #fff3dc;
+  color: #9a6b18;
+}
+
+.lpp-status.archived {
+  background: #f2eaf7;
+  color: #76518d;
+}
+
+.lpp-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.lpp-action-btn {
+  padding: 7px 10px;
+  border: 1px solid #ded8cb;
+  border-radius: 5px;
+  background: #fff;
+  color: #665536;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lpp-action-btn:hover {
+  border-color: #b99a62;
+  background: #f7f3eb;
+}
+
+.lpp-action-btn.danger {
+  border-color: #ecd4d1;
+  color: #a43d35;
+}
+
+.lpp-action-btn.danger:hover {
+  background: #fff1ef;
+}
+
+.lpp-empty {
+  padding: 35px 15px !important;
+  color: #888 !important;
+  text-align: center;
+}
+
+.lpp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.58);
+}
+
+.lpp-modal {
+  width: 100%;
+  max-width: 760px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 26px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.lpp-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.lpp-modal-header h3 {
+  margin: 0;
+  color: #1d1d1d;
+  font-size: 19px;
+}
+
+.lpp-close-btn {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: #f1eee8;
+  color: #555;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.lpp-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lpp-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lpp-form-group.full {
+  grid-column: 1 / -1;
+}
+
+.lpp-form-group label,
+.lpp-detail-actions label {
+  color: #555;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lpp-form input,
+.lpp-form select,
+.lpp-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #dedbd3;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  outline: none;
+}
+
+.lpp-form textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+
+.lpp-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+
+.lpp-secondary-btn {
+  padding: 11px 18px;
+  border: 1px solid #dedbd3;
+  border-radius: 6px;
+  background: #fff;
+  color: #555;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lpp-secondary-btn:hover {
+  background: #f6f4ef;
+}
+
+.lpp-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.lpp-detail-item {
+  padding: 13px;
+  border: 1px solid #eeeae2;
+  border-radius: 6px;
+  background: #faf9f6;
+}
+
+.lpp-detail-item span {
+  display: block;
+  margin-bottom: 7px;
+  color: #888;
+  font-size: 11px;
+}
+
+.lpp-detail-item strong {
+  display: block;
+  color: #292929;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lpp-history {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #eeeae2;
+}
+
+.lpp-history h4 {
+  margin: 0 0 13px;
+  color: #292929;
+  font-size: 14px;
+}
+
+.lpp-history p {
+  color: #888;
+  font-size: 12px;
+}
+
+.lpp-history-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0ede7;
+}
+
+.lpp-history-item strong {
+  color: #444;
+  font-size: 12px;
+}
+
+.lpp-history-item span {
+  color: #888;
+  font-size: 11px;
+  text-align: right;
+}
+
+.lpp-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #eeeae2;
+}
+
+.lpp-detail-actions select {
+  width: auto;
+  min-width: 170px;
+}
+
+@media (max-width: 1000px) {
+  .lpp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .lpp-workspace {
+    gap: 17px;
+  }
+
+  .lpp-header h2 {
+    font-size: 21px;
+  }
+
+  .lpp-panel {
+    padding: 15px;
+  }
+
+  .lpp-stats {
+    gap: 10px;
+  }
+
+  .lpp-stat-card {
+    padding: 15px;
+  }
+
+  .lpp-stat-card strong {
+    font-size: 23px;
+  }
+
+  .lpp-toolbar {
+    align-items: stretch;
+  }
+
+  .lpp-search,
+  .lpp-toolbar select {
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .lpp-form,
+  .lpp-details {
+    grid-template-columns: 1fr;
+  }
+
+  .lpp-form-group.full {
+    grid-column: auto;
+  }
+
+  .lpp-modal {
+    padding: 19px;
+  }
+
+  .lpp-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .lpp-form-actions button {
+    width: 100%;
+  }
+
+  .lpp-history-item {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .lpp-history-item span {
+    text-align: left;
+  }
+
+  .lpp-detail-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .lpp-detail-actions select,
+  .lpp-detail-actions button {
+    width: 100%;
+  }
+}

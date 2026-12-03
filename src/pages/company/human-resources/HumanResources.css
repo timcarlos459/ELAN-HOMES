@@ -1,0 +1,284 @@
+.hr-dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: #f7f6f2;
+  color: #302c24;
+  font-family: inherit;
+}
+
+.hr-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: 265px;
+  padding: 25px 17px 18px;
+  overflow-y: auto;
+  background: #211f1b;
+  color: #fff;
+  transition: transform 0.25s ease;
+}
+
+.hr-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 0 29px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hr-brand-name {
+  color: #c5a36b;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 5px;
+}
+
+.hr-brand-subtitle {
+  margin-top: 3px;
+  color: #d7d0c3;
+  font-size: 9px;
+  letter-spacing: 4px;
+}
+
+.hr-department-heading {
+  padding: 25px 10px 19px;
+}
+
+.hr-department-heading > span {
+  color: #b99a62;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.hr-department-heading h2 {
+  margin: 9px 0 0;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hr-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hr-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #c9c5bd;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  font-size: 12px;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.hr-nav-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.hr-nav-item.active {
+  background: rgba(197, 163, 107, 0.16);
+  color: #d6b77e;
+  font-weight: 600;
+}
+
+.hr-nav-icon {
+  display: flex;
+  justify-content: center;
+  width: 19px;
+  color: #c5a36b;
+  font-size: 16px;
+}
+
+.hr-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: auto;
+  padding: 24px 10px 5px;
+}
+
+.hr-sidebar-footer a {
+  color: #d6b77e;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.hr-sidebar-footer a:hover {
+  color: #fff;
+}
+
+.hr-sidebar-footer small {
+  color: #89857d;
+  font-size: 9px;
+}
+
+.hr-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: 265px;
+}
+
+.hr-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 70px;
+  padding: 0 29px;
+  border-bottom: 1px solid #eae6dc;
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.hr-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: #918b80;
+  font-size: 11px;
+}
+
+.hr-breadcrumb strong {
+  color: #494338;
+  font-weight: 600;
+}
+
+.hr-user-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #777064;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.hr-user-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b99a62;
+}
+
+.hr-content {
+  flex: 1;
+  min-width: 0;
+  padding: 28px;
+}
+
+.hr-menu-toggle {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: #302c24;
+  cursor: pointer;
+  font-size: 23px;
+}
+
+.hr-sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 1050px) {
+  .hr-sidebar {
+    width: 245px;
+  }
+
+  .hr-main {
+    margin-left: 245px;
+  }
+
+  .hr-content {
+    padding: 22px;
+  }
+
+  .hr-topbar {
+    padding: 0 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hr-sidebar {
+    z-index: 200;
+    width: 275px;
+    max-width: 85vw;
+    transform: translateX(-100%);
+  }
+
+  .hr-sidebar.hr-sidebar-open {
+    transform: translateX(0);
+  }
+
+  .hr-sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    display: block;
+    border: 0;
+    background: rgba(0, 0, 0, 0.48);
+  }
+
+  .hr-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .hr-menu-toggle {
+    display: block;
+  }
+
+  .hr-topbar {
+    justify-content: flex-start;
+    gap: 13px;
+    min-height: 64px;
+    padding: 0 15px;
+  }
+
+  .hr-breadcrumb {
+    flex: 1;
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .hr-user-label {
+    display: none;
+  }
+
+  .hr-content {
+    padding: 17px 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hr-breadcrumb span:first-child,
+  .hr-breadcrumb span:nth-child(2) {
+    display: none;
+  }
+
+  .hr-content {
+    padding: 14px 10px;
+  }
+}

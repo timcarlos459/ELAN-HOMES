@@ -1,0 +1,178 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import "./CuratorRelations.css";
+
+import Overview from "./Overview";
+import CuratorDirectory from "./CuratorDirectory";
+import CuratorApplications from "./CuratorApplications";
+import CuratorVerification from "./CuratorVerification";
+import CuratorAgreements from "./CuratorAgreements";
+import CuratorPerformance from "./CuratorPerformance";
+import CuratorSupport from "./CuratorSupport";
+import DepartmentCoordination from "./DepartmentCoordination";
+import DepartmentBudget from "./DepartmentBudget";
+import WeeklyExpenditure from "./WeeklyExpenditure";
+
+const sections = [
+  { id: "overview", label: "Overview", icon: "◈" },
+  { id: "directory", label: "Curator Directory", icon: "♙" },
+  { id: "applications", label: "Curator Applications", icon: "▣" },
+  { id: "verification", label: "Curator Verification", icon: "✓" },
+  { id: "agreements", label: "Agreements & Contracts", icon: "▤" },
+  { id: "performance", label: "Performance & Activity", icon: "▥" },
+  { id: "support", label: "Curator Support", icon: "♡" },
+  { id: "coordination", label: "Department Coordination", icon: "⇄" },
+  { id: "budget", label: "Department Budget", icon: "▧" },
+  { id: "expenditure", label: "Weekly Expenditure", icon: "▨" },
+];
+
+function CuratorRelations() {
+  const [activeSection, setActiveSection] = useState("overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const handleDepartmentNavigation = (event) => {
+      const requestedSection = event.detail?.section;
+
+      const sectionExists = sections.some(
+        (section) => section.id === requestedSection,
+      );
+
+      if (sectionExists) {
+        setActiveSection(requestedSection);
+        setSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener(
+      "elanCuratorRelationsNavigate",
+      handleDepartmentNavigation,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "elanCuratorRelationsNavigate",
+        handleDepartmentNavigation,
+      );
+    };
+  }, []);
+
+  const activeItem =
+    sections.find((section) => section.id === activeSection) || sections[0];
+
+  const renderSection = () => {
+    switch (activeSection) {
+      case "overview":
+        return <Overview />;
+
+      case "directory":
+        return <CuratorDirectory />;
+
+      case "applications":
+        return <CuratorApplications />;
+
+      case "verification":
+        return <CuratorVerification />;
+
+      case "agreements":
+        return <CuratorAgreements />;
+
+      case "performance":
+        return <CuratorPerformance />;
+
+      case "support":
+        return <CuratorSupport />;
+
+      case "coordination":
+        return <DepartmentCoordination />;
+
+      case "budget":
+        return <DepartmentBudget />;
+
+      case "expenditure":
+        return <WeeklyExpenditure />;
+
+      default:
+        return <Overview />;
+    }
+  };
+
+  return (
+    <div className="curator-relations-dashboard">
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="cr-sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+
+      <aside className={`cr-sidebar ${sidebarOpen ? "cr-sidebar-open" : ""}`}>
+        <div className="cr-brand">
+          <span className="cr-brand-name">ÉLAN</span>
+          <span className="cr-brand-subtitle">H O M E S</span>
+        </div>
+
+        <div className="cr-department-heading">
+          <span>DEPARTMENT WORKSPACE</span>
+          <h2>Curator Relations</h2>
+        </div>
+
+        <nav className="cr-navigation">
+          {sections.map((section) => (
+            <button
+              type="button"
+              key={section.id}
+              className={`cr-nav-item ${
+                activeSection === section.id ? "active" : ""
+              }`}
+              onClick={() => {
+                setActiveSection(section.id);
+                setSidebarOpen(false);
+              }}
+            >
+              <span className="cr-nav-icon">{section.icon}</span>
+              <span>{section.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="cr-sidebar-footer">
+          <Link to="/company/dashboard">← Company Dashboard</Link>
+          <small>ÉLAN HOMES · Curator Relations</small>
+        </div>
+      </aside>
+
+      <main className="cr-main">
+        <header className="cr-topbar">
+          <button
+            type="button"
+            className="cr-menu-toggle"
+            onClick={() => setSidebarOpen((previous) => !previous)}
+            aria-label="Toggle department navigation"
+          >
+            ☰
+          </button>
+
+          <div className="cr-breadcrumb">
+            <span>Company</span>
+            <span>/</span>
+            <strong>Curator Relations</strong>
+            <span>/</span>
+            <strong>{activeItem.label}</strong>
+          </div>
+
+          <div className="cr-user-label">
+            <span className="cr-user-indicator" />
+            <span>Department Workspace</span>
+          </div>
+        </header>
+
+        <section className="cr-content">{renderSection()}</section>
+      </main>
+    </div>
+  );
+}
+
+export default CuratorRelations;

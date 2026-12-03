@@ -1,0 +1,410 @@
+.hrd-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #292929;
+}
+
+.hrd-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+
+.hrd-eyebrow {
+  margin: 0 0 8px;
+  color: #a58a5c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.hrd-header h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.hrd-header p:last-child {
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.hrd-primary-btn,
+.hrd-secondary-btn {
+  padding: 11px 17px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.hrd-primary-btn {
+  background: #171717;
+  color: #fff;
+}
+
+.hrd-primary-btn:hover {
+  background: #a58a5c;
+}
+
+.hrd-secondary-btn {
+  border-color: #ddd5c8;
+  background: #fff;
+  color: #444;
+}
+
+.hrd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hrd-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 19px;
+  border: 1px solid #e9e3d9;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.hrd-stat-card span {
+  color: #777;
+  font-size: 12px;
+}
+
+.hrd-stat-card strong {
+  color: #222;
+  font-size: 26px;
+  font-weight: 650;
+}
+
+.hrd-panel {
+  padding: 22px;
+  border: 1px solid #e9e3d9;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.hrd-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.hrd-panel-heading h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.hrd-panel-heading p {
+  margin: 0;
+  color: #888;
+  font-size: 12px;
+}
+
+.hrd-panel-heading > span {
+  color: #a58a5c;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hrd-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.hrd-filters input,
+.hrd-filters select,
+.hrd-form-grid input,
+.hrd-form-grid select,
+.hrd-modal-actions select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e3ded5;
+  border-radius: 6px;
+  outline: none;
+  background: #fff;
+  color: #333;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.hrd-filters input:focus,
+.hrd-filters select:focus,
+.hrd-form-grid input:focus,
+.hrd-form-grid select:focus {
+  border-color: #b99a62;
+}
+
+.hrd-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hrd-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hrd-table th {
+  padding: 13px 12px;
+  border-bottom: 1px solid #e9e3d9;
+  background: #faf8f4;
+  color: #777;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.hrd-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #f0ece5;
+  color: #555;
+  font-size: 12px;
+}
+
+.hrd-table td strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #292929;
+  font-size: 12px;
+}
+
+.hrd-table td small {
+  display: block;
+  color: #888;
+  font-size: 11px;
+}
+
+.hrd-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #f0eee9;
+  color: #666;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.hrd-status-active {
+  background: #eaf3eb;
+  color: #3c7445;
+}
+
+.hrd-status-on-leave {
+  background: #fff3dc;
+  color: #99702b;
+}
+
+.hrd-status-inactive,
+.hrd-status-exited {
+  background: #f7e9e7;
+  color: #a24f45;
+}
+
+.hrd-view-btn {
+  padding: 7px 12px;
+  border: 1px solid #d9c9aa;
+  border-radius: 5px;
+  background: #fff;
+  color: #8b7047;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.hrd-view-btn:hover {
+  background: #f5f0e7;
+}
+
+.hrd-empty {
+  padding: 30px !important;
+  color: #999 !important;
+  text-align: center;
+}
+
+.hrd-modal-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.hrd-modal {
+  width: min(650px, 100%);
+  max-height: 90vh;
+  padding: 26px;
+  overflow-y: auto;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.hrd-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.hrd-modal-heading h3 {
+  margin: 0;
+  color: #242424;
+  font-size: 19px;
+}
+
+.hrd-close-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: #f3f0eb;
+  color: #444;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.hrd-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hrd-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #555;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.hrd-message {
+  margin: 15px 0 0;
+  color: #9b7441;
+  font-size: 12px;
+}
+
+.hrd-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 23px;
+}
+
+.hrd-modal-actions select {
+  width: auto;
+}
+
+.hrd-profile-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 18px;
+  padding: 17px;
+  border-radius: 8px;
+  background: #faf8f4;
+}
+
+.hrd-profile-details p {
+  color: #666;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.hrd-profile-details strong {
+  color: #292929;
+}
+
+.hrd-security-note {
+  margin: 17px 0 0;
+  padding: 12px;
+  border-left: 3px solid #b99a62;
+  background: #f7f3eb;
+  color: #766344;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .hrd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hrd-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hrd-filters input {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .hrd-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hrd-header h2 {
+    font-size: 21px;
+  }
+
+  .hrd-stats {
+    gap: 10px;
+  }
+
+  .hrd-stat-card {
+    padding: 14px;
+  }
+
+  .hrd-stat-card strong {
+    font-size: 22px;
+  }
+
+  .hrd-panel {
+    padding: 15px;
+  }
+
+  .hrd-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .hrd-filters input {
+    grid-column: auto;
+  }
+
+  .hrd-form-grid,
+  .hrd-profile-details {
+    grid-template-columns: 1fr;
+  }
+
+  .hrd-modal {
+    padding: 19px;
+  }
+
+  .hrd-modal-actions {
+    flex-wrap: wrap;
+  }
+}
