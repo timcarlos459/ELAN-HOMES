@@ -12,6 +12,7 @@ import SharedRecordsPermissions from "./SharedRecordsPermissions";
 import PrivilegedAccessManagement from "./PrivilegedAccessManagement";
 import AccessChangeRequests from "./AccessChangeRequests";
 import PermissionHistory from "./PermissionHistory";
+import DepartmentCoordination from "./DepartmentCoordination";
 
 function TechnologyIT() {
   const [activeTab, setActiveTab] = useState("overview");
@@ -24,6 +25,11 @@ function TechnologyIT() {
       id: "shared-records",
       label: "Shared Records Permissions",
       icon: "⇄",
+    },
+    {
+      id: "communication",
+      label: "Internal Communication & Shared Records",
+      icon: "✉",
     },
     {
       id: "privileged-access",
@@ -64,7 +70,6 @@ function TechnologyIT() {
 
   return (
     <div className="technology-it-page">
-      {/* SIDEBAR */}
       <aside className="technology-sidebar">
         <div className="technology-brand">
           <h2>ÉLAN</h2>
@@ -90,19 +95,15 @@ function TechnologyIT() {
 
         <div className="technology-sidebar-bottom">
           <Link to="/company/dashboard">← Company Dashboard</Link>
-
           <Link to="/company/login">Sign Out</Link>
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="technology-main">
         <header className="technology-header">
           <div>
             <span className="technology-eyebrow">COMPANY DEPARTMENT</span>
-
             <h1>Technology & IT</h1>
-
             <p>
               Technology infrastructure, employee access and security
               management.
@@ -111,7 +112,6 @@ function TechnologyIT() {
 
           <div className="technology-header-profile">
             <span className="technology-profile-avatar">IT</span>
-
             <div>
               <strong>IT Department</strong>
               <small>Department Portal Preview</small>
@@ -119,14 +119,11 @@ function TechnologyIT() {
           </div>
         </header>
 
-        {/* OVERVIEW */}
         {activeTab === "overview" && (
           <section className="technology-content">
             <div className="technology-welcome">
               <span>DEPARTMENT CONTROL CENTRE</span>
-
               <h2>Technology & Information Systems</h2>
-
               <p>
                 Manage employee access, monitor system security and maintain the
                 company's technology infrastructure. The Technology & IT
@@ -214,38 +211,32 @@ function TechnologyIT() {
                   and submit weekly reports to Finance.
                 </small>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("communication")}
+              >
+                <span>✉</span>
+                <strong>Internal Communication & Shared Records</strong>
+                <small>
+                  Exchange authorised technical information and selected records
+                  with other company departments.
+                </small>
+              </button>
             </div>
           </section>
         )}
 
-        {/* STAFF ACCOUNTS */}
         {activeTab === "staff" && <StaffAccounts />}
-
-        {/* ACCESS & PERMISSIONS */}
         {activeTab === "permissions" && <RolePermissionMatrix />}
-
-        {/* DEPARTMENT ACCESS CONTROL */}
         {activeTab === "department-access" && <DepartmentAccessControl />}
-
-        {/* SHARED RECORDS PERMISSIONS */}
         {activeTab === "shared-records" && <SharedRecordsPermissions />}
-
-        {/* PRIVILEGED ACCESS */}
+        {activeTab === "communication" && <DepartmentCoordination />}
         {activeTab === "privileged-access" && <PrivilegedAccessManagement />}
-
-        {/* ACCESS CHANGE REQUESTS */}
         {activeTab === "access-requests" && <AccessChangeRequests />}
-
-        {/* PERMISSION HISTORY */}
         {activeTab === "permission-history" && <PermissionHistory />}
-
-        {/* SECURITY MONITORING */}
         {activeTab === "security" && <SecurityMonitoring />}
-
-        {/* SYSTEM MANAGEMENT */}
         {activeTab === "systems" && <SystemManagement />}
-
-        {/* BUDGET & WEEKLY EXPENDITURE */}
         {activeTab === "budget" && <TechnologyBudget />}
       </main>
     </div>

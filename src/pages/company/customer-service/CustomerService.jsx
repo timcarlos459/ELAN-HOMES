@@ -9,6 +9,7 @@ import CustomerServiceCases from "./CustomerServiceCases";
 import Escalations from "./Escalations";
 import CustomerCommunications from "./CustomerCommunications";
 import CustomerFollowUps from "./CustomerFollowUps";
+import DepartmentCoordination from "./DepartmentCoordination";
 import DepartmentBudget from "./DepartmentBudget";
 import WeeklyExpenditure from "./WeeklyExpenditure";
 
@@ -21,6 +22,11 @@ const sections = [
   { id: "escalations", label: "Escalations", icon: "↗" },
   { id: "communications", label: "Customer Communications", icon: "☏" },
   { id: "followups", label: "Customer Follow-ups", icon: "◷" },
+  {
+    id: "coordination",
+    label: "Internal Communication & Shared Records",
+    icon: "⇄",
+  },
   { id: "budget", label: "Department Budget", icon: "₦" },
   { id: "reports", label: "Weekly Expenditure", icon: "▥" },
 ];
@@ -56,6 +62,9 @@ function CustomerService() {
 
       case "followups":
         return <CustomerFollowUps />;
+
+      case "coordination":
+        return <DepartmentCoordination />;
 
       case "budget":
         return <DepartmentBudget />;

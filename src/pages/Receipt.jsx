@@ -1,45 +1,69 @@
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import SEO from "../components/SEO";
 import "./Receipt.css";
+
+/* =====================================
+   LOAD RECEIPT FROM LOCAL STORAGE
+===================================== */
+
+const loadReceipt = (receiptId) => {
+  try {
+    const savedReceipts = JSON.parse(
+      localStorage.getItem("elanReceipts") || "[]",
+    );
+
+    if (!Array.isArray(savedReceipts)) {
+      return {
+        receipt: null,
+        error: "Invalid receipt records.",
+      };
+    }
+
+    const selectedReceipt = savedReceipts.find(
+      (item) =>
+        item.receiptId === receiptId ||
+        item.id === receiptId ||
+        item.reference === receiptId,
+    );
+
+    return {
+      receipt: selectedReceipt || null,
+      error: "",
+    };
+  } catch {
+    return {
+      receipt: null,
+      error: "We could not load this receipt.",
+    };
+  }
+};
 
 export default function Receipt() {
   const { receiptId } = useParams();
 
   /* =====================================
-     LOAD RECEIPT FROM LOCAL STORAGE
+     RECEIPT STATE AND LIVE REFRESH
   ===================================== */
 
-  const receiptResult = useMemo(() => {
-    try {
-      const savedReceipts = JSON.parse(
-        localStorage.getItem("elanReceipts") || "[]",
-      );
+  const [receiptResult, setReceiptResult] = useState(() =>
+    loadReceipt(receiptId),
+  );
 
-      if (!Array.isArray(savedReceipts)) {
-        return {
-          receipt: null,
-          error: "Invalid receipt records.",
-        };
-      }
+  useEffect(() => {
+    const refreshReceipt = () => {
+      setReceiptResult(loadReceipt(receiptId));
+    };
 
-      const selectedReceipt = savedReceipts.find(
-        (item) =>
-          item.receiptId === receiptId ||
-          item.id === receiptId ||
-          item.reference === receiptId,
-      );
+    refreshReceipt();
 
-      return {
-        receipt: selectedReceipt || null,
-        error: "",
-      };
-    } catch {
-      return {
-        receipt: null,
-        error: "We could not load this receipt.",
-      };
-    }
+    window.addEventListener("elanReceiptsUpdated", refreshReceipt);
+    window.addEventListener("storage", refreshReceipt);
+
+    return () => {
+      window.removeEventListener("elanReceiptsUpdated", refreshReceipt);
+      window.removeEventListener("storage", refreshReceipt);
+    };
   }, [receiptId]);
 
   const receipt = receiptResult.receipt;

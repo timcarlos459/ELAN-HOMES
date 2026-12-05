@@ -652,3 +652,217 @@
     animation: none !important;
   }
 }
+
+.login-investigation-notes {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #e8e1d6;
+}
+
+.login-investigation-notes h4 {
+  margin: 0 0 14px;
+}
+
+.login-investigation-notes article {
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #f8f6f2;
+  border-radius: 8px;
+}
+
+.login-investigation-notes article p {
+  margin: 0 0 7px;
+}
+
+.login-investigation-notes article small {
+  color: #777;
+}
+.security-status.new {
+  background: #fff0dc;
+  color: #a56516;
+}
+
+.security-status.reviewed {
+  background: #e8f1e9;
+  color: #376b42;
+}
+
+/* SYSTEM PROTECTION */
+
+.monitoring-card {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.monitoring-card:hover {
+  border-color: var(--security-gold);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.05);
+}
+
+.monitoring-card small {
+  display: inline-block;
+  margin-top: 12px;
+  color: #9a7b43;
+  font-weight: 700;
+}
+
+.protection-policy-list {
+  display: grid;
+  gap: 12px;
+}
+
+.protection-policy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid #eee8dc;
+  border-radius: 7px;
+  background: #fffefa;
+}
+
+.protection-policy h4 {
+  margin: 8px 0;
+  color: #292929;
+  font-size: 13px;
+}
+
+.protection-policy p {
+  margin: 0 0 8px;
+  color: #777;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.protection-policy small {
+  color: #9a7b43;
+  font-size: 10px;
+}
+
+.protection-category {
+  color: #9a7b43;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.protection-settings-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.protection-settings-row label {
+  display: grid;
+  gap: 8px;
+  min-width: 190px;
+  color: #333;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.protection-settings-row select {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #e4dfd5;
+  border-radius: 5px;
+  background: #fff;
+  color: #333;
+  font: inherit;
+}
+
+.protection-settings-row p {
+  flex: 1;
+  min-width: 220px;
+  color: #888;
+  font-size: 11px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.protection-detail {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #eee8dc;
+}
+
+.protection-detail > p {
+  color: #777;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.protection-detail .security-actions {
+  margin: 16px 0;
+}
+
+.protection-detail .incident-information {
+  background: #faf9f6;
+}
+
+.security-table td .security-small-button + .security-small-button {
+  margin-top: 6px;
+}
+
+@media (max-width: 700px) {
+  .protection-policy {
+    align-items: flex-start;
+  }
+
+  .protection-settings-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .protection-settings-row label {
+    width: 100%;
+  }
+
+  .protection-settings-row p {
+    min-width: 0;
+  }
+}
+/* SYSTEM PROTECTION STATUS LABELS */
+
+.security-status.active,
+.security-status.approved,
+.security-status.completed,
+.security-status.recorded {
+  background: #e8f4ec;
+  color: #287443;
+}
+
+.security-status.pending,
+.security-status.pending-approval,
+.security-status.in-progress,
+.security-status.under-investigation {
+  background: #fff4dc;
+  color: #956a19;
+}
+
+.security-status.flagged,
+.security-status.failed,
+.security-status.rejected,
+.security-status.terminated,
+.security-status.escalated {
+  background: #fce9e7;
+  color: #a33b32;
+}
+
+.security-status.reviewed,
+.security-status.resolved {
+  background: #e9eef8;
+  color: #405d91;
+}

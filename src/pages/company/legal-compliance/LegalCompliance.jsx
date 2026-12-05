@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "./LegalCompliance.css";
 
@@ -35,6 +35,31 @@ const sections = [
 function LegalCompliance() {
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Listen for navigation requests from the Overview shortcuts.
+  useEffect(() => {
+    const handleNavigation = (event) => {
+      const requestedSection = event.detail?.section;
+
+      const sectionExists = sections.some(
+        (section) => section.id === requestedSection,
+      );
+
+      if (sectionExists) {
+        setActiveSection(requestedSection);
+        setSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener("elanLegalComplianceNavigate", handleNavigation);
+
+    return () => {
+      window.removeEventListener(
+        "elanLegalComplianceNavigate",
+        handleNavigation,
+      );
+    };
+  }, []);
 
   const activeItem =
     sections.find((section) => section.id === activeSection) || sections[0];

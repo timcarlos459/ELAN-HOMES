@@ -9,6 +9,7 @@ import CustomerChangesWorkspace from "./CustomerChangesWorkspace";
 import DepartmentCoordinationWorkspace from "./DepartmentCoordinationWorkspace";
 import CustomerSupportWorkspace from "./CustomerSupportWorkspace";
 import CustomerFollowUpsWorkspace from "./CustomerFollowUpsWorkspace";
+import InternalCommunication from "./InternalCommunication";
 import DepartmentBudget from "./DepartmentBudget";
 import WeeklyExpenditure from "./WeeklyExpenditure";
 
@@ -35,6 +36,18 @@ import {
   subscribeToCustomerUpdates,
 } from "../../../data/customerStore";
 
+// READ THE CENTRAL STAY BOOKING STORE
+const readStayBookings = () => {
+  try {
+    const records = JSON.parse(localStorage.getItem("elanBookings") || "[]");
+
+    return Array.isArray(records) ? records : [];
+  } catch (error) {
+    console.error("Could not read stay bookings:", error);
+    return [];
+  }
+};
+
 const sections = [
   { id: "overview", label: "Department Overview" },
   { id: "customers", label: "Customer Records" },
@@ -44,6 +57,10 @@ const sections = [
   { id: "coordination", label: "Department Coordination" },
   { id: "support", label: "Customer Support Referrals" },
   { id: "followups", label: "Customer Follow-ups" },
+  {
+    id: "communication",
+    label: "Internal Communication & Shared Records",
+  },
   { id: "budget", label: "Department Budget" },
   { id: "reports", label: "Weekly Expenditure" },
 ];
@@ -54,6 +71,8 @@ function CustomersReservations() {
   const [customers, setCustomers] = useState(() => readCustomers());
 
   const [enquiries, setEnquiries] = useState(() => readEnquiries());
+
+  const [stayBookings, setStayBookings] = useState(() => readStayBookings());
 
   const [sharedRecords, setSharedRecords] = useState(() =>
     readSharedRecords("Customers & Reservations"),
@@ -83,6 +102,21 @@ function CustomersReservations() {
     };
   }, []);
 
+  // CENTRAL STAY BOOKING UPDATES
+  useEffect(() => {
+    const refreshBookings = () => {
+      setStayBookings(readStayBookings());
+    };
+
+    window.addEventListener("elanBookingsUpdated", refreshBookings);
+    window.addEventListener("storage", refreshBookings);
+
+    return () => {
+      window.removeEventListener("elanBookingsUpdated", refreshBookings);
+      window.removeEventListener("storage", refreshBookings);
+    };
+  }, []);
+
   // SHARED DEPARTMENT RECORD UPDATES
   useEffect(() => {
     const refreshSharedRecords = () => {
@@ -96,7 +130,57 @@ function CustomersReservations() {
   const viewingRequests = enquiries.filter(isViewingRequest);
 
   // STAY RESERVATIONS
-  const stayReservations = enquiries.filter(isStayReservation);
+  // Customer and enquiry information comes from elanEnquiries.
+  // Actual reservation status comes from elanBookings.
+  const stayReservations = enquiries
+    .filter(isStayReservation)
+    .map((enquiry) => {
+      const booking = stayBookings.find((item) => item.id === enquiry.id);
+
+      return {
+        ...enquiry,
+
+        // Preserve enquiry workflow status separately.
+        enquiryStatus: enquiry.status,
+
+        // Reservation status must come from the booking record.
+        status:
+          booking?.bookingStatus ||
+          booking?.status ||
+          enquiry.bookingStatus ||
+          "awaiting_confirmation",
+
+        bookingStatus:
+          booking?.bookingStatus ||
+          booking?.status ||
+          enquiry.bookingStatus ||
+          "awaiting_confirmation",
+
+        bookingReference:
+          booking?.bookingReference ||
+          enquiry.bookingReference ||
+          enquiry.reference ||
+          enquiry.id,
+
+        invoiceReference: booking?.invoiceReference || enquiry.invoiceReference,
+
+        invoiceStatus: booking?.invoiceStatus || enquiry.invoiceStatus,
+
+        invoiceAmount: booking?.invoiceAmount ?? enquiry.invoiceAmount,
+
+        paymentStatus: booking?.paymentStatus || enquiry.paymentStatus,
+
+        paid: booking?.paid ?? enquiry.paid ?? false,
+
+        checkIn: booking?.checkIn || enquiry.checkIn,
+
+        checkOut: booking?.checkOut || enquiry.checkOut,
+
+        guests: booking?.guests ?? enquiry.guests,
+
+        bookingDetails: booking?.bookingDetails || enquiry.bookingDetails,
+      };
+    });
 
   // CUSTOMER CHANGE AND CANCELLATION REQUESTS
   const customerChangeRequests = enquiries.flatMap((record) =>
@@ -117,32 +201,112 @@ function CustomersReservations() {
     })),
   );
 
-  // UPDATE A CUSTOMER REQUEST IN THE CENTRAL ENQUIRY STORE
+  // UPDATE CUSTOMER REQUEST IN THE ENQUIRY AND BOOKING STORES
   const updateCustomerRequest = (enquiryId, requestId, updates) => {
-    const savedEnquiries = readEnquiries();
+    const updateRecords = (storageKey, required = false) => {
+      const savedRecords = (() => {
+        try {
+          const parsedRecords = JSON.parse(
+            localStorage.getItem(storageKey) || "[]",
+          );
 
-    const updatedEnquiries = savedEnquiries.map((record) => {
-      if (record.id !== enquiryId) return record;
+          if (!Array.isArray(parsedRecords)) {
+            console.error(`Invalid records in ${storageKey}`);
+            return null;
+          }
 
-      const updatedRequests = getCustomerRequests(record).map((request) => {
-        if (request.id !== requestId) return request;
+          return parsedRecords;
+        } catch (error) {
+          console.error(`Could not read ${storageKey}:`, error);
+          return null;
+        }
+      })();
+
+      if (!savedRecords) {
+        return { success: false, matched: false };
+      }
+
+      let matched = false;
+
+      const updatedRecords = savedRecords.map((record) => {
+        if (record.id !== enquiryId) return record;
+
+        matched = true;
+
+        const updatedRequests = getCustomerRequests(record).map((request) => {
+          if (request.id !== requestId) return request;
+
+          return {
+            ...request,
+            ...updates,
+            updatedAt: new Date().toISOString(),
+          };
+        });
 
         return {
-          ...request,
-          ...updates,
-          updatedAt: new Date().toISOString(),
+          ...record,
+          customerRequests: updatedRequests,
         };
       });
 
-      return {
-        ...record,
-        customerRequests: updatedRequests,
-      };
-    });
+      if (!matched && required) {
+        console.error(`Matching record not found in ${storageKey}`);
 
-    localStorage.setItem("elanEnquiries", JSON.stringify(updatedEnquiries));
+        return { success: false, matched: false };
+      }
 
+      if (!matched) {
+        return { success: true, matched: false };
+      }
+
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(updatedRecords));
+
+        return { success: true, matched: true };
+      } catch (error) {
+        console.error(`Could not save ${storageKey}:`, error);
+
+        return { success: false, matched: true };
+      }
+    };
+
+    // UPDATE THE ORIGINAL ENQUIRY FIRST
+    const enquiryResult = updateRecords("elanEnquiries", true);
+
+    if (!enquiryResult.success) {
+      window.alert(
+        "The customer request could not be updated. Please try again.",
+      );
+
+      return false;
+    }
+
+    // IDENTIFY THE ORIGINAL ENQUIRY
+    const originalEnquiry = readEnquiries().find(
+      (record) => record.id === enquiryId,
+    );
+
+    // UPDATE THE MATCHING BOOKING'S CUSTOMER REQUEST DETAILS ONLY.
+    // Do not copy enquiry workflow status into reservation status.
+    if (originalEnquiry?.category === "stay") {
+      const bookingResult = updateRecords("elanBookings", false);
+
+      if (!bookingResult.success) {
+        window.alert(
+          "The enquiry was updated, but the booking record could not be synchronised. Please review it.",
+        );
+
+        window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+
+        return false;
+      }
+    }
+
+    // NOTIFY OTHER WORKSPACES
     window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+    window.dispatchEvent(new Event("elanBookingsUpdated"));
+
+    return true;
   };
 
   // CUSTOMER SUPPORT REFERRALS
@@ -177,6 +341,7 @@ function CustomersReservations() {
     );
   });
 
+  // DEPARTMENT WORKSPACE CONTENT
   const renderSection = () => {
     switch (activeSection) {
       case "customers":
@@ -209,6 +374,9 @@ function CustomersReservations() {
 
       case "followups":
         return <CustomerFollowUpsWorkspace records={followUpRecords} />;
+
+      case "communication":
+        return <InternalCommunication />;
 
       case "budget":
         return <DepartmentBudget />;

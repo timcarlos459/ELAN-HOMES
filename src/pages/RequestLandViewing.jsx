@@ -210,16 +210,9 @@ export default function RequestLandViewing() {
         );
       }
 
-      // GENERATE INVOICE UUID
-      if (!globalThis.crypto?.randomUUID) {
-        throw new Error(
-          "Secure invoice generation is unavailable in this browser.",
-        );
-      }
-
-      const invoiceId = globalThis.crypto.randomUUID();
-
-      const invoiceReference = `ELAN-LAND-VIEW-${invoiceId
+      // PROVISIONAL VIEWING FEE REFERENCE
+      // This is not an official invoice.
+      const invoiceReference = `ELAN-LAND-VIEW-${record.id
         .slice(0, 8)
         .toUpperCase()}`;
 
@@ -244,42 +237,12 @@ export default function RequestLandViewing() {
         feePolicyAccepted: true,
         feePolicyAcceptedAt: now,
 
-        status: "awaiting_fee_confirmation",
+        // Preserve the standard enquiry status.
+        // Track viewing fee progress independently.
         viewingStatus: "awaiting_fee_confirmation",
 
-        invoiceId,
-        invoiceReference,
-
-        createdAt: now,
-      };
-
-      // PROVISIONAL LAND VIEWING INVOICE
-      const invoiceRecord = {
-        id: invoiceId,
-        invoiceId,
-        invoiceReference,
-
-        enquiryId: record.id,
-        listingId: land.id,
-        listingName: land.title,
-        listingLocation: `${land.destination}, ${land.region}, Kenya`,
-
-        customerName: fullName,
-        customerEmail: email,
-        customerPhone: phone,
-
-        invoiceType: "land_viewing_connection_fee",
-
-        preferredDate: formData.preferredDate,
-        preferredTime: formData.preferredTime,
-
-        currency: "KES",
-        amount: null,
-
-        invoiceStatus: "provisional",
-        paymentStatus: "not_due",
-
-        paid: false,
+        // Provisional reference only.
+        viewingFeeReference: invoiceReference,
 
         createdAt: now,
       };
@@ -293,33 +256,34 @@ export default function RequestLandViewing() {
         throw new Error("Your enquiry records could not be accessed.");
       }
 
-      // READ EXISTING INVOICES
-      const existingInvoices = JSON.parse(
-        localStorage.getItem("elanInvoices") || "[]",
-      );
-
-      if (!Array.isArray(existingInvoices)) {
-        throw new Error("Your invoice records could not be accessed.");
-      }
-
-      // SAVE ENQUIRY
+      // SAVE ENQUIRY ONLY
+      // Finance will issue the official invoice separately.
       localStorage.setItem(
         "elanEnquiries",
         JSON.stringify([...existingRecords, viewingRecord]),
       );
 
-      // SAVE PROVISIONAL INVOICE
-      localStorage.setItem(
-        "elanInvoices",
-        JSON.stringify([...existingInvoices, invoiceRecord]),
-      );
-
-      // NOTIFY COMPANY DASHBOARD THAT A NEW ENQUIRY HAS ARRIVED
+      // NOTIFY COMPANY ENQUIRY WORKSPACES
       window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+
+      // DISPLAY-ONLY PROVISIONAL FEE SUMMARY
+      const invoiceSummary = {
+        invoiceReference,
+        enquiryId: record.id,
+        listingName: land.title,
+        listingLocation: `${land.destination}, ${land.region}, Kenya`,
+        preferredDate: formData.preferredDate,
+        preferredTime: formData.preferredTime,
+        currency: "KES",
+        amount: null,
+        invoiceStatus: "provisional",
+        paymentStatus: "not_due",
+        paid: false,
+      };
 
       // DISPLAY CONFIRMATION
       setCreatedReference(`ELAN-${record.id.toUpperCase()}`);
-      setCreatedInvoice(invoiceRecord);
+      setCreatedInvoice(invoiceSummary);
       setSubmitted(true);
     } catch (submissionError) {
       console.error("Land viewing request error:", submissionError);
@@ -495,7 +459,7 @@ export default function RequestLandViewing() {
                   </div>
                 </div>
 
-                {/* PROVISIONAL INVOICE */}
+                {/* PROVISIONAL FEE SUMMARY */}
                 <div className="land-viewing-invoice">
                   <div className="land-viewing-invoice-heading">
                     <div>
@@ -509,7 +473,7 @@ export default function RequestLandViewing() {
                   </div>
 
                   <div className="land-viewing-invoice-reference">
-                    <span>Invoice Reference</span>
+                    <span>Provisional Reference</span>
                     <strong>{createdInvoice?.invoiceReference}</strong>
                   </div>
 

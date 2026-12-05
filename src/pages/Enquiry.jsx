@@ -333,6 +333,10 @@ function Enquiry() {
       // NOTIFY COMPANY ENQUIRY WORKSPACES
       window.dispatchEvent(new Event("elanEnquiriesUpdated"));
 
+      if (updatedBookings) {
+        window.dispatchEvent(new Event("elanBookingsUpdated"));
+      }
+
       setCreatedRecord(enquiryRecord);
       setSubmitted(true);
     } catch (error) {

@@ -1,0 +1,368 @@
+.pa-coordination {
+  width: 100%;
+  color: #29261f;
+}
+
+.pa-coordination-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.pa-coordination-heading > div > span {
+  color: #a48750;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.pa-coordination-heading h2 {
+  font-size: 24px;
+  margin: 8px 0;
+}
+
+.pa-coordination-heading p {
+  color: #77736b;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.pa-coordination-heading > button,
+.pa-coordination-modal > button[type="submit"] {
+  background: #b99a62;
+  color: #171612;
+  border: 1px solid #b99a62;
+  border-radius: 4px;
+  padding: 12px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pa-coordination-heading > button:hover,
+.pa-coordination-modal > button[type="submit"]:hover {
+  background: #a78951;
+}
+
+.pa-coordination-notice {
+  background: #f4f0e7;
+  border-left: 4px solid #b99a62;
+  padding: 17px 20px;
+  margin-bottom: 22px;
+  border-radius: 4px;
+}
+
+.pa-coordination-notice strong {
+  color: #65512f;
+  font-size: 13px;
+}
+
+.pa-coordination-notice p {
+  color: #6f6a60;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+
+.pa-coordination-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.pa-coordination-stats > div {
+  background: #fff;
+  border: 1px solid #e9e4da;
+  border-radius: 7px;
+  padding: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pa-coordination-stats span {
+  color: #817b70;
+  font-size: 12px;
+}
+
+.pa-coordination-stats strong {
+  color: #27241e;
+  font-size: 25px;
+}
+
+.pa-coordination-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.pa-coordination-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pa-coordination-tabs button {
+  background: #fff;
+  border: 1px solid #e5dfd4;
+  color: #686258;
+  border-radius: 4px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pa-coordination-tabs button.active {
+  background: #28251f;
+  color: #fff;
+  border-color: #28251f;
+}
+
+.pa-coordination-toolbar input {
+  width: min(280px, 100%);
+  padding: 11px 13px;
+  border: 1px solid #e2ddd3;
+  border-radius: 4px;
+  outline: none;
+  font-size: 13px;
+  background: #fff;
+}
+
+.pa-coordination-toolbar input:focus,
+.pa-coordination-modal input:focus,
+.pa-coordination-modal select:focus,
+.pa-coordination-modal textarea:focus {
+  border-color: #b99a62;
+}
+
+.pa-coordination-message {
+  color: #725b32;
+  background: #f5f0e5;
+  padding: 11px 14px;
+  border-radius: 4px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.pa-coordination-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid #e9e4da;
+  border-radius: 7px;
+}
+
+.pa-coordination-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+}
+
+.pa-coordination-table th {
+  background: #29261f;
+  color: #f8f5ed;
+  text-align: left;
+  padding: 15px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pa-coordination-table td {
+  padding: 15px 14px;
+  border-bottom: 1px solid #eeeae2;
+  color: #625e56;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.pa-coordination-table tbody tr:hover {
+  background: #faf8f3;
+}
+
+.pa-coordination-status {
+  display: inline-block;
+  background: #f1eee7;
+  color: #75613c;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pa-coordination-view {
+  border: 1px solid #b99a62;
+  background: transparent;
+  color: #80673d;
+  padding: 7px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pa-coordination-view:hover {
+  background: #b99a62;
+  color: #fff;
+}
+
+.pa-coordination-empty {
+  text-align: center;
+  padding: 35px !important;
+  color: #898378 !important;
+}
+
+.pa-coordination-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(20, 19, 16, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.pa-coordination-modal {
+  background: #fff;
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 8px;
+  padding: 25px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.pa-coordination-modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid #eee9df;
+  padding-bottom: 15px;
+  margin-bottom: 20px;
+}
+
+.pa-coordination-modal-heading h3 {
+  margin: 0;
+  color: #29261f;
+  font-size: 19px;
+}
+
+.pa-coordination-modal-heading button {
+  border: none;
+  background: transparent;
+  color: #777;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.pa-coordination-modal label {
+  display: block;
+  margin: 15px 0 7px;
+  color: #514c43;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pa-coordination-modal input,
+.pa-coordination-modal select,
+.pa-coordination-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #e3ded4;
+  border-radius: 4px;
+  background: #fff;
+  color: #39362f;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.pa-coordination-modal textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.pa-coordination-modal > button[type="submit"] {
+  margin-top: 20px;
+  width: 100%;
+}
+
+.pa-coordination-modal > p {
+  color: #625d54;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.pa-coordination-modal h4 {
+  margin: 22px 0 10px;
+  color: #51452f;
+  font-size: 13px;
+}
+
+.pa-coordination-modal pre {
+  background: #f6f3ed;
+  border: 1px solid #e9e3d8;
+  border-radius: 5px;
+  padding: 14px;
+  overflow-x: auto;
+  color: #514a3e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  .pa-coordination-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pa-coordination-heading h2 {
+    font-size: 21px;
+  }
+
+  .pa-coordination-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .pa-coordination-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pa-coordination-toolbar input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .pa-coordination-modal {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pa-coordination-tabs {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .pa-coordination-tabs button {
+    width: 100%;
+  }
+
+  .pa-coordination-heading > button {
+    width: 100%;
+  }
+}

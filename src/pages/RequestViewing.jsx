@@ -13,6 +13,7 @@ export default function RequestViewing() {
   const property = readProperties().find(
     (item) => String(item.id) === String(id) && item.status !== "demo",
   );
+
   // LOCAL DATE FORMAT: YYYY-MM-DD
   const getLocalDate = () => {
     const date = new Date();
@@ -201,16 +202,9 @@ export default function RequestViewing() {
         );
       }
 
-      // GENERATE INVOICE UUID
-      if (!globalThis.crypto?.randomUUID) {
-        throw new Error(
-          "Secure invoice generation is unavailable in this browser.",
-        );
-      }
-
-      const invoiceId = globalThis.crypto.randomUUID();
-
-      const invoiceReference = `ELAN-VIEW-${invoiceId
+      // GENERATE A PROVISIONAL VIEWING FEE REFERENCE
+      // This is not an official or payable invoice.
+      const invoiceReference = `ELAN-VIEW-${record.id
         .slice(0, 8)
         .toUpperCase()}`;
 
@@ -235,43 +229,13 @@ export default function RequestViewing() {
         feePolicyAccepted: true,
         feePolicyAcceptedAt: now,
 
-        status: "awaiting_fee_confirmation",
+        // Keep the standard enquiry status created by
+        // createEnquiryRecord. Track viewing progress separately.
         viewingStatus: "awaiting_fee_confirmation",
 
-        invoiceId,
-        invoiceReference,
-
-        createdAt: now,
-      };
-
-      // PROVISIONAL VIEWING INVOICE
-      const invoiceRecord = {
-        id: invoiceId,
-        invoiceId,
-        invoiceReference,
-
-        enquiryId: record.id,
-
-        listingId: property.id,
-        listingName: property.name,
-        listingLocation: property.location,
-
-        customerName: fullName,
-        customerEmail: email,
-        customerPhone: phone,
-
-        invoiceType: "property_viewing_connection_fee",
-
-        preferredDate: formData.preferredDate,
-        preferredTime: formData.preferredTime,
-
-        currency: "KES",
-        amount: null,
-
-        invoiceStatus: "provisional",
-        paymentStatus: "not_due",
-
-        paid: false,
+        // This is only a provisional reference.
+        // Finance will issue the official invoice separately.
+        viewingFeeReference: invoiceReference,
 
         createdAt: now,
       };
@@ -285,32 +249,36 @@ export default function RequestViewing() {
         throw new Error("Your enquiry records could not be accessed.");
       }
 
-      // READ EXISTING INVOICES
-      const existingInvoices = JSON.parse(
-        localStorage.getItem("elanInvoices") || "[]",
-      );
-
-      if (!Array.isArray(existingInvoices)) {
-        throw new Error("Your invoice records could not be accessed.");
-      }
-
-      // SAVE ENQUIRY
+      // SAVE THE VIEWING REQUEST
+      // Do not create an official invoice here.
       localStorage.setItem(
         "elanEnquiries",
         JSON.stringify([...existingRecords, viewingRecord]),
       );
 
-      // SAVE PROVISIONAL INVOICE
-      localStorage.setItem(
-        "elanInvoices",
-        JSON.stringify([...existingInvoices, invoiceRecord]),
-      );
-      // NOTIFY COMPANY DASHBOARD
+      // NOTIFY COMPANY ENQUIRY WORKSPACES
       window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+
+      // CREATE A DISPLAY-ONLY FEE SUMMARY
+      // This object is kept in component state only.
+      // It is not saved to elanInvoices.
+      const invoiceSummary = {
+        invoiceReference,
+        enquiryId: record.id,
+        listingName: property.name,
+        listingLocation: property.location,
+        preferredDate: formData.preferredDate,
+        preferredTime: formData.preferredTime,
+        currency: "KES",
+        amount: null,
+        invoiceStatus: "provisional",
+        paymentStatus: "not_due",
+        paid: false,
+      };
 
       // DISPLAY CONFIRMATION
       setCreatedReference(`ELAN-${record.id.toUpperCase()}`);
-      setCreatedInvoice(invoiceRecord);
+      setCreatedInvoice(invoiceSummary);
       setSubmitted(true);
     } catch (submissionError) {
       console.error("Property viewing request error:", submissionError);
@@ -484,7 +452,7 @@ export default function RequestViewing() {
                     </div>
                   </div>
 
-                  {/* PROVISIONAL INVOICE */}
+                  {/* PROVISIONAL FEE SUMMARY */}
                   <div className="viewing-invoice">
                     <div className="viewing-invoice-heading">
                       <div>
@@ -496,7 +464,7 @@ export default function RequestViewing() {
                     </div>
 
                     <div className="viewing-invoice-reference">
-                      <span>Invoice Reference</span>
+                      <span>Provisional Reference</span>
                       <strong>{createdInvoice?.invoiceReference}</strong>
                     </div>
 
@@ -524,7 +492,7 @@ export default function RequestViewing() {
                     <p>
                       Payment instructions will be provided by ÉLAN HOMES after
                       the fee has been confirmed. This provisional summary is
-                      not a payable invoice or payment request.
+                      not an official invoice or payment request.
                     </p>
                   </div>
 

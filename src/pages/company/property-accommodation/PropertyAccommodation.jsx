@@ -9,6 +9,7 @@ import ViewingRequests from "./ViewingRequests";
 import Transactions from "./Transactions";
 import Enquiries from "./Enquiries";
 import OwnersManagement from "./OwnersManagement";
+import DepartmentCoordination from "./DepartmentCoordination";
 import DepartmentBudget from "./DepartmentBudget";
 import WeeklyExpenditure from "./WeeklyExpenditure";
 
@@ -25,6 +26,10 @@ const sections = [
   { id: "transactions", label: "Transactions" },
   { id: "enquiries", label: "Enquiries" },
   { id: "owners", label: "Curator Management" },
+  {
+    id: "coordination",
+    label: "Internal Communication & Shared Records",
+  },
   { id: "budget", label: "Department Budget" },
   { id: "reports", label: "Weekly Expenditure" },
 ];
@@ -144,6 +149,9 @@ function PropertyAccommodation() {
 
       case "owners":
         return <OwnersManagement />;
+
+      case "coordination":
+        return <DepartmentCoordination />;
 
       case "budget":
         return <DepartmentBudget />;

@@ -9,6 +9,7 @@ import generateEnquiryReference from "../../../utils/enquiryReference";
 import "./Enquiries.css";
 
 const ENQUIRIES_KEY = "elanEnquiries";
+const BOOKINGS_KEY = "elanBookings";
 
 const isViewingRequest = (record) => {
   const types = [record?.enquiryType, record?.type].map((value) =>
@@ -36,8 +37,61 @@ const readEnquiries = () => {
 };
 
 const saveEnquiries = (records) => {
-  localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(records));
-  window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+  try {
+    localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(records));
+    window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+    return true;
+  } catch (error) {
+    console.error("Could not save enquiry records:", error);
+    return false;
+  }
+};
+
+// Synchronise stay status with the customer's booking record.
+// Payment, invoice and financial information are deliberately preserved.
+const syncStayBookingStatus = (updatedRecord) => {
+  if (String(updatedRecord?.category || "").toLowerCase() !== "stay") {
+    return true;
+  }
+
+  try {
+    const saved = localStorage.getItem(BOOKINGS_KEY);
+    const bookings = saved ? JSON.parse(saved) : [];
+
+    if (!Array.isArray(bookings)) {
+      console.error("Invalid stay booking records.");
+      return false;
+    }
+
+    let matched = false;
+
+    const updatedBookings = bookings.map((booking) => {
+      if (booking.id !== updatedRecord.id) {
+        return booking;
+      }
+
+      matched = true;
+
+      return {
+        ...booking,
+        status: updatedRecord.status,
+        bookingStatus: updatedRecord.status,
+        statusHistory: updatedRecord.statusHistory,
+        updatedAt: updatedRecord.updatedAt,
+      };
+    });
+
+    if (matched) {
+      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(updatedBookings));
+
+      window.dispatchEvent(new Event("elanBookingsUpdated"));
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Could not synchronise stay booking status:", error);
+    return false;
+  }
 };
 
 const formatDate = (value) => {
@@ -191,8 +245,13 @@ function Enquiries() {
       record.id === recordId ? updater(record) : record,
     );
 
-    saveEnquiries(updatedRecords);
-    setEnquiries(updatedRecords);
+    const saved = saveEnquiries(updatedRecords);
+
+    if (saved) {
+      setEnquiries(updatedRecords);
+    }
+
+    return saved;
   };
 
   const handleAssignmentChange = (recordId, field, value) => {
@@ -215,11 +274,13 @@ function Enquiries() {
       return;
     }
 
-    updateRecord(record.id, (current) => ({
+    const timestamp = new Date().toISOString();
+
+    const saved = updateRecord(record.id, (current) => ({
       ...current,
       assignedToName: employeeName,
       assignedToId: employeeId,
-      assignedAt: new Date().toISOString(),
+      assignedAt: timestamp,
       assignedDepartment: "Property & Accommodation",
       activityHistory: [
         ...(Array.isArray(current.activityHistory)
@@ -228,29 +289,60 @@ function Enquiries() {
         {
           type: "assignment",
           message: `Assigned to ${employeeName} (${employeeId}).`,
-          timestamp: new Date().toISOString(),
+          timestamp,
         },
       ],
-      updatedAt: new Date().toISOString(),
+      updatedAt: timestamp,
     }));
 
-    setFeedback(`Enquiry assigned to ${employeeName}.`);
+    setFeedback(
+      saved
+        ? `Enquiry assigned to ${employeeName}.`
+        : "Could not save the employee assignment.",
+    );
   };
 
   const handleStatusChange = (record, nextStatus) => {
     if (!nextStatus) return;
 
     try {
+      // Always use the latest saved record before validating a transition.
+      const currentRecord = readEnquiries().find(
+        (item) => item.id === record.id,
+      );
+
+      if (!currentRecord) {
+        setFeedback("This enquiry could not be found. Refresh and try again.");
+        return;
+      }
+
       const updatedRecord = updateEnquiryRecordStatus(
-        record,
+        {
+          ...currentRecord,
+          status: currentRecord.status || ENQUIRY_STATUSES.NEW,
+        },
         nextStatus,
         "Status updated by Property & Accommodation.",
       );
 
-      updateRecord(record.id, (current) => ({
+      const saved = updateRecord(record.id, (current) => ({
         ...current,
         ...updatedRecord,
       }));
+
+      if (!saved) {
+        setFeedback("Could not save the enquiry status.");
+        return;
+      }
+
+      const bookingSynced = syncStayBookingStatus(updatedRecord);
+
+      if (!bookingSynced && updatedRecord.category === "stay") {
+        setFeedback(
+          `Enquiry status updated to ${getEnquiryStatusLabel(nextStatus)}, but the matching booking could not be synchronised.`,
+        );
+        return;
+      }
 
       setFeedback(
         `Enquiry status changed to ${getEnquiryStatusLabel(nextStatus)}.`,
@@ -270,7 +362,7 @@ function Enquiries() {
 
     const timestamp = new Date().toISOString();
 
-    updateRecord(record.id, (current) => ({
+    const saved = updateRecord(record.id, (current) => ({
       ...current,
       internalNotes: [
         ...(Array.isArray(current.internalNotes) ? current.internalNotes : []),
@@ -293,6 +385,11 @@ function Enquiries() {
       ],
       updatedAt: timestamp,
     }));
+
+    if (!saved) {
+      setFeedback("Could not save the internal note.");
+      return;
+    }
 
     setNoteDrafts((previous) => ({
       ...previous,

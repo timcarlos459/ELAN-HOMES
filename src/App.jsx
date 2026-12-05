@@ -86,7 +86,7 @@ const CuratorWallet = lazy(() => import("./pages/curator/CuratorWallet"));
 // MY BOOSTS
 const CuratorBoosts = lazy(() => import("./pages/curator/CuratorBoosts"));
 
-// COMPANY PAGES
+// COMPANY LOGIN & DASHBOARD
 const CompanyLogin = lazy(() => import("./pages/company/CompanyLogin"));
 const CompanyDashboard = lazy(() => import("./pages/company/CompanyDashboard"));
 
@@ -94,10 +94,12 @@ const CompanyDashboard = lazy(() => import("./pages/company/CompanyDashboard"));
 const TechnologyIT = lazy(
   () => import("./pages/company/technology/TechnologyIT"),
 );
+
 // PROPERTY & ACCOMMODATION
 const PropertyAccommodation = lazy(
   () => import("./pages/company/property-accommodation/PropertyAccommodation"),
 );
+
 // FINANCE & ACCOUNTS
 const FinanceAccounts = lazy(
   () => import("./pages/company/finance/FinanceAccounts"),
@@ -124,6 +126,24 @@ const CuratorRelations = lazy(
 // HUMAN RESOURCES
 const HumanResources = lazy(
   () => import("./pages/company/human-resources/HumanResources"),
+);
+
+// LEGAL & COMPLIANCE
+const LegalCompliance = lazy(
+  () => import("./pages/company/legal-compliance/LegalCompliance"),
+);
+
+// INTERNAL COMPANY OPERATIONS
+const InternalCommunication = lazy(
+  () => import("./pages/company/operations/InternalCommunication"),
+);
+
+const EmployeeManagement = lazy(
+  () => import("./pages/company/operations/EmployeeManagement"),
+);
+
+const ITSecurityCentre = lazy(
+  () => import("./pages/company/operations/ITSecurityCentre"),
 );
 
 // LOADING SCREEN
@@ -258,42 +278,71 @@ function AppLayout() {
             <Route path="/curator/wallet" element={<CuratorWallet />} />
             <Route path="/curator/boosts" element={<CuratorBoosts />} />
 
-            {/* COMPANY PAGES */}
+            {/* COMPANY LOGIN & DASHBOARD */}
             <Route path="/company/login" element={<CompanyLogin />} />
             <Route path="/company/dashboard" element={<CompanyDashboard />} />
-            {/* EXISTING DEPARTMENT PAGES */}
+
+            {/* INTERNAL COMPANY OPERATIONS */}
+            <Route
+              path="/company/operations/communication"
+              element={<InternalCommunication />}
+            />
+            <Route
+              path="/company/operations/employees"
+              element={<EmployeeManagement />}
+            />
+
+            {/* TECHNOLOGY & IT */}
             <Route path="/company/technology" element={<TechnologyIT />} />
 
+            {/* FINANCE & ACCOUNTS */}
             <Route path="/company/finance" element={<FinanceAccounts />} />
 
+            {/* PROPERTY & ACCOMMODATION */}
             <Route
               path="/company/departments/property-accommodation"
               element={<PropertyAccommodation />}
             />
 
+            {/* CUSTOMERS & RESERVATIONS */}
             <Route
               path="/company/departments/customers-reservations"
               element={<CustomersReservations />}
             />
 
+            {/* CUSTOMER SERVICE */}
             <Route
               path="/company/departments/customer-service"
               element={<CustomerService />}
             />
 
+            {/* MARKETING */}
             <Route
               path="/company/departments/marketing"
               element={<Marketing />}
             />
 
+            {/* CURATOR RELATIONS */}
             <Route
               path="/company/departments/curator-relations"
               element={<CuratorRelations />}
             />
 
+            {/* HUMAN RESOURCES */}
             <Route
               path="/company/departments/human-resources"
               element={<HumanResources />}
+            />
+
+            {/* LEGAL & COMPLIANCE */}
+            <Route
+              path="/company/departments/legal-compliance"
+              element={<LegalCompliance />}
+            />
+
+            <Route
+              path="/company/operations/security"
+              element={<ITSecurityCentre />}
             />
           </Routes>
         </Suspense>

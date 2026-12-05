@@ -16,6 +16,7 @@ import Invoices from "./Invoices";
 import Reconciliation from "./Reconciliation";
 import FinancialReports from "./FinancialReports";
 import AuditTrail from "./AuditTrail";
+import DepartmentCoordination from "./DepartmentCoordination";
 import FinancialRecordRequests from "./FinancialRecordRequests";
 
 const menuItems = [
@@ -32,6 +33,11 @@ const menuItems = [
   { id: "reports", icon: "▧", label: "Financial Reports" },
   { id: "approvals", icon: "✓", label: "Approval Requests" },
   { id: "record-requests", icon: "⌑", label: "Financial Record Requests" },
+  {
+    id: "coordination",
+    icon: "⇄",
+    label: "Internal Communication & Shared Records",
+  },
   { id: "audit", icon: "◉", label: "Audit Trail & Security" },
 ];
 
@@ -246,6 +252,7 @@ const FinanceAccounts = () => {
           {activeTab === "reports" && <FinancialReports />}
           {activeTab === "approvals" && <ApprovalRequests />}
           {activeTab === "record-requests" && <FinancialRecordRequests />}
+          {activeTab === "coordination" && <DepartmentCoordination />}
           {activeTab === "audit" && <AuditTrail />}
 
           {activeTab === "payroll" && (

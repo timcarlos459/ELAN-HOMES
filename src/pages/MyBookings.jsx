@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
 import "./MyBookings.css";
@@ -46,10 +46,8 @@ const saveCustomerRequest = (record, request) => {
     return true;
   };
 
-  // The central enquiry record is required.
   updateRecords("elanEnquiries");
 
-  // Update the matching stay booking when it exists.
   if (record.category === "stay") {
     updateRecords("elanBookings", false);
   }
@@ -60,7 +58,7 @@ const saveCustomerRequest = (record, request) => {
 
 export default function MyBookings() {
   // LOAD ALL ENQUIRIES AND STAY BOOKINGS
-  const [records] = useState(() => {
+  const [records, setRecords] = useState(() => {
     try {
       const savedEnquiries = JSON.parse(
         localStorage.getItem("elanEnquiries") || "[]",
@@ -86,7 +84,7 @@ export default function MyBookings() {
           (booking) => booking.id === enquiry.id,
         );
 
-        return matchingBooking || enquiry;
+        return matchingBooking ? { ...enquiry, ...matchingBooking } : enquiry;
       });
 
       const unmatchedBookings = bookings.filter(
@@ -115,7 +113,7 @@ export default function MyBookings() {
   });
 
   // LOAD INVOICES
-  const [invoices] = useState(() => {
+  const [invoices, setInvoices] = useState(() => {
     try {
       const savedInvoices = JSON.parse(
         localStorage.getItem("elanInvoices") || "[]",
@@ -128,7 +126,7 @@ export default function MyBookings() {
   });
 
   // LOAD VERIFIED PAYMENT RECEIPTS
-  const [receipts] = useState(() => {
+  const [receipts, setReceipts] = useState(() => {
     try {
       const savedReceipts = JSON.parse(
         localStorage.getItem("elanReceipts") || "[]",
@@ -139,6 +137,106 @@ export default function MyBookings() {
       return [];
     }
   });
+
+  // REFRESH BOOKINGS, INVOICES AND RECEIPTS WHEN RECORDS CHANGE
+  useEffect(() => {
+    const refreshRecords = () => {
+      try {
+        const savedEnquiries = JSON.parse(
+          localStorage.getItem("elanEnquiries") || "[]",
+        );
+
+        const savedBookings = JSON.parse(
+          localStorage.getItem("elanBookings") || "[]",
+        );
+
+        const enquiries = Array.isArray(savedEnquiries) ? savedEnquiries : [];
+
+        const bookings = Array.isArray(savedBookings) ? savedBookings : [];
+
+        const stayEnquiries = enquiries.filter(
+          (item) => item.category === "stay",
+        );
+
+        const nonStayEnquiries = enquiries.filter(
+          (item) => item.category === "property" || item.category === "land",
+        );
+
+        const matchedStayRecords = stayEnquiries.map((enquiry) => {
+          const matchingBooking = bookings.find(
+            (booking) => booking.id === enquiry.id,
+          );
+
+          return matchingBooking ? { ...enquiry, ...matchingBooking } : enquiry;
+        });
+
+        const unmatchedBookings = bookings.filter(
+          (booking) =>
+            !stayEnquiries.some((enquiry) => enquiry.id === booking.id),
+        );
+
+        const updatedRecords = [
+          ...nonStayEnquiries,
+          ...matchedStayRecords,
+          ...unmatchedBookings,
+        ].sort((a, b) => {
+          const dateA = new Date(
+            a.createdAt || a.submittedAt || a.enquiryDate || 0,
+          ).getTime();
+
+          const dateB = new Date(
+            b.createdAt || b.submittedAt || b.enquiryDate || 0,
+          ).getTime();
+
+          return dateB - dateA;
+        });
+
+        setRecords(updatedRecords);
+      } catch {
+        setRecords([]);
+      }
+    };
+
+    const refreshInvoices = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("elanInvoices") || "[]");
+
+        setInvoices(Array.isArray(saved) ? saved : []);
+      } catch {
+        setInvoices([]);
+      }
+    };
+
+    const refreshReceipts = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("elanReceipts") || "[]");
+
+        setReceipts(Array.isArray(saved) ? saved : []);
+      } catch {
+        setReceipts([]);
+      }
+    };
+
+    const refreshAll = () => {
+      refreshRecords();
+      refreshInvoices();
+      refreshReceipts();
+    };
+
+    window.addEventListener("elanEnquiriesUpdated", refreshRecords);
+    window.addEventListener("elanBookingsUpdated", refreshRecords);
+    window.addEventListener("elanInvoicesUpdated", refreshInvoices);
+    window.addEventListener("elanReceiptsUpdated", refreshReceipts);
+    window.addEventListener("storage", refreshAll);
+
+    return () => {
+      window.removeEventListener("elanEnquiriesUpdated", refreshRecords);
+      window.removeEventListener("elanBookingsUpdated", refreshRecords);
+      window.removeEventListener("elanInvoicesUpdated", refreshInvoices);
+      window.removeEventListener("elanReceiptsUpdated", refreshReceipts);
+      window.removeEventListener("storage", refreshAll);
+    };
+  }, []);
 
   // STAY CANCELLATION STATE
   const [activeCancellation, setActiveCancellation] = useState(null);
@@ -349,6 +447,15 @@ export default function MyBookings() {
   // STATUS INFORMATION
   const getStatus = (record) => {
     const normalizedStatus = String(record.status || "pending").toLowerCase();
+
+    if (normalizedStatus === "awaiting_confirmation") {
+      return {
+        label: "Awaiting Confirmation",
+        className: "pending",
+        message:
+          "Your stay request has been received. ÉLAN HOMES is checking availability before confirming your reservation.",
+      };
+    }
 
     if (normalizedStatus === "confirmed") {
       return {
@@ -584,6 +691,7 @@ export default function MyBookings() {
       alert("Your request could not be saved. Please try again.");
     }
   };
+
   // EARLY CHECKOUT FUNCTIONS
   const openEarlyCheckout = (booking) => {
     setActiveEarlyCheckout(booking);
@@ -660,6 +768,7 @@ export default function MyBookings() {
     return [
       "pending",
       "new",
+      "awaiting_confirmation",
       "under_review",
       "owner_contacted",
       "awaiting_owner",
@@ -763,7 +872,7 @@ export default function MyBookings() {
                 Number(invoice.amount) > 0;
 
               const invoiceIsPaid =
-                invoice?.paymentStatus === "paid" || invoice?.paid === true;
+                invoice?.paymentStatus === "paid" && invoice?.verified === true;
 
               const receipt = getReceiptForRecord(record, invoice);
 

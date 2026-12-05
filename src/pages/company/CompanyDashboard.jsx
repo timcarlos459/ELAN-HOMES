@@ -227,7 +227,12 @@ function CompanyDashboard() {
                 Share approved information between departments without exposing
                 their private records.
               </p>
-              <span>Planned feature</span>
+              <Link
+                to="/company/operations/communication"
+                className="company-department-link"
+              >
+                Open Internal Communication <span>→</span>
+              </Link>
             </article>
 
             <article className="company-tool-card">
@@ -237,7 +242,12 @@ function CompanyDashboard() {
                 Oversee employee records, department assignments and authorised
                 account administration.
               </p>
-              <span>Planned feature</span>
+              <Link
+                to="/company/operations/employees"
+                className="company-department-link"
+              >
+                Open Employee Management <span>→</span>
+              </Link>
             </article>
 
             <article className="company-tool-card" id="company-security">
@@ -249,10 +259,10 @@ function CompanyDashboard() {
               </p>
 
               <Link
-                to="/company/technology"
+                to="/company/operations/security"
                 className="company-department-link"
               >
-                Open IT Department <span>→</span>
+                Open IT Security Centre <span>→</span>
               </Link>
             </article>
           </div>

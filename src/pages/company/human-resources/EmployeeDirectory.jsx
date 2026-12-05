@@ -78,6 +78,8 @@ function EmployeeDirectory() {
   const saveEmployees = (updatedEmployees) => {
     setEmployees(updatedEmployees);
     localStorage.setItem("elanHREmployees", JSON.stringify(updatedEmployees));
+
+    window.dispatchEvent(new Event("elanHREmployeesUpdated"));
   };
 
   const filteredEmployees = useMemo(() => {

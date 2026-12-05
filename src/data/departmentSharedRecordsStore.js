@@ -1,5 +1,17 @@
 const SHARED_RECORDS_KEY = "elanDepartmentSharedRecords";
 
+export const COMPANY_DEPARTMENTS = [
+  "Property & Accommodation",
+  "Curator Relations",
+  "Finance & Accounts",
+  "Customers & Reservations",
+  "Customer Service",
+  "Marketing",
+  "Technology & IT",
+  "Human Resources",
+  "Legal & Compliance",
+];
+
 const notifySharedRecordsUpdate = () => {
   window.dispatchEvent(new Event("elanSharedRecordsUpdated"));
 };
@@ -34,39 +46,53 @@ export const saveSharedRecords = (records) => {
 };
 
 export const createSharedRecord = (recordData) => {
+  if (!recordData || typeof recordData !== "object") {
+    throw new Error("Invalid shared record information.");
+  }
+
   const records = readSharedRecords();
+
+  const recipients = Array.isArray(recordData.sharedWith)
+    ? [...new Set(recordData.sharedWith)].filter((department) =>
+        COMPANY_DEPARTMENTS.includes(department),
+      )
+    : [];
+
+  const fromDepartment = recordData.fromDepartment;
+
+  if (
+    !fromDepartment ||
+    (!COMPANY_DEPARTMENTS.includes(fromDepartment) &&
+      fromDepartment !== "Company Management") ||
+    recipients.length === 0 ||
+    recipients.includes(fromDepartment)
+  ) {
+    throw new Error("Please select a valid receiving department.");
+  }
+
+  const now = new Date().toISOString();
 
   const newRecord = {
     id: crypto.randomUUID(),
     reference: `SHR-${Date.now()}`,
-    fromDepartment: recordData.fromDepartment,
-    sharedWith: Array.isArray(recordData.sharedWith)
-      ? recordData.sharedWith
-      : [],
+    fromDepartment,
+    sharedWith: recipients,
     recordType: recordData.recordType || "General Coordination",
     title: recordData.title || "Shared Department Record",
     description: recordData.description || "",
     relatedReference: recordData.relatedReference || "",
     sharedData: recordData.sharedData || {},
     status: "Shared",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
     history: [
       {
         action: "Record shared",
-        department: recordData.fromDepartment,
-        date: new Date().toISOString(),
+        department: fromDepartment,
+        date: now,
       },
     ],
   };
-
-  if (
-    !newRecord.fromDepartment ||
-    newRecord.sharedWith.length === 0 ||
-    newRecord.sharedWith.includes(newRecord.fromDepartment)
-  ) {
-    throw new Error("Please select a valid receiving department.");
-  }
 
   saveSharedRecords([...records, newRecord]);
 
@@ -76,10 +102,10 @@ export const createSharedRecord = (recordData) => {
 export const updateSharedRecord = (recordId, updates) => {
   const records = readSharedRecords();
 
+  const updatedAt = new Date().toISOString();
+
   const updatedRecords = records.map((record) => {
     if (record.id !== recordId) return record;
-
-    const updatedAt = new Date().toISOString();
 
     return {
       ...record,

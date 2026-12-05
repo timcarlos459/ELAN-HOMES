@@ -1,36 +1,60 @@
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import SEO from "../components/SEO";
 import "./Payment.css";
 
+// LOAD THE SELECTED INVOICE
+const loadInvoice = (invoiceId) => {
+  try {
+    const savedInvoices = JSON.parse(
+      localStorage.getItem("elanInvoices") || "[]",
+    );
+
+    if (!Array.isArray(savedInvoices)) {
+      return {
+        invoice: null,
+        error: "Invalid invoice records.",
+      };
+    }
+
+    const selectedInvoice = savedInvoices.find(
+      (item) => item.invoiceId === invoiceId || item.id === invoiceId,
+    );
+
+    return {
+      invoice: selectedInvoice || null,
+      error: "",
+    };
+  } catch {
+    return {
+      invoice: null,
+      error: "We could not load this invoice.",
+    };
+  }
+};
+
 export default function Payment() {
   const { invoiceId } = useParams();
 
-  const invoiceResult = useMemo(() => {
-    try {
-      const invoices = JSON.parse(localStorage.getItem("elanInvoices") || "[]");
+  const [invoiceResult, setInvoiceResult] = useState(() =>
+    loadInvoice(invoiceId),
+  );
 
-      if (!Array.isArray(invoices)) {
-        return {
-          invoice: null,
-          error: "Invalid invoice records.",
-        };
-      }
+  // REFRESH WHEN FINANCE UPDATES INVOICES
+  useEffect(() => {
+    const refreshInvoice = () => {
+      setInvoiceResult(loadInvoice(invoiceId));
+    };
 
-      const selectedInvoice = invoices.find(
-        (item) => item.invoiceId === invoiceId || item.id === invoiceId,
-      );
+    refreshInvoice();
 
-      return {
-        invoice: selectedInvoice || null,
-        error: "",
-      };
-    } catch {
-      return {
-        invoice: null,
-        error: "We could not load this invoice.",
-      };
-    }
+    window.addEventListener("elanInvoicesUpdated", refreshInvoice);
+    window.addEventListener("storage", refreshInvoice);
+
+    return () => {
+      window.removeEventListener("elanInvoicesUpdated", refreshInvoice);
+      window.removeEventListener("storage", refreshInvoice);
+    };
   }, [invoiceId]);
 
   const invoice = invoiceResult.invoice;
@@ -40,8 +64,7 @@ export default function Payment() {
     Number.isFinite(Number(invoice?.amount)) &&
     Number(invoice.amount) > 0;
 
-  // Frontend display only.
-  // Actual payment status must come from verified backend records.
+  // A PAYMENT IS PAID ONLY AFTER VERIFICATION
   const isPaid =
     invoice?.paymentStatus === "paid" && invoice?.verified === true;
 
