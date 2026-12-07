@@ -1,7 +1,13 @@
+.hr-relations,
+.hr-relations * {
+  box-sizing: border-box;
+}
+
 .hr-relations {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
   color: #292722;
 }
 
@@ -10,6 +16,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .hre-header h2 {
@@ -39,7 +47,9 @@
   border: none;
   cursor: pointer;
   font-weight: 700;
-  transition: 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .hre-primary {
@@ -50,7 +60,7 @@
   font-size: 12px;
 }
 
-.hre-primary:hover {
+.hre-primary:hover:not(:disabled) {
   background: #9e804b;
 }
 
@@ -62,8 +72,33 @@
   font-size: 12px;
 }
 
-.hre-secondary:hover {
+.hre-secondary:hover:not(:disabled) {
   background: #e1dbcf;
+}
+
+.hre-view {
+  padding: 8px 11px;
+  background: #f3eee4;
+  color: #8a7045;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.hre-view:hover:not(:disabled) {
+  background: #e9dfcc;
+}
+
+.hre-relations button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hre-relations button:focus-visible,
+.hre-relations input:focus-visible,
+.hre-relations select:focus-visible,
+.hre-relations textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
 }
 
 .hre-message {
@@ -77,10 +112,24 @@
   color: #6f5730;
   border-radius: 5px;
   font-size: 13px;
+  line-height: 1.6;
+}
+
+.hre-message.success {
+  border-color: #c9dfcc;
+  background: #edf6ee;
+  color: #326b3d;
+}
+
+.hre-message.error {
+  border-color: #edcaca;
+  background: #fff0f0;
+  color: #9b3e3e;
 }
 
 .hre-message button,
 .hre-close {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -120,6 +169,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   padding: 19px;
   background: #fff;
   border: 1px solid #eae6de;
@@ -137,6 +187,7 @@
 }
 
 .hre-panel {
+  min-width: 0;
   overflow: hidden;
   background: #fff;
   border: 1px solid #eae6de;
@@ -190,11 +241,14 @@
 .hre-edit-section select:focus,
 .hre-edit-section textarea:focus {
   border-color: #b99a62;
+  box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
 }
 
 .hre-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .hre-table {
@@ -219,6 +273,7 @@
   border-top: 1px solid #eeeae3;
   color: #514d45;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .hre-table td strong {
@@ -231,6 +286,7 @@
   display: block;
   color: #8b867d;
   font-size: 10px;
+  overflow-wrap: anywhere;
 }
 
 .hre-priority,
@@ -288,18 +344,6 @@
   color: #77736b;
 }
 
-.hre-view {
-  padding: 8px 11px;
-  background: #f3eee4;
-  color: #8a7045;
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.hre-view:hover {
-  background: #e9dfcc;
-}
-
 .hre-empty {
   padding: 35px 15px;
   color: #888278;
@@ -323,6 +367,7 @@
   max-width: 850px;
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 25px;
   background: #fff;
   border-radius: 8px;
@@ -347,12 +392,14 @@
   margin: 7px 0;
   color: #292722;
   font-size: 20px;
+  overflow-wrap: anywhere;
 }
 
 .hre-modal-heading p {
   margin: 0;
   color: #888278;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .hre-close {
@@ -371,6 +418,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   color: #514d45;
   font-size: 12px;
   font-weight: 700;
@@ -436,6 +484,14 @@
   grid-column: 1 / -1;
 }
 
+.hre-edit-section input:disabled,
+.hre-edit-section select:disabled,
+.hre-edit-section textarea:disabled {
+  background: #f4f2ed;
+  color: #888278;
+  cursor: not-allowed;
+}
+
 .hre-history {
   margin-top: 24px;
   padding: 17px;
@@ -454,12 +510,14 @@
   color: #77736b;
   font-size: 11px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .hre-modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
   margin-top: 25px;
   padding-top: 18px;
   border-top: 1px solid #eeeae3;
@@ -487,10 +545,21 @@
 
   .hre-filters {
     grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  .hre-panel-heading {
+    padding: 16px;
   }
 
   .hre-modal {
+    max-height: calc(100vh - 24px);
     padding: 18px;
+  }
+
+  .hre-overlay {
+    align-items: flex-start;
+    padding: 12px;
   }
 
   .hre-form-grid,
@@ -516,5 +585,20 @@
 
   .hre-modal-actions button {
     width: 100%;
+  }
+
+  .hre-message {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-relations *,
+  .hr-relations *::before,
+  .hr-relations *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

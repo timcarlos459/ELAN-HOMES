@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./Marketing.css";
 
 import Overview from "./Overview";
@@ -22,11 +22,7 @@ const sections = [
   { id: "promotions", label: "Promotions & Advertising", icon: "◇" },
   { id: "leads", label: "Leads & Marketing Enquiries", icon: "♧" },
   { id: "analytics", label: "Marketing Analytics & Reports", icon: "▥" },
-  {
-    id: "coordination",
-    label: "Department Coordination",
-    icon: "🔗",
-  },
+  { id: "coordination", label: "Department Coordination", icon: "🔗" },
   { id: "budget", label: "Department Budget", icon: "▤" },
   { id: "expenditure", label: "Weekly Expenditure", icon: "▧" },
 ];
@@ -37,6 +33,41 @@ export default function Marketing() {
 
   const activeItem =
     sections.find((section) => section.id === activeSection) || sections[0];
+
+  // Close the mobile sidebar using Escape.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [sidebarOpen]);
+
+  // Prevent background scrolling while the mobile sidebar is open.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [sidebarOpen]);
+
+  const handleSectionChange = (sectionId) => {
+    setActiveSection(sectionId);
+    setSidebarOpen(false);
+  };
 
   const renderSection = () => {
     switch (activeSection) {
@@ -85,14 +116,17 @@ export default function Marketing() {
           type="button"
           className="marketing-sidebar-overlay"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
+          aria-label="Close department navigation"
+          tabIndex={-1}
         />
       )}
 
       <aside
+        id="marketing-sidebar"
         className={`marketing-sidebar ${
           sidebarOpen ? "marketing-sidebar-open" : ""
         }`}
+        aria-label="Marketing department sidebar"
       >
         <div className="marketing-brand">
           <span className="marketing-brand-name">ÉLAN</span>
@@ -104,7 +138,10 @@ export default function Marketing() {
           <h2>Marketing</h2>
         </div>
 
-        <nav className="marketing-navigation">
+        <nav
+          className="marketing-navigation"
+          aria-label="Marketing workspace sections"
+        >
           {sections.map((section) => (
             <button
               type="button"
@@ -112,12 +149,13 @@ export default function Marketing() {
               className={`marketing-nav-item ${
                 activeSection === section.id ? "active" : ""
               }`}
-              onClick={() => {
-                setActiveSection(section.id);
-                setSidebarOpen(false);
-              }}
+              onClick={() => handleSectionChange(section.id)}
+              aria-current={activeSection === section.id ? "page" : undefined}
             >
-              <span className="marketing-nav-icon">{section.icon}</span>
+              <span className="marketing-nav-icon" aria-hidden="true">
+                {section.icon}
+              </span>
+
               <span>{section.label}</span>
             </button>
           ))}
@@ -129,32 +167,47 @@ export default function Marketing() {
         </div>
       </aside>
 
-      <main className="marketing-main">
+      <main
+        className="marketing-main"
+        aria-label="Marketing department workspace"
+      >
         <header className="marketing-topbar">
           <button
             type="button"
             className="marketing-menu-toggle"
             onClick={() => setSidebarOpen((previous) => !previous)}
-            aria-label="Toggle department navigation"
+            aria-label={
+              sidebarOpen
+                ? "Close department navigation"
+                : "Open department navigation"
+            }
+            aria-expanded={sidebarOpen}
+            aria-controls="marketing-sidebar"
           >
-            ☰
+            <span aria-hidden="true">☰</span>
           </button>
 
-          <div className="marketing-breadcrumb">
+          <div className="marketing-breadcrumb" aria-label="Breadcrumb">
             <span>Company</span>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>Marketing</strong>
-            <span>/</span>
-            <strong>{activeItem.label}</strong>
+            <span aria-hidden="true">/</span>
+            <strong aria-current="page">{activeItem.label}</strong>
           </div>
 
           <div className="marketing-user-label">
-            <span className="marketing-user-indicator" />
+            <span className="marketing-user-indicator" aria-hidden="true" />
             <span>Department Workspace</span>
           </div>
         </header>
 
-        <section className="marketing-content">{renderSection()}</section>
+        <section
+          className="marketing-content"
+          aria-label={`${activeItem.label} workspace`}
+          key={activeSection}
+        >
+          {renderSection()}
+        </section>
       </main>
     </div>
   );

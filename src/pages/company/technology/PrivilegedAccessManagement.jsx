@@ -1,59 +1,22 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./PrivilegedAccessManagement.css";
+
+const STORAGE_KEYS = {
+  access: "elanITPrivilegedAccessRecords",
+  requests: "elanITPrivilegedAccessRequests",
+  emergency: "elanITEmergencyAccessRecords",
+};
 
 const departments = [
   "Property & Accommodation",
   "Curator Relations",
   "Finance & Accounts",
+  "Customers & Reservations",
   "Customer Service",
   "Marketing",
   "Technology & IT",
   "Human Resources",
   "Legal & Compliance",
-];
-
-const initialAccessRecords = [
-  {
-    id: 1,
-    employee: "Sample IT Administrator",
-    email: "it.admin@elanhomes.co.ke",
-    department: "Technology & IT",
-    accessType: "System Administration",
-    target: "Company Technology Infrastructure",
-    purpose: "Routine technical system maintenance",
-    authoriser: "Department Head",
-    status: "Active",
-    startDate: "2026-12-01",
-    endDate: "2026-12-07",
-    accessScope: "Technical configuration only",
-  },
-  {
-    id: 2,
-    employee: "Sample Finance Officer",
-    email: "finance.officer@elanhomes.co.ke",
-    department: "Finance & Accounts",
-    accessType: "Temporary Elevated Access",
-    target: "Finance Reporting System",
-    purpose: "Approved financial system support",
-    authoriser: "Company Director",
-    status: "Expired",
-    startDate: "2026-11-20",
-    endDate: "2026-11-25",
-    accessScope: "Limited reporting access",
-  },
-];
-
-const initialEmergencyRecords = [
-  {
-    id: 1,
-    incident: "Sample system recovery exercise",
-    employee: "Sample IT Administrator",
-    reason: "Demonstration of emergency recovery procedure",
-    authoriser: "Company Director",
-    date: "2026-11-28",
-    status: "Reviewed",
-    review: "Demo exercise reviewed and closed.",
-  },
 ];
 
 const emptyRequest = {
@@ -69,34 +32,141 @@ const emptyRequest = {
   accessScope: "",
 };
 
+const emptyEmergencyForm = {
+  incident: "",
+  employee: "",
+  reason: "",
+  authoriser: "",
+};
+
+const readRecords = (key) => {
+  try {
+    const value = localStorage.getItem(key);
+    if (!value) return [];
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const createId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+};
+
+const saveRecords = (key, records) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(records));
+    window.dispatchEvent(
+      new CustomEvent("elanPrivilegedAccessUpdated", {
+        detail: { key },
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const getEffectiveStatus = (record) => {
+  if (record.status !== "Active") return record.status;
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (record.endDate && record.endDate < today) return "Expired";
+
+  return "Active";
+};
+
 function PrivilegedAccessManagement() {
   const [activeTab, setActiveTab] = useState("overview");
-  const [accessRecords, setAccessRecords] = useState(initialAccessRecords);
-  const [emergencyRecords, setEmergencyRecords] = useState(
-    initialEmergencyRecords,
+
+  const [accessRecords, setAccessRecords] = useState(() =>
+    readRecords(STORAGE_KEYS.access),
   );
-  const [requests, setRequests] = useState([]);
+
+  const [requests, setRequests] = useState(() =>
+    readRecords(STORAGE_KEYS.requests),
+  );
+
+  const [emergencyRecords, setEmergencyRecords] = useState(() =>
+    readRecords(STORAGE_KEYS.emergency),
+  );
+
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyRequest);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [emergencyForm, setEmergencyForm] = useState({
-    incident: "",
-    employee: "",
-    reason: "",
-    authoriser: "",
-  });
+
+  const [emergencyForm, setEmergencyForm] = useState(emptyEmergencyForm);
+  const [reviewingId, setReviewingId] = useState(null);
+  const [reviewText, setReviewText] = useState("");
+
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+  const [storageError, setStorageError] = useState(false);
+
+  useEffect(() => {
+    const refreshRecords = () => {
+      setAccessRecords(readRecords(STORAGE_KEYS.access));
+      setRequests(readRecords(STORAGE_KEYS.requests));
+      setEmergencyRecords(readRecords(STORAGE_KEYS.emergency));
+    };
+
+    const handleStorage = (event) => {
+      if (!event.key || Object.values(STORAGE_KEYS).includes(event.key)) {
+        refreshRecords();
+      }
+    };
+
+    const handleCustomUpdate = () => refreshRecords();
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("elanPrivilegedAccessUpdated", handleCustomUpdate);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(
+        "elanPrivilegedAccessUpdated",
+        handleCustomUpdate,
+      );
+    };
+  }, []);
+
+  const showFeedback = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
+  const persistRecords = (key, records) => {
+    const saved = saveRecords(key, records);
+
+    if (!saved) {
+      setStorageError(true);
+      showFeedback(
+        "The change could not be saved. Check browser storage and try again.",
+        "error",
+      );
+      return false;
+    }
+
+    setStorageError(false);
+    return true;
+  };
 
   const activeRecords = accessRecords.filter(
-    (record) => record.status === "Active",
+    (record) => getEffectiveStatus(record) === "Active",
+  );
+
+  const expiredRecords = accessRecords.filter(
+    (record) => getEffectiveStatus(record) === "Expired",
   );
 
   const pendingRequests = requests.filter(
     (request) => request.status === "Pending Approval",
-  );
-
-  const expiredRecords = accessRecords.filter(
-    (record) => record.status === "Expired",
   );
 
   const filteredRecords = useMemo(() => {
@@ -112,12 +182,36 @@ function PrivilegedAccessManagement() {
         .toLowerCase()
         .includes(search.toLowerCase());
 
+      const effectiveStatus = getEffectiveStatus(record);
       const statusMatch =
-        statusFilter === "All" || record.status === statusFilter;
+        statusFilter === "All" || effectiveStatus === statusFilter;
 
       return searchMatch && statusMatch;
     });
   }, [accessRecords, search, statusFilter]);
+
+  const updateAccessRecords = (nextRecords) => {
+    if (persistRecords(STORAGE_KEYS.access, nextRecords)) {
+      setAccessRecords(nextRecords);
+    }
+  };
+
+  const updateRequests = (nextRecords) => {
+    if (persistRecords(STORAGE_KEYS.requests, nextRecords)) {
+      setRequests(nextRecords);
+    }
+  };
+
+  const updateEmergencyRecords = (nextRecords) => {
+    if (persistRecords(STORAGE_KEYS.emergency, nextRecords)) {
+      setEmergencyRecords(nextRecords);
+    }
+  };
+
+  const closeRequestForm = () => {
+    setForm(emptyRequest);
+    setShowForm(false);
+  };
 
   const handleRequestSubmit = (event) => {
     event.preventDefault();
@@ -133,18 +227,21 @@ function PrivilegedAccessManagement() {
       !form.endDate ||
       !form.accessScope.trim()
     ) {
-      alert("Please complete all required fields.");
+      showFeedback("Complete all required request fields.", "error");
       return;
     }
 
     if (form.endDate < form.startDate) {
-      alert("The access end date cannot be earlier than the start date.");
+      showFeedback(
+        "The expiry date cannot be earlier than the start date.",
+        "error",
+      );
       return;
     }
 
     const request = {
       ...form,
-      id: Date.now(),
+      id: createId(),
       employee: form.employee.trim(),
       email: form.email.trim().toLowerCase(),
       target: form.target.trim(),
@@ -154,94 +251,112 @@ function PrivilegedAccessManagement() {
       requestedAt: new Date().toISOString(),
     };
 
-    setRequests((previous) => [request, ...previous]);
-    setForm(emptyRequest);
-    setShowForm(false);
-
-    alert("Demo privileged access request submitted for approval.");
+    updateRequests([request, ...requests]);
+    closeRequestForm();
+    showFeedback("Access request recorded as pending approval.");
   };
 
   const handleRequestDecision = (id, decision) => {
     const request = requests.find((item) => item.id === id);
-    if (!request) return;
 
-    if (decision === "Approved") {
-      const confirmed = window.confirm(
-        "Approve this demo request? Actual access must still be provisioned securely by the backend.",
-      );
+    if (!request || request.status !== "Pending Approval") return;
 
-      if (!confirmed) return;
+    const nextStatus =
+      decision === "Approved"
+        ? "Approved - Awaiting IT Implementation"
+        : "Rejected";
 
-      setRequests((previous) =>
-        previous.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status: "Approved - Awaiting IT Implementation",
-                decidedAt: new Date().toISOString(),
-              }
-            : item,
-        ),
-      );
-    } else {
-      const confirmed = window.confirm("Reject this access request?");
-      if (!confirmed) return;
+    const nextRequests = requests.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            status: nextStatus,
+            decidedAt: new Date().toISOString(),
+          }
+        : item,
+    );
 
-      setRequests((previous) =>
-        previous.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status: "Rejected",
-                decidedAt: new Date().toISOString(),
-              }
-            : item,
-        ),
-      );
-    }
+    updateRequests(nextRequests);
+    showFeedback(`Request marked: ${nextStatus}.`);
   };
 
   const handleImplementRequest = (request) => {
-    const confirmed = window.confirm(
-      "Record this request as implemented in the demo? No real system permissions will be changed.",
+    if (request.status !== "Approved - Awaiting IT Implementation") {
+      return;
+    }
+
+    // Prevent duplicate records for the same request.
+    const existingRecord = accessRecords.find(
+      (record) => record.sourceRequestId === request.id,
     );
 
-    if (!confirmed) return;
-
-    setAccessRecords((previous) => [
-      {
+    if (!existingRecord) {
+      const accessRecord = {
         ...request,
-        id: Date.now(),
-        status: "Active",
-      },
-      ...previous,
-    ]);
+        id: createId(),
+        sourceRequestId: request.id,
+        status: "Recorded - Demo Only",
+        implementedAt: new Date().toISOString(),
+      };
 
-    setRequests((previous) =>
-      previous.map((item) =>
-        item.id === request.id
-          ? {
-              ...item,
-              status: "Implemented - Demo Only",
-              implementedAt: new Date().toISOString(),
-            }
-          : item,
-      ),
+      const nextAccessRecords = [accessRecord, ...accessRecords];
+
+      if (!persistRecords(STORAGE_KEYS.access, nextAccessRecords)) {
+        return;
+      }
+
+      setAccessRecords(nextAccessRecords);
+    }
+
+    const nextRequests = requests.map((item) =>
+      item.id === request.id
+        ? {
+            ...item,
+            status: "Implementation Recorded - Demo Only",
+            implementedAt:
+              existingRecord?.implementedAt || new Date().toISOString(),
+          }
+        : item,
+    );
+
+    if (!persistRecords(STORAGE_KEYS.requests, nextRequests)) {
+      showFeedback(
+        "The access record was saved, but the request status could not be updated. Please retry.",
+        "error",
+      );
+      return;
+    }
+
+    setRequests(nextRequests);
+
+    showFeedback(
+      "Implementation recorded for demonstration purposes only. No real system permissions were granted.",
     );
   };
 
   const handleRevokeAccess = (id) => {
+    const record = accessRecords.find((item) => item.id === id);
+
+    if (!record || getEffectiveStatus(record) !== "Active") return;
+
     const confirmed = window.confirm(
-      "Revoke this demo access record? Actual permission revocation requires the backend.",
+      "Record this privileged access as revoked? This does not revoke real system permissions.",
     );
 
     if (!confirmed) return;
 
-    setAccessRecords((previous) =>
-      previous.map((record) =>
-        record.id === id ? { ...record, status: "Revoked" } : record,
-      ),
+    const nextRecords = accessRecords.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            status: "Revoked",
+            revokedAt: new Date().toISOString(),
+          }
+        : item,
     );
+
+    updateAccessRecords(nextRecords);
+    showFeedback("Access record marked as revoked.");
   };
 
   const handleEmergencySubmit = (event) => {
@@ -253,62 +368,57 @@ function PrivilegedAccessManagement() {
       !emergencyForm.reason.trim() ||
       !emergencyForm.authoriser
     ) {
-      alert("Complete all emergency access record fields.");
+      showFeedback("Complete all emergency access record fields.", "error");
       return;
     }
 
     const newRecord = {
       ...emergencyForm,
-      id: Date.now(),
+      id: createId(),
       incident: emergencyForm.incident.trim(),
       employee: emergencyForm.employee.trim(),
       reason: emergencyForm.reason.trim(),
       date: new Date().toISOString().slice(0, 10),
       status: "Pending Post-Incident Review",
       review: "",
+      createdAt: new Date().toISOString(),
     };
 
-    setEmergencyRecords((previous) => [newRecord, ...previous]);
-
-    setEmergencyForm({
-      incident: "",
-      employee: "",
-      reason: "",
-      authoriser: "",
-    });
-
-    alert("Demo emergency access record created.");
+    updateEmergencyRecords([newRecord, ...emergencyRecords]);
+    setEmergencyForm(emptyEmergencyForm);
+    showFeedback("Emergency access record saved for post-incident review.");
   };
 
   const handleEmergencyReview = (id) => {
-    const review = window.prompt("Enter the post-incident review findings:");
+    if (!reviewText.trim()) {
+      showFeedback("Enter the post-incident review findings.", "error");
+      return;
+    }
 
-    if (!review || !review.trim()) return;
-
-    setEmergencyRecords((previous) =>
-      previous.map((record) =>
-        record.id === id
-          ? {
-              ...record,
-              status: "Reviewed",
-              review: review.trim(),
-              reviewedAt: new Date().toISOString(),
-            }
-          : record,
-      ),
+    const nextRecords = emergencyRecords.map((record) =>
+      record.id === id
+        ? {
+            ...record,
+            status: "Reviewed",
+            review: reviewText.trim(),
+            reviewedAt: new Date().toISOString(),
+          }
+        : record,
     );
+
+    updateEmergencyRecords(nextRecords);
+    setReviewingId(null);
+    setReviewText("");
+    showFeedback("Post-incident review recorded.");
   };
 
-  const handleResetDemo = () => {
-    const confirmed = window.confirm(
-      "Reset all Privileged Access Management demo records?",
-    );
+  const openRequestForm = () => {
+    setForm(emptyRequest);
+    setShowForm(true);
+    setMessage("");
+  };
 
-    if (!confirmed) return;
-
-    setAccessRecords(initialAccessRecords);
-    setEmergencyRecords(initialEmergencyRecords);
-    setRequests([]);
+  const handleResetFilters = () => {
     setSearch("");
     setStatusFilter("All");
   };
@@ -328,8 +438,12 @@ function PrivilegedAccessManagement() {
         </div>
 
         <button
+          type="button"
           className="privileged-primary-button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            if (showForm) closeRequestForm();
+            else openRequestForm();
+          }}
         >
           {showForm ? "Close Request" : "+ Request Elevated Access"}
         </button>
@@ -344,11 +458,26 @@ function PrivilegedAccessManagement() {
         </p>
       </div>
 
+      {message && (
+        <div
+          className={`privileged-feedback ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </div>
+      )}
+
+      {storageError && (
+        <div className="privileged-feedback error" role="alert">
+          Browser storage is unavailable. Changes may not be saved.
+        </div>
+      )}
+
       <div className="privileged-stat-grid">
         <article className="privileged-stat-card">
           <span>Active Privileged Records</span>
           <strong>{activeRecords.length}</strong>
-          <small>Demo records</small>
+          <small>Current unexpired records</small>
         </article>
 
         <article className="privileged-stat-card">
@@ -370,7 +499,11 @@ function PrivilegedAccessManagement() {
         </article>
       </div>
 
-      <div className="privileged-tabs">
+      <div
+        className="privileged-tabs"
+        role="tablist"
+        aria-label="Privileged access sections"
+      >
         {[
           ["overview", "Overview"],
           ["records", "Privileged Accounts"],
@@ -380,6 +513,9 @@ function PrivilegedAccessManagement() {
         ].map(([id, label]) => (
           <button
             key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
             className={activeTab === id ? "active" : ""}
             onClick={() => setActiveTab(id)}
           >
@@ -542,10 +678,7 @@ function PrivilegedAccessManagement() {
             <button
               type="button"
               className="privileged-secondary-button"
-              onClick={() => {
-                setForm(emptyRequest);
-                setShowForm(false);
-              }}
+              onClick={closeRequestForm}
             >
               Cancel
             </button>
@@ -555,65 +688,44 @@ function PrivilegedAccessManagement() {
 
       {activeTab === "overview" && (
         <div className="privileged-overview-grid">
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">GOVERNANCE</span>
-            <h3>Least Privilege Access</h3>
-            <p>
-              Employees should receive only the permissions required for their
-              assigned duties. Elevated permissions should be limited to a
-              defined task and duration.
-            </p>
-          </article>
-
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">AUTHORISATION</span>
-            <h3>Approval Requirements</h3>
-            <p>
-              Department Heads may authorise routine departmental technical
-              access within their authority. Sensitive company-wide access
-              requires senior authorisation, with the CEO holding final
-              authority.
-            </p>
-          </article>
-
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">DATA PRIVACY</span>
-            <h3>Separation of Duties</h3>
-            <p>
-              IT administrators may manage technical infrastructure without
-              automatically viewing payroll, HR files, legal records or
-              confidential departmental information.
-            </p>
-          </article>
-
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">ACCOUNTABILITY</span>
-            <h3>Time-Limited Access</h3>
-            <p>
-              Every elevated access grant should have an accountable authoriser,
-              a specific purpose, an expiry date and a recorded revocation or
-              review.
-            </p>
-          </article>
-
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">AUTHENTICATION</span>
-            <h3>Multi-Factor Authentication</h3>
-            <p>
-              Privileged accounts should require multi-factor authentication and
-              stronger session controls before access is granted.
-            </p>
-          </article>
-
-          <article className="privileged-panel">
-            <span className="privileged-panel-eyebrow">MONITORING</span>
-            <h3>Audited Privileged Activity</h3>
-            <p>
-              Sensitive actions, permission changes, emergency access and
-              unusual privileged activity should generate traceable audit events
-              and security alerts.
-            </p>
-          </article>
+          {[
+            {
+              eyebrow: "GOVERNANCE",
+              title: "Least Privilege Access",
+              text: "Employees should receive only the permissions required for their assigned duties. Elevated permissions should be limited to a defined task and duration.",
+            },
+            {
+              eyebrow: "AUTHORISATION",
+              title: "Approval Requirements",
+              text: "Department Heads may authorise routine departmental access within their authority. Sensitive company-wide access requires senior authorisation.",
+            },
+            {
+              eyebrow: "DATA PRIVACY",
+              title: "Separation of Duties",
+              text: "IT administrators may manage technical infrastructure without automatically viewing payroll, HR files, legal records or confidential departmental information.",
+            },
+            {
+              eyebrow: "ACCOUNTABILITY",
+              title: "Time-Limited Access",
+              text: "Every elevated access grant should have an accountable authoriser, a specific purpose, an expiry date and a recorded revocation or review.",
+            },
+            {
+              eyebrow: "AUTHENTICATION",
+              title: "Multi-Factor Authentication",
+              text: "Privileged accounts should require multi-factor authentication and stronger session controls before access is granted.",
+            },
+            {
+              eyebrow: "MONITORING",
+              title: "Audited Privileged Activity",
+              text: "Sensitive actions, permission changes, emergency access and unusual privileged activity should generate traceable audit events and security alerts.",
+            },
+          ].map((item) => (
+            <article className="privileged-panel" key={item.title}>
+              <span className="privileged-panel-eyebrow">{item.eyebrow}</span>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+            </article>
+          ))}
         </div>
       )}
 
@@ -631,17 +743,28 @@ function PrivilegedAccessManagement() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search employee, department or system..."
+              aria-label="Search privileged access records"
             />
 
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter by access status"
             >
               <option>All</option>
               <option>Active</option>
+              <option>Recorded - Demo Only</option>
               <option>Expired</option>
               <option>Revoked</option>
             </select>
+
+            <button
+              type="button"
+              className="privileged-secondary-button"
+              onClick={handleResetFilters}
+            >
+              Clear Filters
+            </button>
           </div>
 
           <div className="privileged-table-wrap">
@@ -660,50 +783,57 @@ function PrivilegedAccessManagement() {
               </thead>
 
               <tbody>
-                {filteredRecords.map((record) => (
-                  <tr key={record.id}>
-                    <td>
-                      <strong>{record.employee}</strong>
-                      <small>{record.email}</small>
-                    </td>
-                    <td>{record.department}</td>
-                    <td>{record.accessType}</td>
-                    <td>
-                      <strong>{record.target}</strong>
-                      <small>{record.accessScope}</small>
-                    </td>
-                    <td>{record.authoriser}</td>
-                    <td>
-                      {record.startDate}
-                      <small>to {record.endDate}</small>
-                    </td>
-                    <td>
-                      <span
-                        className={`privileged-status ${record.status
-                          .toLowerCase()
-                          .replaceAll(" ", "-")}`}
-                      >
-                        {record.status}
-                      </span>
-                    </td>
-                    <td>
-                      {record.status === "Active" ? (
-                        <button
-                          className="privileged-danger-button"
-                          onClick={() => handleRevokeAccess(record.id)}
+                {filteredRecords.map((record) => {
+                  const status = getEffectiveStatus(record);
+
+                  return (
+                    <tr key={record.id}>
+                      <td>
+                        <strong>{record.employee}</strong>
+                        <small>{record.email}</small>
+                      </td>
+                      <td>{record.department}</td>
+                      <td>{record.accessType}</td>
+                      <td>
+                        <strong>{record.target}</strong>
+                        <small>{record.accessScope}</small>
+                      </td>
+                      <td>{record.authoriser}</td>
+                      <td>
+                        {record.startDate}
+                        <small>to {record.endDate}</small>
+                      </td>
+                      <td>
+                        <span
+                          className={`privileged-status ${status
+                            .toLowerCase()
+                            .replaceAll(" ", "-")}`}
                         >
-                          Revoke
-                        </button>
-                      ) : (
-                        <span className="privileged-muted">No action</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                          {status}
+                        </span>
+                      </td>
+                      <td>
+                        {status === "Active" ? (
+                          <button
+                            type="button"
+                            className="privileged-danger-button"
+                            onClick={() => handleRevokeAccess(record.id)}
+                          >
+                            Revoke
+                          </button>
+                        ) : (
+                          <span className="privileged-muted">No action</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
 
                 {filteredRecords.length === 0 && (
                   <tr>
-                    <td colSpan="8">No matching access records found.</td>
+                    <td colSpan="8" className="privileged-empty-state">
+                      No matching privileged access records.
+                    </td>
                   </tr>
                 )}
               </tbody>
@@ -729,8 +859,9 @@ function PrivilegedAccessManagement() {
                 for review.
               </p>
               <button
+                type="button"
                 className="privileged-primary-button"
-                onClick={() => setShowForm(true)}
+                onClick={openRequestForm}
               >
                 Create Access Request
               </button>
@@ -780,15 +911,17 @@ function PrivilegedAccessManagement() {
                   {request.status === "Pending Approval" && (
                     <div className="privileged-form-actions">
                       <button
+                        type="button"
                         className="privileged-primary-button"
                         onClick={() =>
                           handleRequestDecision(request.id, "Approved")
                         }
                       >
-                        Approve Request
+                        Mark Approved
                       </button>
 
                       <button
+                        type="button"
                         className="privileged-danger-button"
                         onClick={() =>
                           handleRequestDecision(request.id, "Rejected")
@@ -802,6 +935,7 @@ function PrivilegedAccessManagement() {
                   {request.status ===
                     "Approved - Awaiting IT Implementation" && (
                     <button
+                      type="button"
                       className="privileged-primary-button"
                       onClick={() => handleImplementRequest(request)}
                     >
@@ -876,7 +1010,7 @@ function PrivilegedAccessManagement() {
               </label>
 
               <label>
-                Authorising Authority
+                Authorising Authority or Protocol
                 <select
                   value={emergencyForm.authoriser}
                   onChange={(event) =>
@@ -887,7 +1021,7 @@ function PrivilegedAccessManagement() {
                   }
                   required
                 >
-                  <option value="">Select authoriser</option>
+                  <option value="">Select authority or protocol</option>
                   <option>Company Director</option>
                   <option>CEO</option>
                   <option>Emergency Protocol - Pending Review</option>
@@ -940,12 +1074,53 @@ function PrivilegedAccessManagement() {
                 )}
 
                 {record.status !== "Reviewed" && (
-                  <button
-                    className="privileged-secondary-button"
-                    onClick={() => handleEmergencyReview(record.id)}
-                  >
-                    Complete Post-Incident Review
-                  </button>
+                  <>
+                    {reviewingId === record.id ? (
+                      <div className="privileged-review-form">
+                        <label>
+                          Post-incident review findings
+                          <textarea
+                            rows="3"
+                            value={reviewText}
+                            onChange={(event) =>
+                              setReviewText(event.target.value)
+                            }
+                            required
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          className="privileged-primary-button"
+                          onClick={() => handleEmergencyReview(record.id)}
+                        >
+                          Save Review
+                        </button>
+
+                        <button
+                          type="button"
+                          className="privileged-secondary-button"
+                          onClick={() => {
+                            setReviewingId(null);
+                            setReviewText("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="privileged-secondary-button"
+                        onClick={() => {
+                          setReviewingId(record.id);
+                          setReviewText("");
+                        }}
+                      >
+                        Complete Post-Incident Review
+                      </button>
+                    )}
+                  </>
                 )}
               </article>
             ))}
@@ -978,7 +1153,7 @@ function PrivilegedAccessManagement() {
             {
               title: "Senior Authorisation",
               description:
-                "Require Director or CEO approval for sensitive company-wide access, with CEO final authority.",
+                "Require senior approval for sensitive company-wide access.",
             },
             {
               title: "Separation of Duties",
@@ -1012,18 +1187,11 @@ function PrivilegedAccessManagement() {
 
       <div className="privileged-footer-actions">
         <p>
-          Frontend demonstration only. Real identity verification, approval
-          authority, MFA, access provisioning, automatic expiry, revocation,
-          emergency alerts and immutable audit records must be enforced by the
-          secure backend.
+          This workspace records demonstration information only. Real identity
+          verification, approval authority, MFA, access provisioning, automatic
+          expiry, revocation, emergency alerts and immutable audit records must
+          be enforced by the secure backend.
         </p>
-
-        <button
-          className="privileged-secondary-button"
-          onClick={handleResetDemo}
-        >
-          Reset Demo Records
-        </button>
       </div>
     </section>
   );

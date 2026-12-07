@@ -1,7 +1,16 @@
+/* DEPARTMENT BUDGET */
+
+.db-section,
+.db-section * {
+  box-sizing: border-box;
+}
+
 .db-section {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  width: 100%;
+  min-width: 0;
   color: #f2eee6;
 }
 
@@ -79,6 +88,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
   padding: 23px;
   border: 1px solid rgba(185, 154, 98, 0.18);
   border-radius: 10px;
@@ -127,9 +137,11 @@
   display: flex;
   flex-direction: column;
   gap: 15px;
+  min-width: 0;
 }
 
 .db-budget-card {
+  min-width: 0;
   padding: 19px;
   border: 1px solid rgba(185, 154, 98, 0.17);
   border-radius: 9px;
@@ -142,6 +154,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 15px;
+  min-width: 0;
 }
 
 .db-period,
@@ -150,6 +163,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
+  overflow-wrap: anywhere;
 }
 
 .db-budget-header h4,
@@ -157,11 +171,14 @@
   margin: 7px 0 0;
   color: #f2eee6;
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .db-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  max-width: 100%;
   padding: 6px 10px;
   border: 1px solid rgba(185, 154, 98, 0.35);
   border-radius: 20px;
@@ -169,6 +186,7 @@
   font-size: 10px;
   font-weight: 600;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .db-budget-values {
@@ -182,6 +200,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
 }
 
 .db-budget-values span {
@@ -223,6 +242,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .db-form-grid {
@@ -249,7 +269,7 @@
 .db-form-group select,
 .db-form-group textarea {
   width: 100%;
-  box-sizing: border-box;
+  min-width: 0;
   padding: 12px 13px;
   border: 1px solid rgba(185, 154, 98, 0.28);
   border-radius: 6px;
@@ -264,11 +284,12 @@
 .db-form-group select:focus,
 .db-form-group textarea:focus {
   border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
 }
 
 .db-form-group textarea {
-  resize: vertical;
   min-height: 105px;
+  resize: vertical;
 }
 
 .db-form-group select option {
@@ -295,6 +316,7 @@
 .db-current-allocation strong {
   color: #b99a62;
   font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .db-submit {
@@ -307,7 +329,9 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .db-submit:hover {
@@ -317,9 +341,17 @@
 
 .db-feedback {
   margin: 0;
-  color: #b99a62;
   font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.db-feedback.success {
+  color: #8fc49c;
+}
+
+.db-feedback.error {
+  color: #e5a09a;
 }
 
 /* CHANGE REQUEST HISTORY */
@@ -328,12 +360,14 @@
   display: flex;
   flex-direction: column;
   gap: 15px;
+  min-width: 0;
 }
 
 .db-request-card {
   display: flex;
   flex-direction: column;
   gap: 17px;
+  min-width: 0;
   padding: 19px;
   border: 1px solid rgba(185, 154, 98, 0.18);
   border-radius: 9px;
@@ -350,6 +384,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   margin: 0;
   padding-bottom: 9px;
   border-bottom: 1px solid rgba(185, 154, 98, 0.1);
@@ -369,6 +404,7 @@
 .db-request-reason,
 .db-history,
 .db-review-comment {
+  min-width: 0;
   padding: 14px;
   border-radius: 7px;
   background: rgba(185, 154, 98, 0.045);
@@ -389,6 +425,7 @@
   font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .db-history p {
@@ -396,6 +433,7 @@
   color: #aaa49a;
   font-size: 11px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 /* NOTICE */
@@ -407,6 +445,22 @@
   color: #aaa49a;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.db-section button:focus-visible,
+.db-section a:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.db-section input:focus-visible,
+.db-section select:focus-visible,
+.db-section textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
 }
 
 /* RESPONSIVE */
@@ -457,5 +511,27 @@
 
   .db-submit {
     width: 100%;
+  }
+
+  .db-panel {
+    padding: 15px;
+  }
+
+  .db-budget-card,
+  .db-request-card {
+    padding: 15px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .db-section *,
+  .db-section *::before,
+  .db-section *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -2,15 +2,18 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
+  min-width: 0;
 }
 
 .cso-welcome,
 .cso-section,
-.cso-coordination {
+.cso-coordination,
+.cso-boundary {
   padding: 30px;
   background: #fff;
   border: 1px solid #e9e4da;
   border-radius: 10px;
+  min-width: 0;
 }
 
 .cso-eyebrow {
@@ -21,15 +24,18 @@
 }
 
 .cso-welcome h2,
-.cso-coordination h2 {
+.cso-coordination h2,
+.cso-boundary h2 {
   margin: 13px 0;
   color: #28251f;
   font-size: 24px;
   font-weight: 500;
+  line-height: 1.4;
 }
 
 .cso-welcome > p,
-.cso-coordination > p {
+.cso-coordination > p,
+.cso-boundary > p {
   max-width: 800px;
   margin: 0;
   color: #77736b;
@@ -42,10 +48,17 @@
 }
 
 .cso-section-heading h2 {
-  margin: 9px 0 0;
+  margin: 9px 0;
   color: #28251f;
   font-size: 20px;
   font-weight: 500;
+}
+
+.cso-section-heading p {
+  margin: 8px 0 0;
+  color: #77736b;
+  font-size: 12px;
+  line-height: 1.8;
 }
 
 .cso-responsibility-grid {
@@ -55,11 +68,14 @@
 }
 
 .cso-responsibility-card {
+  min-width: 0;
   padding: 22px;
   border: 1px solid #eee9df;
   border-radius: 8px;
   background: #fcfbf9;
-  transition: 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .cso-responsibility-card:hover {
@@ -115,18 +131,38 @@
 .cso-department-list strong {
   color: #383329;
   font-size: 13px;
+  font-weight: 600;
 }
 
 .cso-department-list span {
   color: #89847a;
   font-size: 12px;
+  line-height: 1.7;
   text-align: right;
 }
 
+.cso-boundary {
+  background: #fcfbf9;
+  border-left: 3px solid #b99a62;
+}
+
+.cso-boundary h2 {
+  font-size: 20px;
+}
+
+.cso-boundary > p {
+  max-width: 850px;
+}
+
 @media (max-width: 650px) {
+  .cs-overview {
+    gap: 18px;
+  }
+
   .cso-welcome,
   .cso-section,
-  .cso-coordination {
+  .cso-coordination,
+  .cso-boundary {
     padding: 22px;
   }
 
@@ -145,7 +181,18 @@
   }
 
   .cso-welcome h2,
-  .cso-coordination h2 {
+  .cso-coordination h2,
+  .cso-boundary h2 {
     font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cso-responsibility-card {
+    transition: none;
+  }
+
+  .cso-responsibility-card:hover {
+    transform: none;
   }
 }

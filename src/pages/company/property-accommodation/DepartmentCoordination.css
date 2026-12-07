@@ -1,5 +1,6 @@
 .pa-coordination {
   width: 100%;
+  min-width: 0;
   color: #29261f;
 }
 
@@ -9,6 +10,10 @@
   align-items: center;
   gap: 20px;
   margin-bottom: 25px;
+}
+
+.pa-coordination-heading > div {
+  min-width: 0;
 }
 
 .pa-coordination-heading > div > span {
@@ -47,6 +52,14 @@
   background: #a78951;
 }
 
+.pa-coordination button:focus-visible,
+.pa-coordination input:focus-visible,
+.pa-coordination select:focus-visible,
+.pa-coordination textarea:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.55);
+  outline-offset: 2px;
+}
+
 .pa-coordination-notice {
   background: #f4f0e7;
   border-left: 4px solid #b99a62;
@@ -75,6 +88,7 @@
 }
 
 .pa-coordination-stats > div {
+  min-width: 0;
   background: #fff;
   border: 1px solid #e9e4da;
   border-radius: 7px;
@@ -100,6 +114,7 @@
   align-items: center;
   gap: 15px;
   margin-bottom: 18px;
+  min-width: 0;
 }
 
 .pa-coordination-tabs {
@@ -127,12 +142,14 @@
 
 .pa-coordination-toolbar input {
   width: min(280px, 100%);
+  min-width: 0;
   padding: 11px 13px;
   border: 1px solid #e2ddd3;
   border-radius: 4px;
   outline: none;
   font-size: 13px;
   background: #fff;
+  box-sizing: border-box;
 }
 
 .pa-coordination-toolbar input:focus,
@@ -148,12 +165,16 @@
   padding: 11px 14px;
   border-radius: 4px;
   font-size: 13px;
+  line-height: 1.6;
   margin: 12px 0;
+  overflow-wrap: anywhere;
 }
 
 .pa-coordination-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background: #fff;
   border: 1px solid #e9e4da;
   border-radius: 7px;
@@ -181,6 +202,7 @@
   color: #625e56;
   font-size: 12px;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .pa-coordination-table tbody tr:hover {
@@ -229,6 +251,7 @@
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pa-coordination-modal {
@@ -237,9 +260,11 @@
   max-width: 620px;
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 8px;
   padding: 25px;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
 }
 
 .pa-coordination-modal-heading {
@@ -259,6 +284,7 @@
 }
 
 .pa-coordination-modal-heading button {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: #777;
@@ -318,6 +344,8 @@
   border-radius: 5px;
   padding: 14px;
   overflow-x: auto;
+  max-width: 100%;
+  box-sizing: border-box;
   color: #514a3e;
   font-size: 12px;
   line-height: 1.6;
@@ -344,7 +372,6 @@
 
   .pa-coordination-toolbar input {
     width: 100%;
-    box-sizing: border-box;
   }
 
   .pa-coordination-modal {
@@ -364,5 +391,25 @@
 
   .pa-coordination-heading > button {
     width: 100%;
+  }
+
+  .pa-coordination-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .pa-coordination-modal {
+    max-height: calc(100vh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-coordination *,
+  .pa-coordination *::before,
+  .pa-coordination *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./CustomerService.css";
 
 import Overview from "./Overview";
@@ -36,6 +36,27 @@ function CustomerService() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const activeItem = sections.find((section) => section.id === activeSection);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
+  const handleSectionChange = (sectionId) => {
+    setActiveSection(sectionId);
+    setSidebarOpen(false);
+  };
 
   const renderSection = () => {
     switch (activeSection) {
@@ -75,8 +96,10 @@ function CustomerService() {
       default:
         return (
           <div className="cs-coming-soon">
-            <span className="cs-eyebrow">{activeItem?.label}</span>
-            <h2>{activeItem?.label}</h2>
+            <span className="cs-eyebrow">
+              {activeItem?.label || "CUSTOMER SERVICE"}
+            </span>
+            <h2>{activeItem?.label || "Workspace"}</h2>
             <p>
               This workspace will be built and connected to the department's
               shared company records.
@@ -90,13 +113,19 @@ function CustomerService() {
     <div className="cs-layout">
       {sidebarOpen && (
         <button
+          type="button"
           className="cs-sidebar-overlay"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
+          aria-label="Close navigation menu"
+          tabIndex={-1}
         />
       )}
 
-      <aside className={`cs-sidebar ${sidebarOpen ? "cs-sidebar-open" : ""}`}>
+      <aside
+        id="cs-department-navigation"
+        className={`cs-sidebar ${sidebarOpen ? "cs-sidebar-open" : ""}`}
+        aria-label="Customer Service navigation"
+      >
         <div className="cs-brand">
           <h1>
             ÉLAN <span>HOMES</span>
@@ -109,7 +138,7 @@ function CustomerService() {
           <h2>Customer Service</h2>
         </div>
 
-        <nav className="cs-navigation">
+        <nav className="cs-navigation" aria-label="Department workspaces">
           {sections.map((section) => (
             <button
               key={section.id}
@@ -117,12 +146,12 @@ function CustomerService() {
               className={`cs-nav-item ${
                 activeSection === section.id ? "active" : ""
               }`}
-              onClick={() => {
-                setActiveSection(section.id);
-                setSidebarOpen(false);
-              }}
+              onClick={() => handleSectionChange(section.id)}
+              aria-current={activeSection === section.id ? "page" : undefined}
             >
-              <span className="cs-nav-icon">{section.icon}</span>
+              <span className="cs-nav-icon" aria-hidden="true">
+                {section.icon}
+              </span>
               <span>{section.label}</span>
             </button>
           ))}
@@ -139,10 +168,12 @@ function CustomerService() {
           <button
             className="cs-menu-button"
             type="button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation"
+            onClick={() => setSidebarOpen((current) => !current)}
+            aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={sidebarOpen}
+            aria-controls="cs-department-navigation"
           >
-            ☰
+            {sidebarOpen ? "×" : "☰"}
           </button>
 
           <div>
@@ -160,7 +191,7 @@ function CustomerService() {
           <div className="cs-page-heading">
             <div>
               <span className="cs-eyebrow">ÉLAN HOMES / CUSTOMER SERVICE</span>
-              <h1>{activeItem?.label}</h1>
+              <h1>{activeItem?.label || "Customer Service"}</h1>
             </div>
           </div>
 

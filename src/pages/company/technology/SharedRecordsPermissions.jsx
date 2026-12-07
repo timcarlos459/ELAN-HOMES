@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./SharedRecordsPermissions.css";
+
+const STORAGE_KEY = "elanSharedRecordsPermissions";
+const UPDATE_EVENT = "elanSharedRecordsPermissionsUpdated";
 
 const departments = [
   "Property & Accommodation",
   "Curator Relations",
   "Finance & Accounts",
+  "Customers & Reservations",
   "Customer Service",
   "Marketing",
   "Technology & IT",
@@ -12,47 +16,7 @@ const departments = [
   "Legal & Compliance",
 ];
 
-const initialShares = [
-  {
-    id: 1,
-    recordName: "Property Enquiry Summary",
-    category: "Customer Enquiry",
-    sourceDepartment: "Customer Service",
-    receivingDepartment: "Property & Accommodation",
-    accessLevel: "View Only",
-    sharedBy: "Customer Service Head",
-    approvedBy: "Department Head",
-    dateShared: "2026-12-01",
-    expiryDate: "2026-12-15",
-    status: "Active",
-  },
-  {
-    id: 2,
-    recordName: "Monthly Marketing Report",
-    category: "Department Report",
-    sourceDepartment: "Marketing",
-    receivingDepartment: "Finance & Accounts",
-    accessLevel: "View Only",
-    sharedBy: "Marketing Head",
-    approvedBy: "Department Head",
-    dateShared: "2026-12-01",
-    expiryDate: "2026-12-10",
-    status: "Active",
-  },
-  {
-    id: 3,
-    recordName: "Technology Purchase Request",
-    category: "Purchase Request",
-    sourceDepartment: "Technology & IT",
-    receivingDepartment: "Finance & Accounts",
-    accessLevel: "View and Comment",
-    sharedBy: "IT Administrator",
-    approvedBy: "Department Head",
-    dateShared: "2026-11-20",
-    expiryDate: "2026-11-30",
-    status: "Expired",
-  },
-];
+const accessLevels = ["View Only", "View and Comment", "View and Download"];
 
 const emptyForm = {
   recordName: "",
@@ -62,167 +26,392 @@ const emptyForm = {
   accessLevel: "View Only",
   sharedBy: "",
   approvedBy: "",
-  dateShared: new Date().toISOString().slice(0, 10),
+  dateShared: "",
   expiryDate: "",
 };
 
+function getLocalDate() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function createEmptyForm() {
+  return {
+    ...emptyForm,
+    dateShared: getLocalDate(),
+  };
+}
+
+function createRecordId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `SHARE-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function readShares() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (!stored) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    const records = parsed.filter(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        item.id &&
+        typeof item.recordName === "string" &&
+        typeof item.sourceDepartment === "string" &&
+        typeof item.receivingDepartment === "string",
+    );
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+}
+
+function getEffectiveStatus(item, today = getLocalDate()) {
+  if (item.status === "Revoked") return "Revoked";
+
+  if (item.expiryDate && item.expiryDate < today) {
+    return "Expired";
+  }
+
+  return "Active";
+}
+
+function saveShares(records) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    if (!Array.isArray(saved)) {
+      return false;
+    }
+
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function SharedRecordsPermissions() {
-  const [shares, setShares] = useState(initialShares);
+  const [initialData] = useState(() => readShares());
+  const [shares, setShares] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(createEmptyForm);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
   const [departmentFilter, setDepartmentFilter] = useState("All Departments");
 
-  const [form, setForm] = useState(emptyForm);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+  const [submitting, setSubmitting] = useState(false);
 
-  const activeShares = shares.filter((item) => item.status === "Active").length;
+  useEffect(() => {
+    const refreshShares = () => {
+      const result = readShares();
 
-  const expiredShares = shares.filter(
-    (item) => item.status === "Expired",
+      setShares(result.records);
+      setStorageError(result.error);
+    };
+
+    const handleStorage = (event) => {
+      if (event.key === STORAGE_KEY || event.key === null) {
+        refreshShares();
+      }
+    };
+
+    window.addEventListener(UPDATE_EVENT, refreshShares);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, refreshShares);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  const recordsWithStatus = useMemo(() => {
+    const today = getLocalDate();
+
+    return shares.map((item) => ({
+      ...item,
+      effectiveStatus: getEffectiveStatus(item, today),
+    }));
+  }, [shares]);
+
+  const activeShares = recordsWithStatus.filter(
+    (item) => item.effectiveStatus === "Active",
   ).length;
 
-  const revokedShares = shares.filter(
-    (item) => item.status === "Revoked",
+  const expiredShares = recordsWithStatus.filter(
+    (item) => item.effectiveStatus === "Expired",
   ).length;
 
-  const filteredShares = shares.filter((item) => {
-    const matchesSearch = [
-      item.recordName,
-      item.category,
-      item.sourceDepartment,
-      item.receivingDepartment,
-      item.sharedBy,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.toLowerCase());
+  const revokedShares = recordsWithStatus.filter(
+    (item) => item.effectiveStatus === "Revoked",
+  ).length;
 
-    const matchesStatus =
-      statusFilter === "All Statuses" || item.status === statusFilter;
+  const filteredShares = useMemo(() => {
+    const query = search.trim().toLowerCase();
 
-    const matchesDepartment =
-      departmentFilter === "All Departments" ||
-      item.sourceDepartment === departmentFilter ||
-      item.receivingDepartment === departmentFilter;
+    return recordsWithStatus.filter((item) => {
+      const matchesSearch = [
+        item.recordName,
+        item.category,
+        item.sourceDepartment,
+        item.receivingDepartment,
+        item.sharedBy,
+        item.approvedBy,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
 
-    return matchesSearch && matchesStatus && matchesDepartment;
-  });
+      const matchesStatus =
+        statusFilter === "All Statuses" ||
+        item.effectiveStatus === statusFilter;
+
+      const matchesDepartment =
+        departmentFilter === "All Departments" ||
+        item.sourceDepartment === departmentFilter ||
+        item.receivingDepartment === departmentFilter;
+
+      return matchesSearch && matchesStatus && matchesDepartment;
+    });
+  }, [recordsWithStatus, search, statusFilter, departmentFilter]);
 
   const closeForm = () => {
-    setForm({
-      ...emptyForm,
-      dateShared: new Date().toISOString().slice(0, 10),
-    });
-    setEditingId(null);
     setShowForm(false);
+    setEditingId(null);
+    setForm(createEmptyForm());
+  };
+
+  useEffect(() => {
+    if (!showForm) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        closeForm();
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm]);
+
+  const showMessage = (message, type = "success") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
+
+  const openNewForm = () => {
+    setFeedback("");
+    setEditingId(null);
+    setForm(createEmptyForm());
+    setShowForm(true);
   };
 
   const handleFormSubmit = (event) => {
     event.preventDefault();
 
+    if (submitting) return;
+
+    const recordName = form.recordName.trim();
+    const category = form.category.trim();
+    const sharedBy = form.sharedBy.trim();
+    const approvedBy = form.approvedBy.trim();
+
     if (
-      !form.recordName.trim() ||
-      !form.category.trim() ||
+      !recordName ||
+      !category ||
       !form.sourceDepartment ||
       !form.receivingDepartment ||
-      !form.sharedBy.trim() ||
-      !form.approvedBy.trim() ||
+      !sharedBy ||
+      !approvedBy ||
       !form.dateShared ||
       !form.expiryDate
     ) {
-      alert("Please complete all required fields.");
+      showMessage("Complete all required fields before saving.", "error");
+      return;
+    }
+
+    if (
+      !departments.includes(form.sourceDepartment) ||
+      !departments.includes(form.receivingDepartment)
+    ) {
+      showMessage("Select valid company departments.", "error");
       return;
     }
 
     if (form.sourceDepartment === form.receivingDepartment) {
-      alert("Choose a different receiving department.");
+      showMessage(
+        "The receiving department must be different from the source department.",
+        "error",
+      );
+      return;
+    }
+
+    if (!accessLevels.includes(form.accessLevel)) {
+      showMessage("Select a valid access level.", "error");
       return;
     }
 
     if (form.expiryDate <= form.dateShared) {
-      alert("The expiry date must be after the sharing date.");
+      showMessage(
+        "The expiry date must be later than the sharing date.",
+        "error",
+      );
       return;
     }
 
-    const shareRecord = {
-      ...form,
-      recordName: form.recordName.trim(),
-      category: form.category.trim(),
-      sharedBy: form.sharedBy.trim(),
-      approvedBy: form.approvedBy.trim(),
-      status: "Active",
-    };
-
-    if (editingId !== null) {
-      setShares((previous) =>
-        previous.map((item) =>
-          item.id === editingId ? { ...item, ...shareRecord } : item,
-        ),
-      );
-      alert("Demo sharing record updated.");
-    } else {
-      setShares((previous) => [
-        {
-          id: Date.now(),
-          ...shareRecord,
-        },
-        ...previous,
-      ]);
-      alert("Demo record-sharing permission created.");
+    if (form.dateShared > getLocalDate()) {
+      showMessage("The sharing date cannot be in the future.", "error");
+      return;
     }
 
+    setSubmitting(true);
+
+    const existingRecord =
+      editingId !== null ? shares.find((item) => item.id === editingId) : null;
+
+    if (editingId !== null && !existingRecord) {
+      setSubmitting(false);
+      showMessage("The selected permission could not be found.", "error");
+      return;
+    }
+
+    if (editingId !== null && getEffectiveStatus(existingRecord) !== "Active") {
+      setSubmitting(false);
+      showMessage("Only active sharing permissions can be edited.", "error");
+      return;
+    }
+
+    const updatedRecord = {
+      id: editingId ?? createRecordId(),
+      recordName,
+      category,
+      sourceDepartment: form.sourceDepartment,
+      receivingDepartment: form.receivingDepartment,
+      accessLevel: form.accessLevel,
+      sharedBy,
+      approvedBy,
+      dateShared: form.dateShared,
+      expiryDate: form.expiryDate,
+      status: "Active",
+      createdAt: existingRecord?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedShares =
+      editingId !== null
+        ? shares.map((item) => (item.id === editingId ? updatedRecord : item))
+        : [updatedRecord, ...shares];
+
+    const saved = saveShares(updatedShares);
+
+    setSubmitting(false);
+
+    if (!saved) {
+      showMessage(
+        "The permission could not be saved. Check browser storage and try again.",
+        "error",
+      );
+      return;
+    }
+
+    setShares(updatedShares);
+    setStorageError(false);
     closeForm();
+
+    showMessage(
+      editingId !== null
+        ? "Sharing permission updated successfully."
+        : "Sharing permission recorded successfully.",
+    );
   };
 
   const handleEdit = (item) => {
-    if (item.status !== "Active") {
-      alert("Only active sharing permissions can be edited.");
+    if (item.effectiveStatus !== "Active") {
+      showMessage("Only active sharing permissions can be edited.", "error");
       return;
     }
 
+    setFeedback("");
+    setEditingId(item.id);
+
     setForm({
-      recordName: item.recordName,
-      category: item.category,
-      sourceDepartment: item.sourceDepartment,
-      receivingDepartment: item.receivingDepartment,
-      accessLevel: item.accessLevel,
-      sharedBy: item.sharedBy,
-      approvedBy: item.approvedBy,
-      dateShared: item.dateShared,
-      expiryDate: item.expiryDate,
+      recordName: item.recordName || "",
+      category: item.category || "",
+      sourceDepartment: item.sourceDepartment || "",
+      receivingDepartment: item.receivingDepartment || "",
+      accessLevel: item.accessLevel || "View Only",
+      sharedBy: item.sharedBy || "",
+      approvedBy: item.approvedBy || "",
+      dateShared: item.dateShared || getLocalDate(),
+      expiryDate: item.expiryDate || "",
     });
 
-    setEditingId(item.id);
     setShowForm(true);
   };
 
-  const handleRevoke = (id) => {
+  const handleRevoke = (item) => {
+    if (item.effectiveStatus !== "Active") {
+      showMessage("This permission is no longer active.", "error");
+      return;
+    }
+
     const confirmed = window.confirm(
-      "Revoke this department's access to the selected record?",
+      `Revoke access to "${item.recordName}" for ${item.receivingDepartment}?`,
     );
 
     if (!confirmed) return;
 
-    setShares((previous) =>
-      previous.map((item) =>
-        item.id === id ? { ...item, status: "Revoked" } : item,
-      ),
-    );
-  };
-
-  const handleReset = () => {
-    const confirmed = window.confirm(
-      "Restore the original demonstration sharing records?",
+    const updatedShares = shares.map((share) =>
+      share.id === item.id
+        ? {
+            ...share,
+            status: "Revoked",
+            revokedAt: new Date().toISOString(),
+          }
+        : share,
     );
 
-    if (!confirmed) return;
+    if (!saveShares(updatedShares)) {
+      showMessage(
+        "The permission could not be revoked. Please try again.",
+        "error",
+      );
+      return;
+    }
 
-    setShares(initialShares);
-    setSearch("");
-    setStatusFilter("All Statuses");
-    setDepartmentFilter("All Departments");
-    closeForm();
+    setShares(updatedShares);
+    setStorageError(false);
+    showMessage("Sharing permission revoked.");
   };
 
   return (
@@ -234,8 +423,8 @@ function SharedRecordsPermissions() {
           </span>
           <h1>Shared Records Permissions</h1>
           <p>
-            Control how selected departmental records are shared across ÉLAN
-            HOMES.
+            Maintain a register of approved information-sharing arrangements
+            between ÉLAN HOMES departments.
           </p>
         </div>
 
@@ -244,6 +433,23 @@ function SharedRecordsPermissions() {
           Controlled Information Sharing
         </div>
       </div>
+
+      {storageError && (
+        <div className="shared-records-feedback error" role="alert">
+          Some sharing records could not be read or saved. Check browser storage
+          before continuing. Existing records have not been intentionally
+          deleted.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`shared-records-feedback ${feedbackType}`}
+          role={feedbackType === "error" ? "alert" : "status"}
+        >
+          {feedback}
+        </div>
+      )}
 
       <div className="shared-records-stats">
         <div className="shared-records-stat">
@@ -255,7 +461,7 @@ function SharedRecordsPermissions() {
         <div className="shared-records-stat">
           <span>Active Permissions</span>
           <strong>{activeShares}</strong>
-          <small>Currently active demo permissions</small>
+          <small>Not yet expired or revoked</small>
         </div>
 
         <div className="shared-records-stat">
@@ -277,33 +483,16 @@ function SharedRecordsPermissions() {
             <span>INFORMATION SHARING</span>
             <h2>Department Record Sharing</h2>
             <p>
-              Authorise access to specific records without exposing the entire
-              source department.
+              Record permission to share selected information without exposing
+              an entire source department.
             </p>
           </div>
 
           <div className="shared-records-actions">
             <button
-              className="shared-records-reset-button"
-              onClick={handleReset}
-            >
-              Reset Demo
-            </button>
-
-            <button
+              type="button"
               className="shared-records-primary-button"
-              onClick={() => {
-                if (showForm) {
-                  closeForm();
-                } else {
-                  setForm({
-                    ...emptyForm,
-                    dateShared: new Date().toISOString().slice(0, 10),
-                  });
-                  setEditingId(null);
-                  setShowForm(true);
-                }
-              }}
+              onClick={showForm ? closeForm : openNewForm}
             >
               {showForm ? "Close Form" : "+ Share a Record"}
             </button>
@@ -325,57 +514,63 @@ function SharedRecordsPermissions() {
 
             <div className="shared-records-form-grid">
               <div className="shared-records-field">
-                <label>Record Name</label>
+                <label htmlFor="share-record-name">Record Name</label>
                 <input
+                  id="share-record-name"
                   value={form.recordName}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      recordName: event.target.value,
-                    })
+                    setForm({ ...form, recordName: event.target.value })
                   }
                   placeholder="Enter record name"
+                  maxLength={120}
                   required
                 />
               </div>
 
               <div className="shared-records-field">
-                <label>Record Category</label>
+                <label htmlFor="share-category">Record Category</label>
                 <input
+                  id="share-category"
                   value={form.category}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      category: event.target.value,
-                    })
+                    setForm({ ...form, category: event.target.value })
                   }
                   placeholder="e.g. Financial Report"
+                  maxLength={80}
                   required
                 />
               </div>
 
               <div className="shared-records-field">
-                <label>Source Department</label>
+                <label htmlFor="share-source">Source Department</label>
                 <select
+                  id="share-source"
                   value={form.sourceDepartment}
                   onChange={(event) =>
                     setForm({
                       ...form,
                       sourceDepartment: event.target.value,
+                      receivingDepartment:
+                        event.target.value === form.receivingDepartment
+                          ? ""
+                          : form.receivingDepartment,
                     })
                   }
                   required
                 >
                   <option value="">Select source department</option>
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </div>
 
               <div className="shared-records-field">
-                <label>Receiving Department</label>
+                <label htmlFor="share-receiver">Receiving Department</label>
                 <select
+                  id="share-receiver"
                   value={form.receivingDepartment}
                   onChange={(event) =>
                     setForm({
@@ -391,84 +586,81 @@ function SharedRecordsPermissions() {
                       (department) => department !== form.sourceDepartment,
                     )
                     .map((department) => (
-                      <option key={department}>{department}</option>
+                      <option key={department} value={department}>
+                        {department}
+                      </option>
                     ))}
                 </select>
               </div>
 
               <div className="shared-records-field">
-                <label>Access Level</label>
+                <label htmlFor="share-access-level">Access Level</label>
                 <select
+                  id="share-access-level"
                   value={form.accessLevel}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      accessLevel: event.target.value,
-                    })
+                    setForm({ ...form, accessLevel: event.target.value })
                   }
                 >
-                  <option>View Only</option>
-                  <option>View and Comment</option>
-                  <option>View and Download</option>
+                  {accessLevels.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="shared-records-field">
-                <label>Shared By</label>
+                <label htmlFor="share-shared-by">Shared By</label>
                 <input
+                  id="share-shared-by"
                   value={form.sharedBy}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      sharedBy: event.target.value,
-                    })
+                    setForm({ ...form, sharedBy: event.target.value })
                   }
                   placeholder="Responsible employee"
+                  maxLength={100}
                   required
                 />
               </div>
 
               <div className="shared-records-field">
-                <label>Approved By</label>
+                <label htmlFor="share-approved-by">Approved By</label>
                 <input
+                  id="share-approved-by"
                   value={form.approvedBy}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      approvedBy: event.target.value,
-                    })
+                    setForm({ ...form, approvedBy: event.target.value })
                   }
                   placeholder="Authorising person"
+                  maxLength={100}
                   required
                 />
               </div>
 
               <div className="shared-records-field">
-                <label>Date Shared</label>
+                <label htmlFor="share-date">Date Shared</label>
                 <input
+                  id="share-date"
                   type="date"
+                  max={getLocalDate()}
                   value={form.dateShared}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      dateShared: event.target.value,
-                    })
+                    setForm({ ...form, dateShared: event.target.value })
                   }
                   required
                 />
               </div>
 
               <div className="shared-records-field">
-                <label>Access Expiry Date</label>
+                <label htmlFor="share-expiry">Access Expiry Date</label>
                 <input
+                  id="share-expiry"
                   type="date"
+                  min={form.dateShared || getLocalDate()}
                   value={form.expiryDate}
-                  min={form.dateShared}
                   onChange={(event) =>
-                    setForm({
-                      ...form,
-                      expiryDate: event.target.value,
-                    })
+                    setForm({ ...form, expiryDate: event.target.value })
                   }
                   required
                 />
@@ -476,21 +668,28 @@ function SharedRecordsPermissions() {
             </div>
 
             <div className="shared-records-form-note">
-              Only the selected record should be visible to the receiving
-              department. Its other departmental records remain private.
+              This register documents the intended permission only. Actual
+              access must be enforced by the backend.
             </div>
 
             <div className="shared-records-form-actions">
-              <button type="submit" className="shared-records-primary-button">
-                {editingId !== null
-                  ? "Save Changes"
-                  : "Create Sharing Permission"}
+              <button
+                type="submit"
+                className="shared-records-primary-button"
+                disabled={submitting}
+              >
+                {submitting
+                  ? "Saving..."
+                  : editingId !== null
+                    ? "Save Changes"
+                    : "Create Sharing Permission"}
               </button>
 
               <button
                 type="button"
                 className="shared-records-cancel-button"
                 onClick={closeForm}
+                disabled={submitting}
               >
                 Cancel
               </button>
@@ -501,29 +700,34 @@ function SharedRecordsPermissions() {
         <div className="shared-records-filters">
           <input
             type="search"
+            aria-label="Search sharing records"
             placeholder="Search records or departments..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter by department"
             value={departmentFilter}
             onChange={(event) => setDepartmentFilter(event.target.value)}
           >
-            <option>All Departments</option>
+            <option value="All Departments">All Departments</option>
             {departments.map((department) => (
-              <option key={department}>{department}</option>
+              <option key={department} value={department}>
+                {department}
+              </option>
             ))}
           </select>
 
           <select
+            aria-label="Filter by permission status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
-            <option>All Statuses</option>
-            <option>Active</option>
-            <option>Expired</option>
-            <option>Revoked</option>
+            <option value="All Statuses">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Expired">Expired</option>
+            <option value="Revoked">Revoked</option>
           </select>
         </div>
 
@@ -552,21 +756,22 @@ function SharedRecordsPermissions() {
                   <td>{item.sourceDepartment}</td>
                   <td>{item.receivingDepartment}</td>
                   <td>{item.accessLevel}</td>
-                  <td>{item.expiryDate}</td>
+                  <td>{item.expiryDate || "—"}</td>
 
                   <td>
                     <span
-                      className={`shared-records-status ${item.status.toLowerCase()}`}
+                      className={`shared-records-status ${item.effectiveStatus.toLowerCase()}`}
                     >
-                      {item.status}
+                      {item.effectiveStatus}
                     </span>
                   </td>
 
                   <td>
                     <div className="shared-records-row-actions">
-                      {item.status === "Active" && (
+                      {item.effectiveStatus === "Active" ? (
                         <>
                           <button
+                            type="button"
                             onClick={() => handleEdit(item)}
                             className="shared-records-edit-button"
                           >
@@ -574,15 +779,14 @@ function SharedRecordsPermissions() {
                           </button>
 
                           <button
-                            onClick={() => handleRevoke(item.id)}
+                            type="button"
+                            onClick={() => handleRevoke(item)}
                             className="shared-records-revoke-button"
                           >
                             Revoke
                           </button>
                         </>
-                      )}
-
-                      {item.status !== "Active" && (
+                      ) : (
                         <span className="shared-records-no-action">
                           No active access
                         </span>
@@ -595,7 +799,9 @@ function SharedRecordsPermissions() {
               {filteredShares.length === 0 && (
                 <tr>
                   <td colSpan="7" className="shared-records-empty">
-                    No matching sharing records found.
+                    {shares.length === 0
+                      ? "No sharing permissions have been recorded yet."
+                      : "No matching sharing records found."}
                   </td>
                 </tr>
               )}
@@ -618,8 +824,8 @@ function SharedRecordsPermissions() {
             <span>01</span>
             <h3>Specific Record Access</h3>
             <p>
-              Receiving departments can access only the individual records
-              explicitly shared with them.
+              Receiving departments should access only individual records
+              explicitly authorised for sharing.
             </p>
           </article>
 
@@ -627,8 +833,8 @@ function SharedRecordsPermissions() {
             <span>02</span>
             <h3>Authorised Approval</h3>
             <p>
-              Sharing must be authorised by the responsible person according to
-              the company's approval rules.
+              Sharing should be approved by the responsible person according to
+              company approval procedures.
             </p>
           </article>
 
@@ -636,8 +842,8 @@ function SharedRecordsPermissions() {
             <span>03</span>
             <h3>Time-Limited Permissions</h3>
             <p>
-              Shared access must have a defined expiry date and be reviewed when
-              its purpose ends.
+              Each sharing arrangement should have a defined expiry date and be
+              reviewed when its purpose ends.
             </p>
           </article>
 
@@ -645,19 +851,19 @@ function SharedRecordsPermissions() {
             <span>04</span>
             <h3>Revocation and Accountability</h3>
             <p>
-              Access can be withdrawn, with the action and responsible person
-              recorded in the audit history.
+              Permissions can be withdrawn. The backend must record the
+              authenticated person responsible and the time of the action.
             </p>
           </article>
         </div>
       </section>
 
       <div className="shared-records-backend-note">
-        <strong>Backend implementation required:</strong> These are
-        demonstration records stored in page state. Actual record-level
+        <strong>Backend implementation required:</strong> This workspace
+        maintains a browser-based register of sharing permissions. It does not
+        grant or enforce access to actual company records. Secure record-level
         permissions, identity verification, expiry enforcement, approval
-        workflows and audit logging will be implemented securely in the backend.
-        This frontend does not grant real access to company records.
+        workflows and audit logging must be implemented in the backend.
       </div>
     </div>
   );

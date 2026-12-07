@@ -98,16 +98,24 @@
 
 .payment-status {
   flex-shrink: 0;
+  max-width: 100%;
   padding: 8px 12px;
   border-radius: 3px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .payment-status-paid {
   color: #276b39;
   background: #edf5ed;
+}
+
+.payment-status-partial {
+  color: #856526;
+  background: #f6f0e3;
 }
 
 .payment-status-issued {

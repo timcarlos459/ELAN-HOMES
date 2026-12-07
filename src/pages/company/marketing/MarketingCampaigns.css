@@ -438,3 +438,105 @@
     width: 100%;
   }
 }
+
+/* =========================================
+   ACCESSIBILITY, FEEDBACK & FINAL REFINEMENTS
+========================================= */
+
+.mc-workspace,
+.mc-workspace * {
+  box-sizing: border-box;
+}
+
+.mc-workspace,
+.mc-heading,
+.mc-campaign-main,
+.mc-campaign-title,
+.mc-campaign-details {
+  min-width: 0;
+}
+
+.mc-workspace h1,
+.mc-workspace h2,
+.mc-workspace h3,
+.mc-workspace p,
+.mc-workspace strong {
+  overflow-wrap: anywhere;
+}
+
+/* Feedback messages */
+
+.mc-feedback {
+  padding: 14px 17px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.mc-success {
+  border: 1px solid #b9d6bd;
+  background: #edf6ee;
+  color: #356b40;
+}
+
+.mc-error {
+  border: 1px solid #e2b8b3;
+  background: #fbefed;
+  color: #963f37;
+}
+
+/* Keyboard accessibility */
+
+.mc-workspace button:focus-visible,
+.mc-workspace input:focus-visible,
+.mc-workspace select:focus-visible,
+.mc-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* Disabled controls */
+
+.mc-workspace button:disabled,
+.mc-workspace select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Campaign card consistency */
+
+.mc-campaign-card {
+  min-width: 0;
+}
+
+.mc-campaign-actions label {
+  min-width: 0;
+}
+
+.mc-campaign-actions select {
+  max-width: 100%;
+}
+
+/* Mobile refinements */
+
+@media (max-width: 700px) {
+  .mc-campaign-title {
+    flex-wrap: wrap;
+  }
+
+  .mc-campaign-details {
+    min-width: 0;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-workspace *,
+  .mc-workspace *::before,
+  .mc-workspace *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

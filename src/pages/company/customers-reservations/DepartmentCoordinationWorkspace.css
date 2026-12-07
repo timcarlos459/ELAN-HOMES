@@ -1,7 +1,13 @@
+.dcw-section,
+.dcw-section * {
+  box-sizing: border-box;
+}
+
 .dcw-section {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
   color: #171714;
 }
 
@@ -42,9 +48,11 @@
   color: #39362f;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 .dcw-panel {
+  min-width: 0;
   padding: 22px;
   border: 1px solid rgba(185, 154, 98, 0.3);
   border-radius: 10px;
@@ -61,6 +69,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
 }
 
 .dcw-form-grid {
@@ -86,6 +95,7 @@
 .dcw-form-group select,
 .dcw-form-group textarea {
   width: 100%;
+  min-width: 0;
   padding: 13px;
   border: 1px solid #d9d2c5;
   border-radius: 7px;
@@ -111,6 +121,7 @@
 .dcw-form-group textarea {
   resize: vertical;
   min-height: 120px;
+  line-height: 1.6;
 }
 
 .dcw-submit {
@@ -123,18 +134,40 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
-.dcw-submit:hover {
+.dcw-submit:hover:not(:disabled) {
   background: #a4864e;
   color: #fff;
 }
 
+.dcw-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.dcw-submit:focus-visible {
+  outline: 2px solid #8c6b35;
+  outline-offset: 3px;
+}
+
 .dcw-feedback {
-  color: #765a2c;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.dcw-feedback.success {
+  color: #28633d;
+}
+
+.dcw-feedback.error {
+  color: #a3332c;
 }
 
 .dcw-empty {
@@ -160,9 +193,11 @@
   display: flex;
   flex-direction: column;
   gap: 15px;
+  min-width: 0;
 }
 
 .dcw-record-card {
+  min-width: 0;
   padding: 18px;
   border: 1px solid #e5dfd3;
   border-radius: 8px;
@@ -174,6 +209,11 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 15px;
+  min-width: 0;
+}
+
+.dcw-record-header > div {
+  min-width: 0;
 }
 
 .dcw-reference {
@@ -188,9 +228,11 @@
   margin-top: 8px;
   color: #171714;
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .dcw-status {
+  flex-shrink: 0;
   padding: 6px 10px;
   border: 1px solid #d5c39e;
   border-radius: 20px;
@@ -198,7 +240,8 @@
   color: #765a2c;
   font-size: 10px;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .dcw-description {
@@ -207,6 +250,7 @@
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .dcw-record-meta {
@@ -218,6 +262,7 @@
 }
 
 .dcw-record-meta span {
+  min-width: 0;
   color: #514d44;
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -231,6 +276,7 @@
   color: #39362f;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {
@@ -248,5 +294,33 @@
 
   .dcw-status {
     align-self: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .dcw-section {
+    gap: 18px;
+  }
+
+  .dcw-heading h2 {
+    font-size: 22px;
+  }
+
+  .dcw-panel {
+    padding: 13px;
+  }
+
+  .dcw-record-card {
+    padding: 14px;
+  }
+
+  .dcw-submit {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dcw-submit {
+    transition: none;
   }
 }

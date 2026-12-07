@@ -270,3 +270,80 @@
     font-size: 17px;
   }
 }
+
+/* Layout and overflow protection */
+.lc-dashboard,
+.lc-dashboard * {
+  box-sizing: border-box;
+}
+
+.lc-dashboard {
+  min-width: 0;
+}
+
+.lc-sidebar {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8e754b #171714;
+}
+
+.lc-main,
+.lc-content,
+.lc-navigation {
+  min-width: 0;
+}
+
+/* Keyboard accessibility */
+.lc-dashboard button:focus-visible,
+.lc-dashboard a:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.lc-nav-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Smooth active navigation */
+.lc-nav-item.active {
+  box-shadow: inset 3px 0 0 #8c7042;
+}
+
+/* Mobile navigation improvements */
+@media (max-width: 760px) {
+  .lc-sidebar {
+    z-index: 101;
+    overscroll-behavior: contain;
+  }
+
+  .lc-sidebar-overlay {
+    z-index: 100;
+  }
+
+  .lc-topbar {
+    min-width: 0;
+  }
+
+  .lc-breadcrumb {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .lc-content {
+    width: 100%;
+    overflow-x: hidden;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .lc-dashboard *,
+  .lc-dashboard *::before,
+  .lc-dashboard *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

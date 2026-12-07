@@ -21,81 +21,6 @@ const departments = [
   "Legal & Compliance",
 ];
 
-const initialBudgets = [
-  {
-    id: 1,
-    department: "Property & Accommodation",
-    period: "November 2026",
-    amount: 450000,
-    spent: 285000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 2,
-    department: "Curator Relations",
-    period: "November 2026",
-    amount: 250000,
-    spent: 175000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 3,
-    department: "Finance & Accounts",
-    period: "November 2026",
-    amount: 180000,
-    spent: 95000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 4,
-    department: "Customer Service",
-    period: "November 2026",
-    amount: 200000,
-    spent: 165000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 5,
-    department: "Marketing",
-    period: "November 2026",
-    amount: 350000,
-    spent: 390000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 6,
-    department: "Technology & IT",
-    period: "November 2026",
-    amount: 300000,
-    spent: 190000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 7,
-    department: "Human Resources",
-    period: "November 2026",
-    amount: 160000,
-    spent: 80000,
-    status: "Approved",
-    changeRequest: null,
-  },
-  {
-    id: 8,
-    department: "Legal & Compliance",
-    period: "November 2026",
-    amount: 220000,
-    spent: 120000,
-    status: "Approved",
-    changeRequest: null,
-  },
-];
-
 const OPEN_REQUEST_STATUSES = [
   "Pending Finance Review",
   "Under Director Review",
@@ -112,13 +37,43 @@ const formatCurrency = (amount) =>
     maximumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
+const createRecordId = (prefix) => {
+  if (globalThis.crypto?.randomUUID) {
+    return `${prefix}-${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+const getDefaultPeriod = () =>
+  new Intl.DateTimeFormat("en-KE", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+
 const DepartmentBudgets = () => {
-  const [budgets, setBudgets] = useState(() =>
-    readDepartmentBudgets(initialBudgets),
-  );
+  const defaultPeriod = getDefaultPeriod();
 
-  const [selectedPeriod, setSelectedPeriod] = useState("November 2026");
+  const [initialBudgetLoad] = useState(() => {
+    try {
+      return {
+        records: readDepartmentBudgets([]),
+        error: false,
+      };
+    } catch (error) {
+      console.error("Unable to load department budgets:", error);
 
+      return {
+        records: [],
+        error: true,
+      };
+    }
+  });
+
+  const [budgets, setBudgets] = useState(initialBudgetLoad.records);
+  const [storageError, setStorageError] = useState(initialBudgetLoad.error);
+
+  const [selectedPeriod, setSelectedPeriod] = useState("All Periods");
   const [selectedDepartment, setSelectedDepartment] =
     useState("All Departments");
 
@@ -128,45 +83,75 @@ const DepartmentBudgets = () => {
 
   const [formData, setFormData] = useState({
     department: "",
-    period: "November 2026",
+    period: defaultPeriod,
     amount: "",
     reason: "",
   });
 
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("info");
 
-  // Keep this page updated when Finance processes an approval.
+  // Refresh records when another Finance workspace changes them.
   useEffect(() => {
     const unsubscribe = subscribeToFinanceUpdates(() => {
-      setBudgets(readDepartmentBudgets(initialBudgets));
+      try {
+        const updatedBudgets = readDepartmentBudgets([]);
+
+        setBudgets(updatedBudgets);
+        setStorageError(false);
+      } catch (error) {
+        console.error("Unable to refresh department budgets:", error);
+        setStorageError(true);
+      }
     });
 
     return unsubscribe;
   }, []);
 
-  // Save budget changes to the shared finance store.
+  const showFeedback = (text, type = "info") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
   const commitBudgets = (nextBudgets) => {
-    setBudgets(nextBudgets);
-    saveDepartmentBudgets(nextBudgets);
+    try {
+      saveDepartmentBudgets(nextBudgets);
+      setBudgets(nextBudgets);
+      setStorageError(false);
+      return true;
+    } catch (error) {
+      console.error("Unable to save department budgets:", error);
+      setStorageError(true);
+
+      showFeedback(
+        error?.message || "Unable to save the budget records.",
+        "error",
+      );
+
+      return false;
+    }
   };
 
   const periods = useMemo(
-    () => [...new Set(budgets.map((item) => item.period))].sort(),
+    () =>
+      [...new Set(budgets.map((item) => item.period).filter(Boolean))].sort(),
     [budgets],
   );
 
-  const filteredBudgets = useMemo(() => {
-    return budgets.filter((item) => {
-      const periodMatches =
-        selectedPeriod === "All Periods" || item.period === selectedPeriod;
+  const filteredBudgets = useMemo(
+    () =>
+      budgets.filter((item) => {
+        const periodMatches =
+          selectedPeriod === "All Periods" || item.period === selectedPeriod;
 
-      const departmentMatches =
-        selectedDepartment === "All Departments" ||
-        item.department === selectedDepartment;
+        const departmentMatches =
+          selectedDepartment === "All Departments" ||
+          item.department === selectedDepartment;
 
-      return periodMatches && departmentMatches;
-    });
-  }, [budgets, selectedPeriod, selectedDepartment]);
+        return periodMatches && departmentMatches;
+      }),
+    [budgets, selectedPeriod, selectedDepartment],
+  );
 
   const totals = useMemo(() => {
     const approved = filteredBudgets.filter(
@@ -177,40 +162,59 @@ const DepartmentBudgets = () => {
       (item) => item.status === "Pending Approval",
     );
 
-    const totalBudget = approved.reduce((sum, item) => sum + item.amount, 0);
+    const totalBudget = approved.reduce(
+      (sum, item) => sum + Number(item.amount || 0),
+      0,
+    );
 
-    const totalSpent = approved.reduce((sum, item) => sum + item.spent, 0);
+    const totalSpent = approved.reduce(
+      (sum, item) => sum + Number(item.spent || 0),
+      0,
+    );
 
     return {
       totalBudget,
       totalSpent,
       remaining: totalBudget - totalSpent,
       pendingCount: pending.length,
-      overspent: approved.filter((item) => item.spent > item.amount).length,
+      overspent: approved.filter(
+        (item) => Number(item.spent || 0) > Number(item.amount || 0),
+      ).length,
       pendingChanges: filteredBudgets.filter((item) =>
         isOpenChangeRequest(item.changeRequest?.status),
       ).length,
+      hasApproved: approved.length > 0,
     };
   }, [filteredBudgets]);
 
-  const departmentSummaries = useMemo(() => {
-    return departments.map((department) => {
-      const records = filteredBudgets.filter(
-        (item) => item.department === department && item.status === "Approved",
-      );
+  const departmentSummaries = useMemo(
+    () =>
+      departments.map((department) => {
+        const records = filteredBudgets.filter(
+          (item) =>
+            item.department === department && item.status === "Approved",
+        );
 
-      const budget = records.reduce((sum, item) => sum + item.amount, 0);
-      const spent = records.reduce((sum, item) => sum + item.spent, 0);
+        const budget = records.reduce(
+          (sum, item) => sum + Number(item.amount || 0),
+          0,
+        );
 
-      return {
-        department,
-        budget,
-        spent,
-        remaining: budget - spent,
-        hasBudget: records.length > 0,
-      };
-    });
-  }, [filteredBudgets]);
+        const spent = records.reduce(
+          (sum, item) => sum + Number(item.spent || 0),
+          0,
+        );
+
+        return {
+          department,
+          budget,
+          spent,
+          remaining: budget - spent,
+          hasBudget: records.length > 0,
+        };
+      }),
+    [filteredBudgets],
+  );
 
   const resetForm = () => {
     setShowForm(false);
@@ -219,7 +223,7 @@ const DepartmentBudgets = () => {
 
     setFormData({
       department: "",
-      period: "November 2026",
+      period: defaultPeriod,
       amount: "",
       reason: "",
     });
@@ -242,8 +246,7 @@ const DepartmentBudgets = () => {
 
     setFormData({
       department: "",
-      period:
-        selectedPeriod === "All Periods" ? "November 2026" : selectedPeriod,
+      period: selectedPeriod === "All Periods" ? defaultPeriod : selectedPeriod,
       amount: "",
       reason: "",
     });
@@ -254,8 +257,9 @@ const DepartmentBudgets = () => {
 
   const openEditForm = (budget) => {
     if (budget.status !== "Pending Approval") {
-      setMessage(
+      showFeedback(
         "Approved budgets cannot be edited directly. Submit a change request instead.",
+        "error",
       );
       return;
     }
@@ -272,19 +276,22 @@ const DepartmentBudgets = () => {
 
     setMessage("");
     setShowForm(true);
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const openChangeRequestForm = (budget) => {
     if (budget.status !== "Approved") {
-      setMessage("Change requests are only available for approved budgets.");
+      showFeedback(
+        "Change requests are only available for approved budgets.",
+        "error",
+      );
       return;
     }
 
     if (isOpenChangeRequest(budget.changeRequest?.status)) {
-      setMessage(
+      showFeedback(
         "This budget already has a change request awaiting a decision.",
+        "error",
       );
       return;
     }
@@ -301,13 +308,15 @@ const DepartmentBudgets = () => {
 
     setMessage("");
     setShowForm(true);
-
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleDeleteBudget = (budget) => {
     if (budget.status !== "Pending Approval") {
-      setMessage("Approved budgets are protected and cannot be deleted.");
+      showFeedback(
+        "Approved budgets are protected and cannot be deleted.",
+        "error",
+      );
       return;
     }
 
@@ -319,115 +328,129 @@ const DepartmentBudgets = () => {
 
     const nextBudgets = budgets.filter((item) => item.id !== budget.id);
 
-    commitBudgets(nextBudgets);
+    if (!commitBudgets(nextBudgets)) return;
 
     if (editingBudgetId === budget.id) {
       resetForm();
     }
 
-    setMessage("Pending budget deleted.");
+    showFeedback("Pending budget deleted.", "success");
   };
 
-  // Submit a change request to the shared approval workflow.
   const submitBudgetChangeRequest = (budget, proposedAmount, reason) => {
-    const requests = readBudgetChangeRequests([]);
+    try {
+      const requests = readBudgetChangeRequests([]);
 
-    // Prevent duplicate active requests for the same budget.
-    const existingRequest = requests.find(
-      (request) =>
-        request.budgetId === budget.id && isOpenChangeRequest(request.status),
-    );
+      const existingRequest = requests.find(
+        (request) =>
+          request.budgetId === budget.id && isOpenChangeRequest(request.status),
+      );
 
-    if (existingRequest) {
-      setMessage(
-        "An adjustment request for this budget is already awaiting approval.",
+      if (existingRequest) {
+        showFeedback(
+          "An adjustment request for this budget is already awaiting approval.",
+          "error",
+        );
+        return false;
+      }
+
+      const submittedAt = new Date().toISOString();
+      const difference = proposedAmount - Number(budget.amount);
+      const requestId = createRecordId("BCR");
+
+      const request = {
+        id: requestId,
+        budgetId: budget.id,
+        department: budget.department,
+        period: budget.period,
+        requestedBy: "Department Head",
+        requestType: difference > 0 ? "Budget Increase" : "Budget Reduction",
+        currentAmount: Number(budget.amount),
+        proposedAmount,
+        difference,
+        reason,
+        submittedAt,
+        status: "Pending Finance Review",
+        financeComment: "",
+        directorComment: "",
+        ceoComment: "",
+        history: [
+          {
+            action: "Change request submitted",
+            by: "Department Head",
+            date: submittedAt,
+            comment: reason,
+          },
+        ],
+      };
+
+      const nextBudgets = budgets.map((item) =>
+        item.id === budget.id
+          ? {
+              ...item,
+              changeRequest: {
+                id: requestId,
+                proposedAmount,
+                reason,
+                status: "Pending Finance Review",
+                requestedAt: submittedAt,
+              },
+            }
+          : item,
+      );
+
+      // These two localStorage writes are not atomic.
+      // A backend transaction will be needed for reliable multi-user use.
+      saveBudgetChangeRequests([...requests, request]);
+
+      if (!commitBudgets(nextBudgets)) {
+        showFeedback(
+          "The change request was saved, but the linked budget could not be updated. Review the approval register before trying again.",
+          "error",
+        );
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      showFeedback(
+        error?.message || "Unable to submit the budget change request.",
+        "error",
       );
       return false;
     }
-
-    const requestId = `BCR-${Date.now()}`;
-    const submittedAt = new Date().toISOString();
-
-    const difference = proposedAmount - budget.amount;
-
-    const request = {
-      id: requestId,
-      budgetId: budget.id,
-      department: budget.department,
-      period: budget.period,
-
-      requestedBy: "Department Head",
-
-      requestType:
-        difference > 0
-          ? "Budget Increase"
-          : difference < 0
-            ? "Budget Reduction"
-            : "Budget Adjustment",
-
-      currentAmount: budget.amount,
-      proposedAmount,
-      difference,
-      reason,
-
-      submittedAt,
-      status: "Pending Finance Review",
-
-      financeComment: "",
-      directorComment: "",
-      ceoComment: "",
-
-      history: [
-        {
-          action: "Change request submitted",
-          by: "Department Head",
-          date: submittedAt,
-          comment: reason,
-        },
-      ],
-    };
-
-    // Save the request so it appears in Approval Requests.
-    saveBudgetChangeRequests([...requests, request]);
-
-    // Keep the original approved amount unchanged.
-    const nextBudgets = budgets.map((item) =>
-      item.id === budget.id
-        ? {
-            ...item,
-            changeRequest: {
-              id: requestId,
-              proposedAmount,
-              reason,
-              status: "Pending Finance Review",
-              requestedAt: submittedAt,
-            },
-          }
-        : item,
-    );
-
-    commitBudgets(nextBudgets);
-
-    return true;
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
     const amount = Number(formData.amount);
+    const period = formData.period.trim();
+    const reason = formData.reason.trim();
 
     if (
       !formData.department ||
-      !formData.period.trim() ||
-      !Number.isFinite(amount) ||
+      !departments.includes(formData.department) ||
+      !period ||
+      period.length > 60 ||
+      !Number.isSafeInteger(amount) ||
       amount <= 0
     ) {
-      setMessage("Please enter a department, period and valid budget amount.");
+      showFeedback(
+        "Please enter a valid department, budget period and positive whole-number amount.",
+        "error",
+      );
       return;
     }
 
-    if (formMode === "request-change" && !formData.reason.trim()) {
-      setMessage("Please provide a reason for the proposed budget change.");
+    if (
+      formMode === "request-change" &&
+      (reason.length < 5 || reason.length > 1000)
+    ) {
+      showFeedback(
+        "Please provide a clear reason between 5 and 1,000 characters.",
+        "error",
+      );
       return;
     }
 
@@ -436,12 +459,13 @@ const DepartmentBudgets = () => {
         (item) =>
           item.id !== editingBudgetId &&
           item.department === formData.department &&
-          item.period.toLowerCase() === formData.period.trim().toLowerCase(),
+          item.period.toLowerCase() === period.toLowerCase(),
       );
 
       if (duplicate) {
-        setMessage(
+        showFeedback(
           "A budget allocation already exists for this department and period.",
+          "error",
         );
         return;
       }
@@ -449,91 +473,118 @@ const DepartmentBudgets = () => {
 
     if (formMode === "create") {
       const newBudget = {
-        id: Date.now(),
+        id: createRecordId("BUD"),
         department: formData.department,
-        period: formData.period.trim(),
+        period,
         amount,
         spent: 0,
         status: "Pending Approval",
         changeRequest: null,
       };
 
-      commitBudgets([...budgets, newBudget]);
+      if (!commitBudgets([...budgets, newBudget])) return;
 
       setSelectedPeriod(newBudget.period);
       setSelectedDepartment("All Departments");
 
-      setMessage("New budget submitted for approval.");
+      resetForm();
+
+      showFeedback(
+        "New budget submitted for approval. It is not yet an approved allocation.",
+        "success",
+      );
+      return;
     }
 
     if (formMode === "edit-pending") {
+      const existingBudget = budgets.find(
+        (item) => item.id === editingBudgetId,
+      );
+
+      if (!existingBudget || existingBudget.status !== "Pending Approval") {
+        showFeedback(
+          "The pending budget could not be found or is no longer editable.",
+          "error",
+        );
+        return;
+      }
+
       const nextBudgets = budgets.map((item) =>
-        item.id === editingBudgetId && item.status === "Pending Approval"
+        item.id === editingBudgetId
           ? {
               ...item,
               department: formData.department,
-              period: formData.period.trim(),
+              period,
               amount,
             }
           : item,
       );
 
-      commitBudgets(nextBudgets);
+      if (!commitBudgets(nextBudgets)) return;
 
-      setSelectedPeriod(formData.period.trim());
+      setSelectedPeriod(period);
       setSelectedDepartment("All Departments");
 
-      setMessage("Pending budget updated. It still requires approval.");
+      resetForm();
+
+      showFeedback(
+        "Pending budget updated. It still requires approval.",
+        "success",
+      );
+      return;
     }
 
     if (formMode === "request-change") {
       const budget = budgets.find((item) => item.id === editingBudgetId);
 
       if (!budget || budget.status !== "Approved") {
-        setMessage("The selected approved budget could not be found.");
+        showFeedback(
+          "The selected approved budget could not be found.",
+          "error",
+        );
         return;
       }
 
       if (isOpenChangeRequest(budget.changeRequest?.status)) {
-        setMessage(
-          "This budget already has a change request awaiting a decision.",
+        showFeedback(
+          "This budget already has a change request awaiting approval.",
+          "error",
         );
         return;
       }
 
-      if (amount === budget.amount) {
-        setMessage(
+      if (amount === Number(budget.amount)) {
+        showFeedback(
           "The proposed amount is the same as the current approved amount.",
+          "error",
         );
         return;
       }
 
-      const submitted = submitBudgetChangeRequest(
-        budget,
-        amount,
-        formData.reason.trim(),
-      );
+      const submitted = submitBudgetChangeRequest(budget, amount, reason);
 
       if (!submitted) return;
 
-      setMessage(
-        "Change request submitted to Finance for review. The approved amount has not changed.",
+      resetForm();
+
+      showFeedback(
+        "Change request submitted to Finance. The approved amount remains unchanged until the approval process is completed.",
+        "success",
       );
     }
-
-    resetForm();
   };
 
   const getBudgetStatus = (item) => {
-    if (item.status === "Pending Approval") {
-      return "pending";
-    }
+    if (item.status === "Pending Approval") return "pending";
 
-    if (item.spent > item.amount) {
+    if (Number(item.spent || 0) > Number(item.amount || 0)) {
       return "overspent";
     }
 
-    if (item.amount > 0 && item.spent / item.amount >= 0.8) {
+    if (
+      Number(item.amount || 0) > 0 &&
+      Number(item.spent || 0) / Number(item.amount || 0) >= 0.8
+    ) {
       return "warning";
     }
 
@@ -556,14 +607,27 @@ const DepartmentBudgets = () => {
           type="button"
           className="budget-primary-button"
           onClick={showForm ? resetForm : openCreateForm}
+          disabled={storageError}
         >
           {showForm ? "Close Form" : "+ Allocate Budget"}
         </button>
       </div>
 
       {message && (
-        <div className="budget-message" role="status">
+        <div
+          className={`budget-message ${messageType}`}
+          role="status"
+          aria-live="polite"
+        >
           {message}
+        </div>
+      )}
+
+      {storageError && (
+        <div className="budget-message error" role="alert">
+          Financial records could not be loaded or saved correctly. Check the
+          browser storage before making further changes. Existing stored data
+          has not been intentionally deleted.
         </div>
       )}
 
@@ -606,7 +670,6 @@ const DepartmentBudgets = () => {
                 required
               >
                 <option value="">Select department</option>
-
                 {departments.map((department) => (
                   <option key={department} value={department}>
                     {department}
@@ -624,6 +687,7 @@ const DepartmentBudgets = () => {
                 value={formData.period}
                 onChange={handleInputChange}
                 disabled={formMode === "request-change"}
+                maxLength={60}
                 required
               />
             </label>
@@ -632,7 +696,6 @@ const DepartmentBudgets = () => {
               {formMode === "request-change"
                 ? "Proposed new amount (KSh)"
                 : "Budget amount (KSh)"}
-
               <input
                 type="number"
                 name="amount"
@@ -651,6 +714,7 @@ const DepartmentBudgets = () => {
                 <textarea
                   name="reason"
                   rows="4"
+                  maxLength={1000}
                   placeholder="Explain why this budget adjustment is necessary..."
                   value={formData.reason}
                   onChange={handleInputChange}
@@ -676,7 +740,11 @@ const DepartmentBudgets = () => {
           )}
 
           <div className="budget-form-actions">
-            <button type="submit" className="budget-primary-button">
+            <button
+              type="submit"
+              className="budget-primary-button"
+              disabled={storageError}
+            >
               {formMode === "create"
                 ? "Submit for Approval"
                 : formMode === "edit-pending"
@@ -703,7 +771,6 @@ const DepartmentBudgets = () => {
             onChange={(event) => setSelectedPeriod(event.target.value)}
           >
             <option value="All Periods">All Periods</option>
-
             {periods.map((period) => (
               <option key={period} value={period}>
                 {period}
@@ -719,7 +786,6 @@ const DepartmentBudgets = () => {
             onChange={(event) => setSelectedDepartment(event.target.value)}
           >
             <option value="All Departments">All Departments</option>
-
             {departments.map((department) => (
               <option key={department} value={department}>
                 {department}
@@ -732,20 +798,30 @@ const DepartmentBudgets = () => {
       <div className="budget-summary-grid">
         <div className="budget-summary-card">
           <span>Total Approved Budget</span>
-          <h3>{formatCurrency(totals.totalBudget)}</h3>
+          <h3>
+            {totals.hasApproved ? formatCurrency(totals.totalBudget) : "—"}
+          </h3>
           <small>Approved allocations</small>
         </div>
 
         <div className="budget-summary-card">
           <span>Actual Expenditure</span>
-          <h3>{formatCurrency(totals.totalSpent)}</h3>
+          <h3>
+            {totals.hasApproved ? formatCurrency(totals.totalSpent) : "—"}
+          </h3>
           <small>Recorded departmental spending</small>
         </div>
 
         <div className="budget-summary-card">
           <span>Remaining Balance</span>
-          <h3 className={totals.remaining < 0 ? "budget-negative" : ""}>
-            {formatCurrency(totals.remaining)}
+          <h3
+            className={
+              totals.remaining < 0 && totals.totalBudget > 0
+                ? "budget-negative"
+                : ""
+            }
+          >
+            {totals.hasApproved ? formatCurrency(totals.remaining) : "—"}
           </h3>
           <small>Approved budget less expenditure</small>
         </div>
@@ -804,7 +880,6 @@ const DepartmentBudgets = () => {
                 : 0;
 
             const isOverspent = item.remaining < 0;
-
             const isWarning =
               item.budget > 0 && item.spent / item.budget >= 0.8;
 
@@ -837,12 +912,16 @@ const DepartmentBudgets = () => {
                 <div className="budget-card-figures">
                   <div>
                     <small>Approved budget</small>
-                    <strong>{formatCurrency(item.budget)}</strong>
+                    <strong>
+                      {item.hasBudget ? formatCurrency(item.budget) : "—"}
+                    </strong>
                   </div>
 
                   <div>
                     <small>Actual spending</small>
-                    <strong>{formatCurrency(item.spent)}</strong>
+                    <strong>
+                      {item.hasBudget ? formatCurrency(item.spent) : "—"}
+                    </strong>
                   </div>
                 </div>
 
@@ -857,9 +936,14 @@ const DepartmentBudgets = () => {
 
                 <div className="budget-remaining">
                   <span>Remaining balance</span>
-                  <strong className={isOverspent ? "budget-negative" : ""}>
-                    {formatCurrency(item.remaining)}
-                  </strong>
+
+                  {item.hasBudget ? (
+                    <strong className={isOverspent ? "budget-negative" : ""}>
+                      {formatCurrency(item.remaining)}
+                    </strong>
+                  ) : (
+                    <strong>—</strong>
+                  )}
                 </div>
 
                 {!item.hasBudget && (
@@ -900,7 +984,9 @@ const DepartmentBudgets = () => {
           <tbody>
             {filteredBudgets.length > 0 ? (
               filteredBudgets.map((item) => {
-                const balance = item.amount - item.spent;
+                const amount = Number(item.amount || 0);
+                const spent = Number(item.spent || 0);
+                const balance = amount - spent;
                 const status = getBudgetStatus(item);
                 const isPending = item.status === "Pending Approval";
                 const changeStatus = item.changeRequest?.status;
@@ -909,8 +995,8 @@ const DepartmentBudgets = () => {
                   <tr key={item.id}>
                     <td>{item.department}</td>
                     <td>{item.period}</td>
-                    <td>{formatCurrency(item.amount)}</td>
-                    <td>{formatCurrency(item.spent)}</td>
+                    <td>{formatCurrency(amount)}</td>
+                    <td>{formatCurrency(spent)}</td>
 
                     <td className={balance < 0 ? "budget-negative" : ""}>
                       {formatCurrency(balance)}
@@ -955,6 +1041,7 @@ const DepartmentBudgets = () => {
                               type="button"
                               className="budget-edit-button"
                               onClick={() => openEditForm(item)}
+                              disabled={storageError}
                             >
                               Edit
                             </button>
@@ -963,6 +1050,7 @@ const DepartmentBudgets = () => {
                               type="button"
                               className="budget-delete-button"
                               onClick={() => handleDeleteBudget(item)}
+                              disabled={storageError}
                             >
                               Delete
                             </button>
@@ -971,7 +1059,9 @@ const DepartmentBudgets = () => {
                           <button
                             type="button"
                             className="budget-edit-button"
-                            disabled={isOpenChangeRequest(changeStatus)}
+                            disabled={
+                              storageError || isOpenChangeRequest(changeStatus)
+                            }
                             onClick={() => openChangeRequestForm(item)}
                           >
                             Request Change
@@ -1005,13 +1095,14 @@ const DepartmentBudgets = () => {
       </div>
 
       <div className="budget-demo-note">
-        <strong>Demonstration data</strong>
+        <strong>Live records pending backend integration</strong>
         <p>
-          The current allocations and expenditure figures are fictional
-          examples. Records and change requests are currently shared between the
-          finance pages using browser local storage. Database integration,
-          verified employee permissions, notifications and permanent audit
-          history will be implemented during backend development.
+          No fictional approved allocations or expenditure figures are
+          preloaded. Budget records created here are currently stored in this
+          browser using local storage and are not shared securely between
+          employees or devices. Employee permissions, verified approvals,
+          notifications, permanent audit history and reliable multi-user
+          financial records require backend integration.
         </p>
       </div>
     </div>

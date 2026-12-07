@@ -205,10 +205,9 @@
 
 .hrw-expense-row {
   display: grid;
-  grid-template-columns: 32px minmax(150px, 1.5fr) minmax(130px, 1fr) minmax(
-      110px,
-      0.8fr
-    ) 32px;
+  grid-template-columns:
+    32px minmax(150px, 1.5fr) minmax(130px, 1fr) minmax(110px, 0.8fr)
+    32px;
   align-items: end;
   gap: 12px;
   padding: 15px;
@@ -592,5 +591,76 @@
 
   .hrw-detail-grid {
     grid-template-columns: 1fr;
+  }
+}
+/* Layout and accessibility improvements */
+.hrw-page,
+.hrw-page * {
+  box-sizing: border-box;
+}
+
+.hrw-page {
+  min-width: 0;
+}
+
+.hrw-header > div,
+.hrw-panel,
+.hrw-modal,
+.hrw-expense-row,
+.hrw-detail-grid {
+  min-width: 0;
+}
+
+.hrw-page button:focus-visible,
+.hrw-page input:focus-visible,
+.hrw-page select:focus-visible,
+.hrw-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.hrw-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hrw-notice {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.hrw-table td,
+.hrw-detail-section p,
+.hrw-history-item {
+  overflow-wrap: anywhere;
+}
+
+.hrw-modal-backdrop {
+  overflow-y: auto;
+}
+
+.hrw-modal {
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 600px) {
+  .hrw-modal-backdrop {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .hrw-modal {
+    max-height: calc(100vh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hrw-page *,
+  .hrw-page *::before,
+  .hrw-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

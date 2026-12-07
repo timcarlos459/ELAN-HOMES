@@ -13,22 +13,62 @@ import {
   formatTime,
 } from "./customerReservationsUtils";
 
-function ViewingRequestsWorkspace({ requests = [] }) {
-  const awaiting = requests.filter((request) =>
-    ["requested", "pending", "awaiting_review"].includes(
-      String(getViewingStatus(request)).toLowerCase(),
-    ),
-  ).length;
+function normaliseStatus(value) {
+  return String(value || "awaiting_review")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
 
-  const confirmed = requests.filter((request) =>
-    ["confirmed", "viewing_confirmed"].includes(
-      String(getViewingStatus(request)).toLowerCase(),
-    ),
-  ).length;
+function formatStatus(value) {
+  return String(value || "Awaiting review")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
 
-  const rescheduled = requests.filter(
+function getStatusClass(status) {
+  return normaliseStatus(status).replace(/[^a-z0-9]+/g, "-");
+}
+
+function getRequestKey(request, index) {
+  return (
+    request.id ||
+    request.reference ||
+    request.enquiryId ||
+    `viewing-request-${index}`
+  );
+}
+
+function getValidRequests(requests) {
+  if (!Array.isArray(requests)) return [];
+
+  return requests.filter(
     (request) =>
-      String(getViewingStatus(request)).toLowerCase() === "rescheduled",
+      request && typeof request === "object" && !Array.isArray(request),
+  );
+}
+
+function ViewingRequestsWorkspace({ requests = [] }) {
+  const viewingRequests = getValidRequests(requests);
+
+  const awaiting = viewingRequests.filter((request) =>
+    [
+      "requested",
+      "pending",
+      "awaiting_review",
+      "awaiting_confirmation",
+      "under_review",
+    ].includes(normaliseStatus(getViewingStatus(request))),
+  ).length;
+
+  const confirmed = viewingRequests.filter((request) =>
+    ["confirmed", "viewing_confirmed"].includes(
+      normaliseStatus(getViewingStatus(request)),
+    ),
+  ).length;
+
+  const rescheduled = viewingRequests.filter(
+    (request) => normaliseStatus(getViewingStatus(request)) === "rescheduled",
   ).length;
 
   return (
@@ -47,7 +87,7 @@ function ViewingRequestsWorkspace({ requests = [] }) {
       </div>
 
       <div className="vr-stat-grid">
-        <StatCard label="All Viewing Requests" value={requests.length} />
+        <StatCard label="All Viewing Requests" value={viewingRequests.length} />
 
         <StatCard label="Awaiting Confirmation" value={awaiting} />
 
@@ -56,7 +96,7 @@ function ViewingRequestsWorkspace({ requests = [] }) {
         <StatCard label="Rescheduled Viewings" value={rescheduled} />
       </div>
 
-      {requests.length === 0 ? (
+      {viewingRequests.length === 0 ? (
         <div className="vr-empty-state">
           <h3>No Viewing Requests Yet</h3>
 
@@ -67,21 +107,28 @@ function ViewingRequestsWorkspace({ requests = [] }) {
         </div>
       ) : (
         <div className="vr-request-list">
-          {requests.map((request, index) => {
-            const status = getViewingStatus(request);
+          {viewingRequests.map((request, index) => {
+            const rawStatus = getViewingStatus(request);
+            const status = normaliseStatus(rawStatus);
+
+            const customerMessage =
+              typeof request.message === "string" ? request.message.trim() : "";
 
             return (
               <article
                 className="vr-request-card"
-                key={request.id || request.reference || index}
+                key={getRequestKey(request, index)}
               >
                 <div className="vr-card-header">
-                  <div>
+                  <div className="vr-card-heading">
                     <span className="vr-reference">
-                      VIEWING REQUEST {request.reference || request.id || ""}
+                      VIEWING REQUEST{" "}
+                      {request.reference || request.id || `#${index + 1}`}
                     </span>
 
-                    <h3>{getListingTitle(request)}</h3>
+                    <h3>
+                      {getListingTitle(request) || "Property not specified"}
+                    </h3>
 
                     {getListingLocation(request) && (
                       <p>{getListingLocation(request)}</p>
@@ -89,11 +136,10 @@ function ViewingRequestsWorkspace({ requests = [] }) {
                   </div>
 
                   <span
-                    className={`vr-status status-${String(status)
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, "-")}`}
+                    className={`vr-status status-${getStatusClass(status)}`}
+                    aria-label={`Viewing status: ${formatStatus(status)}`}
                   >
-                    {String(status).replace(/_/g, " ")}
+                    {formatStatus(status)}
                   </span>
                 </div>
 
@@ -110,21 +156,15 @@ function ViewingRequestsWorkspace({ requests = [] }) {
                     value={formatTime(getViewingTime(request))}
                   />
 
-                  <Detail
-                    label="Email"
-                    value={getCustomerEmail(request) || "Not provided"}
-                  />
+                  <Detail label="Email" value={getCustomerEmail(request)} />
 
-                  <Detail
-                    label="Phone"
-                    value={getCustomerPhone(request) || "Not provided"}
-                  />
+                  <Detail label="Phone" value={getCustomerPhone(request)} />
                 </div>
 
-                {request.message && (
+                {customerMessage && (
                   <div className="vr-message">
                     <span>Customer Message</span>
-                    <p>{request.message}</p>
+                    <p>{customerMessage}</p>
                   </div>
                 )}
 

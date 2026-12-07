@@ -50,26 +50,26 @@ const payrollViews = [
 const overviewItems = [
   {
     label: "Total Company Income",
-    value: "KSh 0",
-    description: "Verified company income",
+    value: "—",
+    description: "Awaiting verified income records",
     icon: "↗",
   },
   {
     label: "Total Expenses",
-    value: "KSh 0",
-    description: "Recorded company expenses",
+    value: "—",
+    description: "Awaiting verified expense records",
     icon: "↘",
   },
   {
     label: "Outstanding Curator Payments",
-    value: "KSh 0",
-    description: "Commissions awaiting payment",
+    value: "—",
+    description: "Awaiting verified commission records",
     icon: "♙",
   },
   {
     label: "Pending Approvals",
-    value: "0",
-    description: "Awaiting authorised review",
+    value: "—",
+    description: "Awaiting connected approval records",
     icon: "◷",
   },
 ];
@@ -78,6 +78,7 @@ const departments = [
   "Property & Accommodation",
   "Curator Relations",
   "Finance & Accounts",
+  "Customers & Reservations",
   "Customer Service",
   "Marketing",
   "Technology & IT",
@@ -95,11 +96,6 @@ const FinanceAccounts = () => {
     if (id === "payroll") {
       setActivePayrollView("dashboard");
     }
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
   };
 
   const openPayrollView = (view) => {
@@ -115,7 +111,7 @@ const FinanceAccounts = () => {
           <small>FINANCE & ACCOUNTS</small>
         </div>
 
-        <nav className="finance-menu">
+        <nav className="finance-menu" aria-label="Finance workspaces">
           <p className="finance-menu-heading">FINANCE MANAGEMENT</p>
 
           {menuItems.map((item) => (
@@ -123,9 +119,10 @@ const FinanceAccounts = () => {
               key={item.id}
               type="button"
               className={activeTab === item.id ? "active" : ""}
+              aria-current={activeTab === item.id ? "page" : undefined}
               onClick={() => openWorkspace(item.id)}
             >
-              <span>{item.icon}</span>
+              <span aria-hidden="true">{item.icon}</span>
               {item.label}
             </button>
           ))}
@@ -184,7 +181,7 @@ const FinanceAccounts = () => {
                   <div className="finance-stat-card" key={item.label}>
                     <div className="finance-stat-top">
                       <span>{item.label}</span>
-                      <span>{item.icon}</span>
+                      <span aria-hidden="true">{item.icon}</span>
                     </div>
                     <h3>{item.value}</h3>
                     <small>{item.description}</small>
@@ -210,7 +207,7 @@ const FinanceAccounts = () => {
                     key={item.id}
                     onClick={() => openWorkspace(item.id)}
                   >
-                    <span>{item.icon}</span>
+                    <span aria-hidden="true">{item.icon}</span>
                     <strong>{item.label}</strong>
                     <small>Open {item.label.toLowerCase()} workspace</small>
                   </button>
@@ -222,7 +219,7 @@ const FinanceAccounts = () => {
                   <span>ORGANISATIONAL PAYROLL</span>
                   <h2>Department Salary Structure</h2>
                   <p>
-                    Payroll will be organised by the eight company departments.
+                    Payroll organisation across all nine company departments.
                   </p>
                 </div>
               </div>
@@ -237,6 +234,15 @@ const FinanceAccounts = () => {
                     <small>Employee records pending</small>
                   </div>
                 ))}
+              </div>
+
+              <div className="finance-development-note">
+                <strong>Financial data connection</strong>
+                <p>
+                  Overview figures will display when verified financial records
+                  are connected. The figures are intentionally not estimated or
+                  presented as live company balances.
+                </p>
               </div>
             </>
           )}
@@ -270,16 +276,22 @@ const FinanceAccounts = () => {
                 <h2>Staff Payroll</h2>
                 <p>
                   Manage employee salaries, payment records and departmental
-                  payroll across ÉLAN HOMES.
+                  payroll across all nine ÉLAN HOMES departments.
                 </p>
               </div>
 
-              <nav className="finance-payroll-navigation">
+              <nav
+                className="finance-payroll-navigation"
+                aria-label="Payroll workspaces"
+              >
                 {payrollViews.map((view) => (
                   <button
                     key={view.id}
                     type="button"
                     className={activePayrollView === view.id ? "active" : ""}
+                    aria-current={
+                      activePayrollView === view.id ? "page" : undefined
+                    }
                     onClick={() => openPayrollView(view.id)}
                   >
                     {view.label}
@@ -296,10 +308,11 @@ const FinanceAccounts = () => {
               <div className="finance-development-note">
                 <strong>Payroll development stage</strong>
                 <p>
-                  The current payroll records are demonstration data. Employee
-                  information, verified salary payments, HR records and
-                  departmental permissions will be connected during backend
-                  integration.
+                  Payroll records are currently part of the application
+                  prototype. Verified employee information, HR records,
+                  authorised salary approvals and actual payment processing
+                  require backend integration. Displayed records should not be
+                  treated as confirmed salary payments.
                 </p>
               </div>
             </div>

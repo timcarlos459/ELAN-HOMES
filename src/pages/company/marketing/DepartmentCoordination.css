@@ -345,3 +345,69 @@
     width: 100%;
   }
 }
+
+.mcoord-workspace,
+.mcoord-workspace * {
+  box-sizing: border-box;
+}
+
+.mcoord-workspace {
+  min-width: 0;
+}
+
+.mcoord-record-card,
+.mcoord-record-details > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcoord-feedback {
+  padding: 13px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mcoord-success {
+  background: #edf5ed;
+  color: #386b40;
+}
+
+.mcoord-error {
+  background: #fbefed;
+  border-color: #e8c9c4;
+  color: #98483f;
+}
+
+.mcoord-workspace button:disabled,
+.mcoord-workspace input:disabled,
+.mcoord-workspace select:disabled,
+.mcoord-workspace textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mcoord-workspace button:focus-visible,
+.mcoord-workspace input:focus-visible,
+.mcoord-workspace select:focus-visible,
+.mcoord-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .mcoord-record-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcoord-workspace *,
+  .mcoord-workspace *::before,
+  .mcoord-workspace *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -1,6 +1,6 @@
 /* =========================================
    ÉLAN HOMES — PAYROLL DATA
-   DEMONSTRATION DATA
+   No demonstration records
 ========================================= */
 
 export const payrollDepartments = [
@@ -15,6 +15,10 @@ export const payrollDepartments = [
   {
     id: "finance-accounts",
     name: "Finance & Accounts",
+  },
+  {
+    id: "customers-reservations",
+    name: "Customers & Reservations",
   },
   {
     id: "customer-service",
@@ -38,117 +42,5 @@ export const payrollDepartments = [
   },
 ];
 
-export const payrollRecords = [
-  {
-    id: "PAY001",
-    employeeReference: "ELAN001",
-    employeeName: "Property Officer Demo",
-    departmentId: "property-accommodation",
-    position: "Property Officer",
-    period: "November 2026",
-    grossSalary: 65000,
-    deductions: 5000,
-    netSalary: 60000,
-    paymentStatus: "paid",
-    paymentDate: "2026-11-25",
-    paymentReference: "DEMO-PAY-001",
-  },
-  {
-    id: "PAY002",
-    employeeReference: "ELAN002",
-    employeeName: "Curator Relations Officer Demo",
-    departmentId: "curator-relations",
-    position: "Curator Relations Officer",
-    period: "November 2026",
-    grossSalary: 55000,
-    deductions: 4000,
-    netSalary: 51000,
-    paymentStatus: "outstanding",
-    paymentDate: null,
-    paymentReference: "",
-  },
-  {
-    id: "PAY003",
-    employeeReference: "ELAN003",
-    employeeName: "Finance Officer Demo",
-    departmentId: "finance-accounts",
-    position: "Finance Officer",
-    period: "November 2026",
-    grossSalary: 75000,
-    deductions: 7000,
-    netSalary: 68000,
-    paymentStatus: "paid",
-    paymentDate: "2026-11-26",
-    paymentReference: "DEMO-PAY-003",
-  },
-  {
-    id: "PAY004",
-    employeeReference: "ELAN004",
-    employeeName: "Customer Service Officer Demo",
-    departmentId: "customer-service",
-    position: "Customer Service Officer",
-    period: "November 2026",
-    grossSalary: 45000,
-    deductions: 3000,
-    netSalary: 42000,
-    paymentStatus: "outstanding",
-    paymentDate: null,
-    paymentReference: "",
-  },
-  {
-    id: "PAY005",
-    employeeReference: "ELAN005",
-    employeeName: "Marketing Officer Demo",
-    departmentId: "marketing",
-    position: "Marketing Officer",
-    period: "November 2026",
-    grossSalary: 60000,
-    deductions: 5000,
-    netSalary: 55000,
-    paymentStatus: "paid",
-    paymentDate: "2026-11-26",
-    paymentReference: "DEMO-PAY-005",
-  },
-  {
-    id: "PAY006",
-    employeeReference: "ELAN006",
-    employeeName: "IT Officer Demo",
-    departmentId: "technology-it",
-    position: "IT Officer",
-    period: "November 2026",
-    grossSalary: 80000,
-    deductions: 8000,
-    netSalary: 72000,
-    paymentStatus: "outstanding",
-    paymentDate: null,
-    paymentReference: "",
-  },
-  {
-    id: "PAY007",
-    employeeReference: "ELAN007",
-    employeeName: "HR Officer Demo",
-    departmentId: "human-resources",
-    position: "HR Officer",
-    period: "November 2026",
-    grossSalary: 65000,
-    deductions: 5000,
-    netSalary: 60000,
-    paymentStatus: "paid",
-    paymentDate: "2026-11-27",
-    paymentReference: "DEMO-PAY-007",
-  },
-  {
-    id: "PAY008",
-    employeeReference: "ELAN008",
-    employeeName: "Legal Officer Demo",
-    departmentId: "legal-compliance",
-    position: "Legal Officer",
-    period: "November 2026",
-    grossSalary: 70000,
-    deductions: 6000,
-    netSalary: 64000,
-    paymentStatus: "outstanding",
-    paymentDate: null,
-    paymentReference: "",
-  },
-];
+// Genuine payroll records will be added through the payroll system.
+export const payrollRecords = [];

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   readSharedRecords,
   saveSharedRecords,
@@ -7,25 +7,27 @@ import {
 import "./CustomerFollowUps.css";
 
 const DEPARTMENT = "Customer Service";
+const COMPLETED_STATUSES = ["completed", "resolved"];
+const CLOSED_STATUSES = [...COMPLETED_STATUSES, "cancelled"];
 
 const getFollowUps = (record) =>
-  Array.isArray(record.followUps) ? record.followUps : [];
+  Array.isArray(record?.followUps) ? record.followUps : [];
 
 const getCustomerName = (record) =>
-  record.customerName ||
-  record.customer?.fullName ||
-  record.customer?.name ||
+  record?.customerName ||
+  record?.customer?.fullName ||
+  record?.customer?.name ||
   "Customer name unavailable";
 
 const getCustomerContact = (record) =>
-  record.customerEmail ||
-  record.customer?.email ||
-  record.customerPhone ||
-  record.customer?.phone ||
+  record?.customerEmail ||
+  record?.customer?.email ||
+  record?.customerPhone ||
+  record?.customer?.phone ||
   "Contact unavailable";
 
 const getFollowUpDate = (followUp) =>
-  followUp.dueAt || followUp.dueDate || followUp.scheduledAt || "";
+  followUp?.dueAt || followUp?.dueDate || followUp?.scheduledAt || "";
 
 const formatDate = (value) => {
   if (!value) return "Not scheduled";
@@ -43,35 +45,59 @@ const formatDate = (value) => {
   });
 };
 
-const CURRENT_TIME = Date.now();
-
-const isOverdue = (followUp) => {
+const isOverdue = (followUp, now = Date.now()) => {
   const dueDate = getFollowUpDate(followUp);
-
-  if (!dueDate) return false;
-
-  const status = String(followUp.status || "").toLowerCase();
+  const dueTime = new Date(dueDate).getTime();
+  const status = String(followUp?.status || "Pending").toLowerCase();
 
   return (
-    new Date(dueDate).getTime() < CURRENT_TIME &&
-    !["completed", "resolved", "cancelled"].includes(status)
+    Boolean(dueDate) &&
+    !Number.isNaN(dueTime) &&
+    dueTime < now &&
+    !CLOSED_STATUSES.includes(status)
   );
 };
 
+const safeReadRecords = (department = DEPARTMENT) => {
+  try {
+    const result = readSharedRecords(department);
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to read customer follow-ups:", error);
+    return [];
+  }
+};
+
 function CustomerFollowUps() {
-  const [records, setRecords] = useState(() => readSharedRecords(DEPARTMENT));
+  const [records, setRecords] = useState(() => safeReadRecords());
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedFollowUp, setSelectedFollowUp] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [feedback, setFeedback] = useState("");
+
+  const refreshRecords = useCallback(() => {
+    setRecords(safeReadRecords());
+  }, []);
 
   useEffect(() => {
-    const refreshRecords = () => {
-      setRecords(readSharedRecords(DEPARTMENT));
+    return subscribeToSharedRecords(refreshRecords);
+  }, [refreshRecords]);
+
+  useEffect(() => {
+    if (!selectedFollowUp) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedFollowUp(null);
+        setReviewNote("");
+      }
     };
 
-    return subscribeToSharedRecords(refreshRecords);
-  }, []);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedFollowUp]);
 
   const followUps = useMemo(
     () =>
@@ -93,17 +119,17 @@ function CustomerFollowUps() {
   );
 
   const filteredFollowUps = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return followUps.filter((followUp) => {
       const status = String(followUp.status || "Pending").toLowerCase();
 
       let matchesFilter = true;
 
       if (filter === "Pending") {
-        matchesFilter = !["completed", "resolved", "cancelled"].includes(
-          status,
-        );
+        matchesFilter = !CLOSED_STATUSES.includes(status);
       } else if (filter === "Completed") {
-        matchesFilter = ["completed", "resolved"].includes(status);
+        matchesFilter = COMPLETED_STATUSES.includes(status);
       } else if (filter === "Overdue") {
         matchesFilter = isOverdue(followUp);
       }
@@ -116,59 +142,96 @@ function CustomerFollowUps() {
         followUp.listingTitle,
         followUp.parentReference,
       ]
+        .filter(Boolean)
         .join(" ")
         .toLowerCase();
 
-      return matchesFilter && searchText.includes(search.toLowerCase());
+      return matchesFilter && searchText.includes(query);
     });
   }, [followUps, filter, search]);
 
   const completedCount = followUps.filter((item) =>
-    ["completed", "resolved"].includes(String(item.status || "").toLowerCase()),
+    COMPLETED_STATUSES.includes(String(item.status || "").toLowerCase()),
   ).length;
 
-  const pendingCount = followUps.length - completedCount;
+  const cancelledCount = followUps.filter(
+    (item) => String(item.status || "").toLowerCase() === "cancelled",
+  ).length;
 
+  const pendingCount = followUps.length - completedCount - cancelledCount;
   const overdueCount = followUps.filter(isOverdue).length;
 
   const openReview = (followUp) => {
     setSelectedFollowUp(followUp);
     setReviewNote(followUp.reviewNote || "");
+    setFeedback("");
+  };
+
+  const closeReview = () => {
+    setSelectedFollowUp(null);
+    setReviewNote("");
   };
 
   const updateFollowUp = (status) => {
     if (!selectedFollowUp) return;
 
-    const savedRecords = readSharedRecords();
+    try {
+      const savedRecords = readSharedRecords();
 
-    const updatedRecords = savedRecords.map((record) => {
-      if (record.id !== selectedFollowUp.parentRecordId) {
-        return record;
+      if (!Array.isArray(savedRecords)) {
+        setFeedback("Unable to retrieve the shared records.");
+        return;
       }
 
-      const updatedFollowUps = getFollowUps(record).map((item) => {
-        if (item.id !== selectedFollowUp.id) return item;
+      let matchedRecord = false;
+      let matchedFollowUp = false;
+
+      const updatedRecords = savedRecords.map((record) => {
+        if (record.id !== selectedFollowUp.parentRecordId) {
+          return record;
+        }
+
+        matchedRecord = true;
+
+        const updatedFollowUps = getFollowUps(record).map((item) => {
+          if (item.id !== selectedFollowUp.id) return item;
+
+          matchedFollowUp = true;
+
+          const timestamp = new Date().toISOString();
+
+          return {
+            ...item,
+            status,
+            reviewNote: reviewNote.trim(),
+            reviewedAt: timestamp,
+            handledBy: DEPARTMENT,
+            updatedAt: timestamp,
+          };
+        });
 
         return {
-          ...item,
-          status,
-          reviewNote: reviewNote.trim(),
-          reviewedAt: new Date().toISOString(),
-          handledBy: DEPARTMENT,
-          updatedAt: new Date().toISOString(),
+          ...record,
+          followUps: updatedFollowUps,
         };
       });
 
-      return {
-        ...record,
-        followUps: updatedFollowUps,
-      };
-    });
+      if (!matchedRecord || !matchedFollowUp) {
+        setFeedback(
+          "This follow-up could not be found. Refresh the workspace and try again.",
+        );
+        refreshRecords();
+        return;
+      }
 
-    saveSharedRecords(updatedRecords);
-
-    setSelectedFollowUp(null);
-    setReviewNote("");
+      saveSharedRecords(updatedRecords);
+      setRecords(safeReadRecords());
+      closeReview();
+      setFeedback("Follow-up updated successfully.");
+    } catch (error) {
+      console.error("Unable to update customer follow-up:", error);
+      setFeedback("The follow-up could not be saved. Please try again.");
+    }
   };
 
   const getStatusLabel = (followUp) => followUp.status || "Pending";
@@ -208,15 +271,23 @@ function CustomerFollowUps() {
         </div>
       </div>
 
+      {feedback && (
+        <p className="csf-feedback" role="status">
+          {feedback}
+        </p>
+      )}
+
       <div className="csf-toolbar">
         <input
           type="search"
+          aria-label="Search customer follow-ups"
           placeholder="Search customer or follow-up..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter follow-ups"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
@@ -230,7 +301,7 @@ function CustomerFollowUps() {
       <div className="csf-list">
         {filteredFollowUps.length === 0 ? (
           <div className="csf-empty">
-            <span>◷</span>
+            <span aria-hidden="true">◷</span>
             <h3>No Follow-ups Found</h3>
             <p>
               Follow-up records shared with Customer Service will appear here.
@@ -308,24 +379,26 @@ function CustomerFollowUps() {
       </div>
 
       {selectedFollowUp && (
-        <div
-          className="csf-modal-backdrop"
-          onClick={() => setSelectedFollowUp(null)}
-        >
+        <div className="csf-modal-backdrop" onClick={closeReview}>
           <div
             className="csf-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="csf-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="csf-modal-heading">
               <div>
                 <span className="csf-eyebrow">FOLLOW-UP REVIEW</span>
-                <h3>{selectedFollowUp.title || "Customer Follow-up"}</h3>
+                <h3 id="csf-modal-title">
+                  {selectedFollowUp.title || "Customer Follow-up"}
+                </h3>
               </div>
 
               <button
                 type="button"
-                onClick={() => setSelectedFollowUp(null)}
-                aria-label="Close"
+                onClick={closeReview}
+                aria-label="Close follow-up review"
               >
                 ×
               </button>
@@ -357,6 +430,10 @@ function CustomerFollowUps() {
           </div>
         </div>
       )}
+
+      <p className="csf-data-note">
+        Follow-up information is read from the department's shared records.
+      </p>
     </section>
   );
 }

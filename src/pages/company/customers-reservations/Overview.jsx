@@ -44,7 +44,7 @@ function Overview({
         <StatCard
           label="Pending Follow-ups"
           value={totalFollowUps}
-          description="Requests requiring attention"
+          description="Outstanding customer follow-up tasks"
         />
       </div>
 
@@ -124,7 +124,7 @@ function StatCard({ label, value, description }) {
 function Responsibility({ title, description }) {
   return (
     <div className="cr-overview-responsibility">
-      <span className="cr-overview-dot" />
+      <span className="cr-overview-dot" aria-hidden="true" />
       <div>
         <h4>{title}</h4>
         <p>{description}</p>

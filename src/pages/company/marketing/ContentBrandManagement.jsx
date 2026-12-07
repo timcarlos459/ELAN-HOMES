@@ -1,28 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./ContentBrandManagement.css";
 
-const initialContent = [
-  {
-    id: 1,
-    title: "Welcome to ÉLAN HOMES",
-    type: "Website Content",
-    platform: "Website",
-    author: "Marketing Team",
-    publishDate: "2026-12-10",
-    status: "Published",
-    description: "Introduction to the ÉLAN HOMES brand and services.",
-  },
-  {
-    id: 2,
-    title: "Discover Coastal Living",
-    type: "Promotional Content",
-    platform: "Social Media",
-    author: "Marketing Team",
-    publishDate: "2026-12-15",
-    status: "Draft",
-    description: "Showcase coastal properties and short-stay experiences.",
-  },
-];
+const STORAGE_KEY = "elanMarketingContent";
+const UPDATE_EVENT = "elanMarketingContentUpdated";
 
 const emptyForm = {
   title: "",
@@ -34,16 +14,158 @@ const emptyForm = {
   description: "",
 };
 
+const allowedStatuses = [
+  "Draft",
+  "Under Review",
+  "Approved",
+  "Published",
+  "Archived",
+];
+
+const legacySamples = [
+  { id: 1, title: "Welcome to ÉLAN HOMES" },
+  { id: 2, title: "Discover Coastal Living" },
+];
+
+function createId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `content-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function normaliseContent(item) {
+  return {
+    ...item,
+    id: item.id,
+    title: String(item.title || ""),
+    type: String(item.type || "Other"),
+    platform: String(item.platform || "Website"),
+    author: String(item.author || ""),
+    publishDate: String(item.publishDate || ""),
+    status: allowedStatuses.includes(item.status) ? item.status : "Draft",
+    description: String(item.description || ""),
+  };
+}
+
+function readContentStore() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (!stored) {
+      return { items: [], error: false };
+    }
+
+    const parsed = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      return { items: [], error: true };
+    }
+
+    const items = parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          item.id !== undefined &&
+          item.id !== null,
+      )
+      .filter(
+        (item) =>
+          !legacySamples.some(
+            (sample) =>
+              String(item.id) === String(sample.id) &&
+              item.title === sample.title,
+          ),
+      )
+      .map(normaliseContent);
+
+    return { items, error: false };
+  } catch {
+    return { items: [], error: true };
+  }
+}
+
+function saveContentStore(items) {
+  try {
+    if (!Array.isArray(items)) return false;
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    if (!Array.isArray(saved)) return false;
+
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default function ContentBrandManagement() {
-  const [contentItems, setContentItems] = useState(initialContent);
+  const [initialStore] = useState(() => readContentStore());
+  const [contentItems, setContentItems] = useState(initialStore.items);
+  const [storageError, setStorageError] = useState(initialStore.error);
+
   const [formData, setFormData] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+
+  useEffect(() => {
+    function refreshContent() {
+      const result = readContentStore();
+      setContentItems(result.items);
+      setStorageError(result.error);
+    }
+
+    function handleStorage(event) {
+      if (event.key === STORAGE_KEY) {
+        refreshContent();
+      }
+    }
+
+    window.addEventListener(UPDATE_EVENT, refreshContent);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, refreshContent);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setEditingId(null);
+        setFormData(emptyForm);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm]);
+
+  const showFeedback = (message, type = "success") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
 
   const updateField = (event) => {
     const { name, value } = event.target;
+
     setFormData((previous) => ({
       ...previous,
       [name]: value,
@@ -56,50 +178,125 @@ export default function ContentBrandManagement() {
     setShowForm(false);
   };
 
+  const persistContent = (nextItems, successMessage) => {
+    if (!saveContentStore(nextItems)) {
+      setStorageError(true);
+      showFeedback(
+        "Unable to save content records. Check browser storage and try again.",
+        "error",
+      );
+      return false;
+    }
+
+    setContentItems(nextItems);
+    setStorageError(false);
+    showFeedback(successMessage);
+
+    return true;
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
+    setFeedback("");
 
-    if (!formData.title.trim() || !formData.description.trim()) {
-      alert("Please provide a content title and description.");
+    if (storageError) {
+      showFeedback(
+        "Content storage is unavailable. Resolve the storage issue before making changes.",
+        "error",
+      );
       return;
     }
 
-    if (editingId) {
-      setContentItems((previous) =>
-        previous.map((item) =>
-          item.id === editingId ? { ...formData, id: editingId } : item,
-        ),
-      );
-    } else {
-      setContentItems((previous) => [
-        {
-          ...formData,
-          id: crypto.randomUUID(),
-        },
-        ...previous,
-      ]);
+    const title = formData.title.trim();
+    const description = formData.description.trim();
+
+    if (!title || !description) {
+      showFeedback("Enter a content title and description.", "error");
+      return;
     }
 
-    resetForm();
+    if (!allowedStatuses.includes(formData.status)) {
+      showFeedback("Select a valid content status.", "error");
+      return;
+    }
+
+    const itemData = {
+      ...formData,
+      title,
+      description,
+      author: formData.author.trim(),
+    };
+
+    let nextItems;
+
+    if (editingId !== null) {
+      if (!contentItems.some((item) => String(item.id) === String(editingId))) {
+        showFeedback("The content record could not be found.", "error");
+        return;
+      }
+
+      nextItems = contentItems.map((item) =>
+        String(item.id) === String(editingId)
+          ? { ...itemData, id: item.id }
+          : item,
+      );
+    } else {
+      nextItems = [{ ...itemData, id: createId() }, ...contentItems];
+    }
+
+    const saved = persistContent(
+      nextItems,
+      editingId !== null
+        ? "Content changes saved successfully."
+        : "Content record created successfully.",
+    );
+
+    if (saved) resetForm();
   };
 
   const handleEdit = (item) => {
+    if (storageError) {
+      showFeedback("Content storage is unavailable.", "error");
+      return;
+    }
+
+    setFeedback("");
     setEditingId(item.id);
     setFormData({ ...item });
     setShowForm(true);
   };
 
   const updateStatus = (id, status) => {
-    setContentItems((previous) =>
-      previous.map((item) => (item.id === id ? { ...item, status } : item)),
+    if (storageError) {
+      showFeedback("Content storage is unavailable.", "error");
+      return;
+    }
+
+    if (!allowedStatuses.includes(status)) {
+      showFeedback("Select a valid content status.", "error");
+      return;
+    }
+
+    if (!contentItems.some((item) => String(item.id) === String(id))) {
+      showFeedback("The content record could not be found.", "error");
+      return;
+    }
+
+    const nextItems = contentItems.map((item) =>
+      String(item.id) === String(id) ? { ...item, status } : item,
     );
+
+    persistContent(nextItems, "Content status updated successfully.");
   };
+
+  const normalizedSearch = search.trim().toLowerCase();
 
   const filteredContent = contentItems.filter((item) => {
     const matchesSearch =
-      item.title.toLowerCase().includes(search.toLowerCase()) ||
-      item.type.toLowerCase().includes(search.toLowerCase()) ||
-      item.platform.toLowerCase().includes(search.toLowerCase());
+      item.title.toLowerCase().includes(normalizedSearch) ||
+      item.type.toLowerCase().includes(normalizedSearch) ||
+      item.platform.toLowerCase().includes(normalizedSearch) ||
+      item.description.toLowerCase().includes(normalizedSearch);
 
     const matchesStatus =
       statusFilter === "All" || item.status === statusFilter;
@@ -134,7 +331,9 @@ export default function ContentBrandManagement() {
         <button
           type="button"
           className="cbm-primary-button"
+          disabled={storageError}
           onClick={() => {
+            setFeedback("");
             setEditingId(null);
             setFormData(emptyForm);
             setShowForm((previous) => !previous);
@@ -159,6 +358,22 @@ export default function ContentBrandManagement() {
           </p>
         </div>
       </div>
+
+      {storageError && (
+        <div className="cbm-feedback cbm-error" role="alert">
+          Content records could not be read or saved. Existing stored data has
+          been preserved. Check browser storage before continuing.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`cbm-feedback cbm-${feedbackType}`}
+          role={feedbackType === "error" ? "alert" : "status"}
+        >
+          {feedback}
+        </div>
+      )}
 
       <div className="cbm-stats">
         <article className="cbm-stat-card">
@@ -222,7 +437,7 @@ export default function ContentBrandManagement() {
         <form className="cbm-form" onSubmit={handleSubmit}>
           <div className="cbm-section-heading">
             <span>CONTENT REGISTER</span>
-            <h2>{editingId ? "Edit Content" : "Add New Content"}</h2>
+            <h2>{editingId !== null ? "Edit Content" : "Add New Content"}</h2>
           </div>
 
           <div className="cbm-form-grid">
@@ -233,6 +448,7 @@ export default function ContentBrandManagement() {
                 value={formData.title}
                 onChange={updateField}
                 placeholder="Enter content title"
+                maxLength={180}
                 required
               />
             </label>
@@ -273,6 +489,7 @@ export default function ContentBrandManagement() {
                 value={formData.author}
                 onChange={updateField}
                 placeholder="Enter responsible person"
+                maxLength={120}
               />
             </label>
 
@@ -293,11 +510,9 @@ export default function ContentBrandManagement() {
                 value={formData.status}
                 onChange={updateField}
               >
-                <option>Draft</option>
-                <option>Under Review</option>
-                <option>Approved</option>
-                <option>Published</option>
-                <option>Archived</option>
+                {allowedStatuses.map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
               </select>
             </label>
 
@@ -308,6 +523,7 @@ export default function ContentBrandManagement() {
                 value={formData.description}
                 onChange={updateField}
                 rows={4}
+                maxLength={3000}
                 placeholder="Describe the content and its intended purpose..."
                 required
               />
@@ -319,8 +535,12 @@ export default function ContentBrandManagement() {
               CANCEL
             </button>
 
-            <button type="submit" className="cbm-primary-button">
-              {editingId ? "SAVE CHANGES" : "SAVE CONTENT"}
+            <button
+              type="submit"
+              className="cbm-primary-button"
+              disabled={storageError}
+            >
+              {editingId !== null ? "SAVE CHANGES" : "SAVE CONTENT"}
             </button>
           </div>
         </form>
@@ -338,24 +558,28 @@ export default function ContentBrandManagement() {
             placeholder="Search content..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search content"
           />
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter content by status"
           >
             <option>All</option>
-            <option>Draft</option>
-            <option>Under Review</option>
-            <option>Approved</option>
-            <option>Published</option>
-            <option>Archived</option>
+            {allowedStatuses.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
           </select>
         </div>
 
         <div className="cbm-content-list">
           {filteredContent.length === 0 ? (
-            <div className="cbm-empty">No content items match your search.</div>
+            <div className="cbm-empty">
+              {contentItems.length === 0
+                ? "No content records have been added yet."
+                : "No content items match your search."}
+            </div>
           ) : (
             filteredContent.map((item) => (
               <article className="cbm-content-card" key={item.id}>
@@ -389,7 +613,11 @@ export default function ContentBrandManagement() {
                 </div>
 
                 <div className="cbm-content-actions">
-                  <button type="button" onClick={() => handleEdit(item)}>
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(item)}
+                    disabled={storageError}
+                  >
                     EDIT CONTENT
                   </button>
 
@@ -400,12 +628,11 @@ export default function ContentBrandManagement() {
                       onChange={(event) =>
                         updateStatus(item.id, event.target.value)
                       }
+                      disabled={storageError}
                     >
-                      <option>Draft</option>
-                      <option>Under Review</option>
-                      <option>Approved</option>
-                      <option>Published</option>
-                      <option>Archived</option>
+                      {allowedStatuses.map((status) => (
+                        <option key={status}>{status}</option>
+                      ))}
                     </select>
                   </label>
                 </div>
@@ -414,11 +641,6 @@ export default function ContentBrandManagement() {
           )}
         </div>
       </section>
-
-      <p className="cbm-demo-note">
-        Sample content records are temporary demonstration data. Content changes
-        currently remain in component state and are not permanently saved.
-      </p>
     </div>
   );
 }

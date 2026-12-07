@@ -1,8 +1,15 @@
-/* PROPERTIES MANAGEMENT */
+/* =========================================
+   PROPERTIES MANAGEMENT
+========================================= */
 
 .pm-page {
   width: 100%;
+  min-width: 0;
   color: #29271f;
+}
+
+.pm-page * {
+  box-sizing: border-box;
 }
 
 .pm-header {
@@ -34,21 +41,37 @@
   line-height: 1.6;
 }
 
+/* =========================================
+   BUTTONS
+========================================= */
+
 .pm-primary-button,
-.pm-secondary-button {
+.pm-secondary-button,
+.pm-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
   border: 1px solid #b99a62;
   border-radius: 5px;
-  padding: 12px 19px;
-  background: #b99a62;
-  color: #171714;
+  padding: 11px 18px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.pm-primary-button {
+  background: #b99a62;
+  color: #171714;
 }
 
 .pm-primary-button:hover {
   background: #a88952;
+  border-color: #a88952;
 }
 
 .pm-secondary-button {
@@ -60,11 +83,62 @@
   background: #f7f1e6;
 }
 
-/* STATISTICS */
+.pm-delete-button {
+  background: #fff;
+  border-color: #e5d8d3;
+  color: #945e52;
+}
+
+.pm-delete-button:hover {
+  background: #faf2ef;
+  border-color: #cda99e;
+}
+
+.pm-primary-button:focus-visible,
+.pm-secondary-button:focus-visible,
+.pm-delete-button:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.4);
+  outline-offset: 3px;
+}
+
+/* =========================================
+   FEEDBACK
+========================================= */
+
+.pm-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border: 1px solid #e5d8bd;
+  border-left: 4px solid #b99a62;
+  border-radius: 5px;
+  background: #faf7f0;
+  color: #62543c;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.pm-feedback button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: #8d744a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =========================================
+   STATISTICS
+========================================= */
 
 .pm-stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 27px;
 }
@@ -73,6 +147,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 21px;
   border: 1px solid #e9e4d9;
   border-radius: 7px;
@@ -82,6 +157,7 @@
 .pm-stat-card span {
   color: #777267;
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .pm-stat-card strong {
@@ -91,9 +167,12 @@
   font-weight: 500;
 }
 
-/* ADD PROPERTY FORM */
+/* =========================================
+   ADD / EDIT PROPERTY FORM
+========================================= */
 
 .pm-form {
+  min-width: 0;
   margin-bottom: 30px;
   padding: 27px;
   border: 1px solid #e8e0d1;
@@ -119,6 +198,7 @@
 .pm-status-control {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 8px;
   color: #514d43;
   font-size: 12px;
@@ -131,15 +211,14 @@
 .pm-status-control select {
   width: 100%;
   min-width: 0;
-  box-sizing: border-box;
   border: 1px solid #e3ded3;
   border-radius: 5px;
-  outline: none;
   padding: 12px;
   background: #fff;
   color: #353229;
   font-family: Arial, sans-serif;
   font-size: 13px;
+  outline: none;
 }
 
 .pm-form input:focus,
@@ -150,20 +229,139 @@
   box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
 }
 
+.pm-form input:focus-visible,
+.pm-form select:focus-visible,
+.pm-form textarea:focus-visible,
+.pm-status-control select:focus-visible {
+  outline: 2px solid rgba(185, 154, 98, 0.25);
+  outline-offset: 2px;
+}
+
+.pm-form input:disabled,
+.pm-form select:disabled {
+  background: #f5f3ee;
+  color: #777267;
+  cursor: not-allowed;
+}
+
 .pm-form textarea {
   resize: vertical;
+  line-height: 1.6;
+}
+
+.pm-form label small {
+  color: #898477;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.6;
 }
 
 .pm-description-field {
   margin: 20px 0;
+  overflow-wrap: anywhere;
 }
 
-/* LISTINGS */
+.pm-description-field textarea {
+  min-height: 90px;
+}
+
+/* =========================================
+   CURATOR ASSIGNMENT
+========================================= */
+
+.pm-curator-section {
+  min-width: 0;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid rgba(185, 154, 98, 0.35);
+  border-radius: 10px;
+  background: rgba(185, 154, 98, 0.06);
+}
+
+.pm-curator-section h3 {
+  margin: 8px 0;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.pm-curator-section p {
+  margin: 0 0 16px;
+  color: #777267;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.pm-curator-section > label {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  gap: 8px;
+  color: #514d43;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pm-curator-fields {
+  margin-top: 16px;
+}
+
+.pm-curator-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+  margin: 18px 0;
+  padding: 13px 15px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 8px;
+  background: rgba(185, 154, 98, 0.06);
+  overflow-wrap: anywhere;
+}
+
+.pm-curator-details strong {
+  color: #a18a61;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.pm-curator-details span {
+  color: #514d43;
+  font-size: 13px;
+}
+
+.pm-curator-details small {
+  color: #898477;
+  font-size: 11px;
+}
+
+/* =========================================
+   FORM ACTIONS
+========================================= */
+
+.pm-form-actions,
+.pm-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.pm-form-actions .pm-primary-button,
+.pm-form-actions .pm-secondary-button {
+  min-width: 125px;
+}
+
+/* =========================================
+   INVENTORY HEADING
+========================================= */
 
 .pm-listing-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 15px;
   margin: 28px 0 17px;
 }
 
@@ -178,6 +376,10 @@
   color: #898477;
   font-size: 12px;
 }
+
+/* =========================================
+   EMPTY STATE
+========================================= */
 
 .pm-empty-state {
   padding: 55px 20px;
@@ -198,9 +400,12 @@
   margin: 0 0 20px;
   color: #817b70;
   font-size: 13px;
+  line-height: 1.7;
 }
 
-/* PROPERTY CARDS */
+/* =========================================
+   PROPERTY CARDS
+========================================= */
 
 .pm-property-grid {
   display: grid;
@@ -209,6 +414,7 @@
 }
 
 .pm-property-card {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid #e9e4d9;
   border-radius: 8px;
@@ -223,6 +429,10 @@
   object-fit: cover;
 }
 
+.pm-property-card > img {
+  background: #eeebe4;
+}
+
 .pm-image-placeholder {
   display: flex;
   align-items: center;
@@ -234,6 +444,7 @@
 }
 
 .pm-property-content {
+  min-width: 0;
   padding: 20px;
 }
 
@@ -242,24 +453,34 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  margin-bottom: 12px;
 }
 
 .pm-property-title-row h3 {
+  min-width: 0;
   margin: 0;
   font-family: Georgia, serif;
   font-size: 19px;
   font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
+
+/* =========================================
+   AVAILABILITY BADGES
+========================================= */
 
 .pm-status {
   display: inline-block;
   flex-shrink: 0;
+  width: fit-content;
   border-radius: 20px;
   padding: 6px 10px;
   background: #f0eee8;
   color: #6d6657;
   font-size: 10px;
   font-weight: 700;
+  text-transform: capitalize;
 }
 
 .pm-status.available {
@@ -277,17 +498,55 @@
   color: #79564a;
 }
 
+/* =========================================
+   PUBLICATION APPROVAL BADGES
+========================================= */
+
+.pm-approval-draft {
+  background: #f0eee8;
+  color: #6d6657;
+}
+
+.pm-approval-pending {
+  background: #f8f0df;
+  color: #896d35;
+}
+
+.pm-approval-approved {
+  background: #eaf2e9;
+  color: #426443;
+}
+
+.pm-approval-rejected {
+  background: #f7e9e6;
+  color: #945e52;
+}
+
+.pm-approval-legacy {
+  background: #eee9e6;
+  color: #79564a;
+}
+
+/* =========================================
+   PROPERTY INFORMATION
+========================================= */
+
 .pm-location {
   margin: 9px 0 13px;
   color: #898477;
   font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .pm-price {
+  display: block;
+  margin-top: 12px;
   color: #9a7b48;
   font-family: Georgia, serif;
   font-size: 21px;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .pm-property-details {
@@ -306,32 +565,43 @@
 }
 
 .pm-description {
+  margin: 14px 0;
   color: #777267;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
+
+/* =========================================
+   AVAILABILITY / APPROVAL CONTROLS
+========================================= */
 
 .pm-status-control {
   margin-top: 17px;
 }
 
-.pm-delete-button {
-  width: 100%;
-  margin-top: 13px;
-  border: 1px solid #e5d8d3;
-  border-radius: 5px;
-  padding: 10px;
-  background: #fff;
-  color: #945e52;
-  font-size: 11px;
+.pm-status-control select {
   cursor: pointer;
 }
 
-.pm-delete-button:hover {
-  background: #faf2ef;
+/* =========================================
+   CARD ACTIONS
+========================================= */
+
+.pm-card-actions {
+  align-items: stretch;
 }
 
-/* RESPONSIVE */
+.pm-card-actions .pm-secondary-button,
+.pm-card-actions .pm-delete-button {
+  flex: 1;
+  min-width: 110px;
+  margin: 0;
+}
+
+/* =========================================
+   RESPONSIVE LAYOUT
+========================================= */
 
 @media (max-width: 950px) {
   .pm-stat-grid {
@@ -347,6 +617,14 @@
   .pm-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .pm-header h2 {
+    font-size: 25px;
+  }
+
+  .pm-header > button {
+    width: 100%;
   }
 
   .pm-form-grid {
@@ -372,66 +650,57 @@
   .pm-property-title-row {
     flex-direction: column;
   }
+
+  .pm-property-content {
+    padding: 16px;
+  }
+
+  .pm-curator-section {
+    padding: 15px;
+  }
+
+  .pm-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .pm-form-actions button {
+    width: 100%;
+  }
+
+  .pm-feedback {
+    flex-direction: column;
+  }
+
+  .pm-listing-heading h3 {
+    font-size: 19px;
+  }
 }
 
-.pm-curator-section {
-  margin-top: 24px;
-  padding: 20px;
-  border: 1px solid rgba(185, 154, 98, 0.35);
-  border-radius: 10px;
-  background: rgba(185, 154, 98, 0.06);
+@media (max-width: 380px) {
+  .pm-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pm-card-actions {
+    flex-direction: column;
+  }
+
+  .pm-card-actions button {
+    width: 100%;
+  }
 }
 
-.pm-curator-section h3 {
-  margin: 8px 0;
-}
+/* =========================================
+   REDUCED MOTION
+========================================= */
 
-.pm-curator-section p {
-  margin-bottom: 16px;
-  opacity: 0.75;
-}
-
-.pm-curator-section > label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pm-curator-fields {
-  margin-top: 16px;
-}
-
-.pm-curator-details {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 18px 0;
-  padding: 13px 15px;
-  border: 1px solid rgba(185, 154, 98, 0.3);
-  border-radius: 8px;
-  background: rgba(185, 154, 98, 0.06);
-}
-
-.pm-curator-details strong {
-  color: #b99a62;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.pm-curator-details span {
-  font-size: 0.9rem;
-}
-
-.pm-curator-details small {
-  font-size: 0.78rem;
-  opacity: 0.7;
-}
-
-.pm-form-actions,
-.pm-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
+@media (prefers-reduced-motion: reduce) {
+  .pm-page *,
+  .pm-page *::before,
+  .pm-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

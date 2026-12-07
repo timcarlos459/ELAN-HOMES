@@ -10,124 +10,309 @@ import {
 
 const DEPARTMENT_NAME = "Marketing";
 
+const emptyForm = {
+  requestedAmount: "",
+  reason: "",
+  priority: "Normal",
+};
+
+const PRIORITIES = ["Low", "Normal", "High", "Urgent"];
+
 const formatMoney = (amount) =>
   `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
 
 const getBudgetStatus = (budget) =>
   budget?.status || budget?.approvalStatus || "Awaiting Allocation";
 
+const safeReadFinanceData = () => {
+  try {
+    const budgets = readDepartmentBudgets([]);
+    const requests = readBudgetChangeRequests([]);
+
+    if (!Array.isArray(budgets) || !Array.isArray(requests)) {
+      return {
+        budgets: [],
+        requests: [],
+        error: true,
+      };
+    }
+
+    return {
+      budgets,
+      requests,
+      error: false,
+    };
+  } catch {
+    return {
+      budgets: [],
+      requests: [],
+      error: true,
+    };
+  }
+};
+
+const createRequestId = () => {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `marketing-budget-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+};
+
+const formatDate = (value) => {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return date.toLocaleDateString("en-KE");
+};
+
 export default function DepartmentBudget() {
-  const [budgets, setBudgets] = useState(() => readDepartmentBudgets([]));
+  const [initialData] = useState(() => safeReadFinanceData());
 
-  const [requests, setRequests] = useState(() => readBudgetChangeRequests([]));
+  const [budgets, setBudgets] = useState(initialData.budgets);
+  const [requests, setRequests] = useState(initialData.requests);
+  const [storageError, setStorageError] = useState(initialData.error);
 
-  const [formData, setFormData] = useState({
-    requestedAmount: "",
-    reason: "",
-    priority: "Normal",
-  });
-
+  const [formData, setFormData] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
     const refreshData = () => {
-      setBudgets(readDepartmentBudgets([]));
-      setRequests(readBudgetChangeRequests([]));
+      const result = safeReadFinanceData();
+
+      setBudgets(result.budgets);
+      setRequests(result.requests);
+      setStorageError(result.error);
     };
 
-    return subscribeToFinanceUpdates(refreshData);
+    let unsubscribe;
+
+    try {
+      unsubscribe = subscribeToFinanceUpdates(refreshData);
+    } catch {
+      Promise.resolve().then(() => setStorageError(true));
+    }
+
+    return () => {
+      if (typeof unsubscribe === "function") {
+        unsubscribe();
+      }
+    };
   }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setFormData(emptyForm);
+        setFeedback(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm]);
 
   const departmentBudget = budgets.find(
     (budget) =>
-      budget.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
+      budget?.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
   );
 
   const departmentRequests = requests.filter(
     (request) =>
-      request.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
+      request?.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
   );
 
-  const allocatedBudget = Number(
+  const rawAllocation =
     departmentBudget?.allocatedBudget ??
-      departmentBudget?.allocation ??
-      departmentBudget?.budget ??
-      0,
-  );
+    departmentBudget?.allocation ??
+    departmentBudget?.budget ??
+    0;
 
-  const spentAmount = Number(
+  const rawSpent =
     departmentBudget?.spent ??
-      departmentBudget?.totalSpent ??
-      departmentBudget?.expenditure ??
-      0,
-  );
+    departmentBudget?.totalSpent ??
+    departmentBudget?.expenditure ??
+    0;
 
-  const remainingBudget = Math.max(allocatedBudget - spentAmount, 0);
+  const allocatedBudget = Number(rawAllocation);
+  const spentAmount = Number(rawSpent);
 
-  const spendingPercentage =
-    allocatedBudget > 0
-      ? Math.min((spentAmount / allocatedBudget) * 100, 100)
+  const validAllocation =
+    Number.isFinite(allocatedBudget) && allocatedBudget >= 0
+      ? allocatedBudget
       : 0;
 
-  const handleFieldChange = (event) => {
+  const validSpent =
+    Number.isFinite(spentAmount) && spentAmount >= 0 ? spentAmount : 0;
+
+  const remainingBudget = Math.max(validAllocation - validSpent, 0);
+
+  const spendingPercentage =
+    validAllocation > 0
+      ? Math.min((validSpent / validAllocation) * 100, 100)
+      : 0;
+
+  const isOverBudget = validSpent > validAllocation;
+
+  const updateField = (event) => {
     const { name, value } = event.target;
 
     setFormData((previous) => ({
       ...previous,
       [name]: value,
     }));
+
+    setFeedback(null);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setFormData(emptyForm);
+    setFeedback(null);
   };
 
   const handleSubmitRequest = (event) => {
     event.preventDefault();
 
-    const amount = Number(formData.requestedAmount);
-
-    if (!amount || amount <= 0) {
-      alert("Please enter a valid requested amount.");
+    if (storageError) {
+      setFeedback({
+        type: "error",
+        message:
+          "Finance records could not be read. Your request has not been submitted.",
+      });
       return;
     }
 
-    if (!formData.reason.trim()) {
-      alert("Please explain why the additional budget is required.");
+    const amountText = formData.requestedAmount.trim();
+    const reason = formData.reason.trim();
+
+    if (!/^\d+$/.test(amountText)) {
+      setFeedback({
+        type: "error",
+        message: "Enter a valid whole-number budget amount.",
+      });
       return;
     }
+
+    const amount = Number(amountText);
+
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setFeedback({
+        type: "error",
+        message:
+          "The requested amount must be a positive whole number within the permitted range.",
+      });
+      return;
+    }
+
+    if (!reason) {
+      setFeedback({
+        type: "error",
+        message: "Please explain why the additional budget is required.",
+      });
+      return;
+    }
+
+    if (reason.length > 2000) {
+      setFeedback({
+        type: "error",
+        message: "The reason must not exceed 2,000 characters.",
+      });
+      return;
+    }
+
+    if (!PRIORITIES.includes(formData.priority)) {
+      setFeedback({
+        type: "error",
+        message: "Please select a valid request priority.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+
+    const submittedAt = new Date().toISOString();
+    const requestId = createRequestId();
 
     const newRequest = {
-      id: crypto.randomUUID(),
+      id: requestId,
       department: DEPARTMENT_NAME,
       requestType: "Additional Budget",
       requestedAmount: amount,
-      currentAllocation: allocatedBudget,
-      reason: formData.reason.trim(),
+      currentAllocation: validAllocation,
+      reason,
       priority: formData.priority,
       status: "Pending Finance Review",
-      submittedAt: new Date().toISOString(),
+      submittedAt,
       submittedBy: "Marketing Department",
       reviewHistory: [
         {
           action: "Budget request submitted",
           status: "Pending Finance Review",
-          date: new Date().toISOString(),
+          date: submittedAt,
         },
       ],
     };
 
-    const latestRequests = readBudgetChangeRequests([]);
+    try {
+      const latestRequests = readBudgetChangeRequests([]);
 
-    saveBudgetChangeRequests([...latestRequests, newRequest]);
+      if (!Array.isArray(latestRequests)) {
+        throw new Error("Finance request records are unavailable.");
+      }
 
-    setRequests((previous) => [...previous, newRequest]);
+      const nextRequests = [...latestRequests, newRequest];
 
-    setFormData({
-      requestedAmount: "",
-      reason: "",
-      priority: "Normal",
-    });
+      saveBudgetChangeRequests(nextRequests);
 
-    setShowForm(false);
+      const savedRequests = readBudgetChangeRequests([]);
 
-    alert("Budget request submitted to Finance.");
+      if (
+        !Array.isArray(savedRequests) ||
+        !savedRequests.some(
+          (request) => String(request.id) === String(requestId),
+        )
+      ) {
+        throw new Error(
+          "The saved request could not be verified. Please try again.",
+        );
+      }
+
+      setRequests(savedRequests);
+      setFormData(emptyForm);
+      setShowForm(false);
+      setStorageError(false);
+
+      setFeedback({
+        type: "success",
+        message: "Budget request submitted to Finance successfully.",
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message:
+          error?.message ||
+          "The budget request could not be saved. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -145,7 +330,14 @@ export default function DepartmentBudget() {
         <button
           type="button"
           className="mb-primary-button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            if (showForm) {
+              closeForm();
+            } else {
+              setFeedback(null);
+              setShowForm(true);
+            }
+          }}
         >
           {showForm ? "CLOSE FORM" : "REQUEST BUDGET"}
         </button>
@@ -160,15 +352,31 @@ export default function DepartmentBudget() {
         </p>
       </div>
 
+      {storageError && (
+        <div className="mb-feedback mb-error" role="alert">
+          Finance records could not be read from browser storage. Existing
+          financial information has been protected from being overwritten.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`mb-feedback mb-${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          {feedback.message}
+        </div>
+      )}
+
       <div className="mb-stats">
         <article>
           <span>Approved Allocation</span>
-          <strong>{formatMoney(allocatedBudget)}</strong>
+          <strong>{formatMoney(validAllocation)}</strong>
         </article>
 
         <article>
           <span>Recorded Expenditure</span>
-          <strong>{formatMoney(spentAmount)}</strong>
+          <strong>{formatMoney(validSpent)}</strong>
         </article>
 
         <article>
@@ -190,12 +398,26 @@ export default function DepartmentBudget() {
               <strong>{spendingPercentage.toFixed(1)}%</strong>
             </div>
 
-            <div className="mb-progress-track">
+            <div
+              className="mb-progress-track"
+              role="progressbar"
+              aria-label="Marketing budget utilisation"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number(spendingPercentage.toFixed(1))}
+            >
               <div
                 className="mb-progress-fill"
                 style={{ width: `${spendingPercentage}%` }}
               />
             </div>
+
+            {isOverBudget && (
+              <div className="mb-feedback mb-error">
+                Recorded expenditure exceeds the approved Marketing allocation.
+                Please contact Finance & Accounts.
+              </div>
+            )}
 
             <div className="mb-budget-details">
               <div>
@@ -210,7 +432,7 @@ export default function DepartmentBudget() {
 
               <div>
                 <span>Allocation</span>
-                <strong>{formatMoney(allocatedBudget)}</strong>
+                <strong>{formatMoney(validAllocation)}</strong>
               </div>
 
               <div>
@@ -241,10 +463,12 @@ export default function DepartmentBudget() {
                 type="number"
                 name="requestedAmount"
                 min="1"
+                step="1"
                 value={formData.requestedAmount}
-                onChange={handleFieldChange}
+                onChange={updateField}
                 placeholder="Enter requested amount"
                 required
+                disabled={submitting || storageError}
               />
             </label>
 
@@ -253,12 +477,14 @@ export default function DepartmentBudget() {
               <select
                 name="priority"
                 value={formData.priority}
-                onChange={handleFieldChange}
+                onChange={updateField}
+                disabled={submitting || storageError}
               >
-                <option>Low</option>
-                <option>Normal</option>
-                <option>High</option>
-                <option>Urgent</option>
+                {PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priority}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -268,20 +494,26 @@ export default function DepartmentBudget() {
                 name="reason"
                 rows={5}
                 value={formData.reason}
-                onChange={handleFieldChange}
+                onChange={updateField}
                 placeholder="Explain the marketing activities or costs requiring additional funding..."
+                maxLength={2000}
                 required
+                disabled={submitting || storageError}
               />
             </label>
           </div>
 
           <div className="mb-form-actions">
-            <button type="button" onClick={() => setShowForm(false)}>
+            <button type="button" onClick={closeForm} disabled={submitting}>
               CANCEL
             </button>
 
-            <button type="submit" className="mb-primary-button">
-              SUBMIT TO FINANCE
+            <button
+              type="submit"
+              className="mb-primary-button"
+              disabled={submitting || storageError}
+            >
+              {submitting ? "SUBMITTING..." : "SUBMIT TO FINANCE"}
             </button>
           </div>
         </form>
@@ -326,13 +558,7 @@ export default function DepartmentBudget() {
 
                     <span>
                       Submitted:{" "}
-                      <strong>
-                        {request.submittedAt
-                          ? new Date(request.submittedAt).toLocaleDateString(
-                              "en-KE",
-                            )
-                          : "Date unavailable"}
-                      </strong>
+                      <strong>{formatDate(request.submittedAt)}</strong>
                     </span>
                   </div>
 
@@ -340,12 +566,11 @@ export default function DepartmentBudget() {
                     request.reviewHistory.length > 0 && (
                       <div className="mb-review-history">
                         <strong>Review History</strong>
+
                         {request.reviewHistory.map((item, index) => (
                           <p key={`${request.id}-history-${index}`}>
                             {item.action || item.status} —{" "}
-                            {item.date
-                              ? new Date(item.date).toLocaleDateString("en-KE")
-                              : "Date unavailable"}
+                            {formatDate(item.date)}
                           </p>
                         ))}
                       </div>

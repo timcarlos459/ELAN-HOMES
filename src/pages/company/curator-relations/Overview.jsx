@@ -3,25 +3,21 @@ import "./Overview.css";
 const stats = [
   {
     label: "Registered Curators",
-    value: "00",
     description: "Curators in the directory",
     icon: "♙",
   },
   {
     label: "Pending Applications",
-    value: "00",
     description: "Applications awaiting review",
     icon: "▣",
   },
   {
     label: "Pending Verification",
-    value: "00",
     description: "Profiles requiring verification",
     icon: "✓",
   },
   {
     label: "Active Agreements",
-    value: "00",
     description: "Current curator agreements",
     icon: "▤",
   },
@@ -74,6 +70,8 @@ const responsibilities = [
 
 function Overview() {
   const openWorkspace = (section) => {
+    if (typeof window === "undefined") return;
+
     window.dispatchEvent(
       new CustomEvent("elanCuratorRelationsNavigate", {
         detail: { section },
@@ -86,7 +84,9 @@ function Overview() {
       <div className="cro-page-heading">
         <div>
           <span className="cro-eyebrow">CURATOR RELATIONS DEPARTMENT</span>
+
           <h1>Department Overview</h1>
+
           <p>
             Manage curator relationships, applications, verification, agreements
             and ongoing support across ÉLAN HOMES.
@@ -94,14 +94,17 @@ function Overview() {
         </div>
       </div>
 
-      <section className="cro-welcome">
+      <section className="cro-welcome" aria-labelledby="cro-welcome-heading">
         <span>DEPARTMENT CONTROL CENTRE</span>
-        <h2>Building Strong Curator Relationships</h2>
+
+        <h2 id="cro-welcome-heading">Building Strong Curator Relationships</h2>
+
         <p>
           The Curator Relations Department manages the relationship between ÉLAN
           HOMES and its registered curators. It oversees curator onboarding,
           profile verification, agreements, performance and ongoing assistance.
         </p>
+
         <p>
           Property & Accommodation remains responsible for property and stay
           inventory, listing approvals and availability. Curator Relations
@@ -110,23 +113,38 @@ function Overview() {
         </p>
       </section>
 
-      <section className="cro-stats-grid">
+      <section
+        className="cro-stats-grid"
+        aria-label="Curator Relations statistics"
+      >
         {stats.map((stat) => (
           <article className="cro-stat-card" key={stat.label}>
             <div className="cro-stat-top">
               <span>{stat.label}</span>
-              <span className="cro-stat-icon">{stat.icon}</span>
+
+              <span className="cro-stat-icon" aria-hidden="true">
+                {stat.icon}
+              </span>
             </div>
-            <h3>{stat.value}</h3>
+
+            <h3 aria-label={`${stat.label}: not yet connected`}>—</h3>
+
             <small>{stat.description}</small>
           </article>
         ))}
       </section>
 
-      <section className="cro-responsibilities">
+      <section
+        className="cro-responsibilities"
+        aria-labelledby="cro-responsibilities-heading"
+      >
         <div className="cro-section-heading">
           <span>DEPARTMENT OPERATIONS</span>
-          <h2>Curator Management Workspaces</h2>
+
+          <h2 id="cro-responsibilities-heading">
+            Curator Management Workspaces
+          </h2>
+
           <p>Select a workspace to manage its responsibilities.</p>
         </div>
 
@@ -137,18 +155,25 @@ function Overview() {
               className="cro-operation-card"
               key={item.section}
               onClick={() => openWorkspace(item.section)}
+              aria-label={`Open ${item.title} workspace`}
             >
-              <span className="cro-operation-icon">{item.icon}</span>
+              <span className="cro-operation-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+
               <strong>{item.title}</strong>
+
               <p>{item.description}</p>
+
               <span className="cro-operation-link">Open Workspace →</span>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="cro-notice">
-        <span>DEPARTMENT RESPONSIBILITY</span>
+      <section className="cro-notice" aria-labelledby="cro-notice-heading">
+        <span id="cro-notice-heading">DEPARTMENT RESPONSIBILITY</span>
+
         <p>
           Curator Relations manages curator accounts and professional
           relationships. Property listing records and stay inventory remain
@@ -157,9 +182,9 @@ function Overview() {
         </p>
       </section>
 
-      <p className="cro-demo-note">
-        Overview figures are temporary development values and will be connected
-        to live departmental records during backend integration.
+      <p className="cro-data-note">
+        Department statistics will display once connected to verified
+        departmental records.
       </p>
     </div>
   );

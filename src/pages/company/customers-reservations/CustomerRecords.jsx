@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./CustomerRecords.css";
+
 import {
   readCustomers,
   subscribeToCustomerUpdates,
@@ -19,14 +20,60 @@ const formatDate = (dateValue) => {
   });
 };
 
+const safeReadCustomers = () => {
+  try {
+    const records = readCustomers();
+    return Array.isArray(records) ? records : [];
+  } catch (error) {
+    console.error("Unable to read customer records:", error);
+    return [];
+  }
+};
+
+const normalizeStatus = (status) =>
+  String(status || "Unspecified")
+    .trim()
+    .toLowerCase();
+
+const getCustomerName = (customer) => {
+  const fullName = String(customer?.fullName || "").trim();
+
+  if (fullName) return fullName;
+
+  const combinedName = [customer?.firstName, customer?.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  return combinedName || "Unnamed Customer";
+};
+
+const getCustomerKey = (customer, index = 0) => {
+  const customerId = String(customer?.customerId || "").trim();
+
+  if (customerId) return `id-${customerId}`;
+
+  const email = String(customer?.email || "")
+    .trim()
+    .toLowerCase();
+
+  if (email) return `email-${email}`;
+
+  const phone = String(customer?.phone || "").trim();
+
+  if (phone) return `phone-${phone}`;
+
+  return `customer-${index}`;
+};
+
 export default function CustomerRecords() {
-  const [customers, setCustomers] = useState(() => readCustomers());
+  const [customers, setCustomers] = useState(safeReadCustomers);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [selectedCustomerKey, setSelectedCustomerKey] = useState(null);
 
   useEffect(() => {
     const refreshCustomers = () => {
-      setCustomers(readCustomers());
+      setCustomers(safeReadCustomers());
     };
 
     refreshCustomers();
@@ -37,35 +84,57 @@ export default function CustomerRecords() {
   const filteredCustomers = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
 
-    return [...customers]
-      .filter((customer) => {
+    return customers
+      .map((customer, index) => ({
+        customer,
+        key: getCustomerKey(customer, index),
+        index,
+      }))
+      .filter(({ customer }) => {
         if (!search) return true;
 
         return [
-          customer.customerId,
-          customer.fullName,
-          customer.firstName,
-          customer.lastName,
-          customer.email,
-          customer.phone,
+          customer?.customerId,
+          customer?.fullName,
+          customer?.firstName,
+          customer?.lastName,
+          customer?.email,
+          customer?.phone,
         ].some((value) =>
           String(value || "")
             .toLowerCase()
             .includes(search),
         );
       })
-      .sort(
-        (a, b) => new Date(b.registeredAt || 0) - new Date(a.registeredAt || 0),
-      );
+      .sort((a, b) => {
+        const dateA = new Date(a.customer?.registeredAt || 0).getTime();
+        const dateB = new Date(b.customer?.registeredAt || 0).getTime();
+
+        return (
+          (Number.isFinite(dateB) ? dateB : 0) -
+          (Number.isFinite(dateA) ? dateA : 0)
+        );
+      });
   }, [customers, searchTerm]);
 
   const activeCustomers = customers.filter(
-    (customer) => customer.status === "Active",
+    (customer) => normalizeStatus(customer?.status) === "active",
   ).length;
 
-  const openCustomer = (customer) => {
-    setSelectedCustomer((previous) =>
-      previous?.customerId === customer.customerId ? null : customer,
+  const selectedCustomer = useMemo(() => {
+    if (!selectedCustomerKey) return null;
+
+    const match = customers.find(
+      (customer, index) =>
+        getCustomerKey(customer, index) === selectedCustomerKey,
+    );
+
+    return match || null;
+  }, [customers, selectedCustomerKey]);
+
+  const openCustomer = (customerKey) => {
+    setSelectedCustomerKey((previous) =>
+      previous === customerKey ? null : customerKey,
     );
   };
 
@@ -82,7 +151,7 @@ export default function CustomerRecords() {
         </div>
 
         <div className="cr-record-indicator">
-          <span className="cr-indicator-dot" />
+          <span className="cr-indicator-dot" aria-hidden="true" />
           Registration records
         </div>
       </div>
@@ -123,13 +192,15 @@ export default function CustomerRecords() {
         </div>
 
         <div className="cr-search-wrapper">
-          <span className="cr-search-icon">⌕</span>
+          <span className="cr-search-icon" aria-hidden="true">
+            ⌕
+          </span>
 
           <input
             type="search"
             placeholder="Search by customer name, email, phone or ID..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(event) => setSearchTerm(event.target.value)}
             aria-label="Search customer records"
           />
 
@@ -145,8 +216,10 @@ export default function CustomerRecords() {
         </div>
 
         {filteredCustomers.length === 0 ? (
-          <div className="cr-empty-state">
-            <div className="cr-empty-icon">♙</div>
+          <div className="cr-empty-state" role="status">
+            <div className="cr-empty-icon" aria-hidden="true">
+              ♙
+            </div>
 
             <h3>
               {customers.length === 0
@@ -165,74 +238,76 @@ export default function CustomerRecords() {
             <table className="cr-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
-                  <th>Customer ID</th>
-                  <th>Contact Details</th>
-                  <th>Registered</th>
-                  <th>Status</th>
-                  <th>Profile</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Customer ID</th>
+                  <th scope="col">Contact Details</th>
+                  <th scope="col">Registered</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Profile</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredCustomers.map((customer) => (
-                  <tr key={customer.customerId}>
-                    <td>
-                      <div className="cr-customer-name">
-                        <span className="cr-avatar">
-                          {(customer.firstName || customer.fullName || "C")
-                            .charAt(0)
-                            .toUpperCase()}
-                        </span>
+                {filteredCustomers.map(({ customer, key }) => {
+                  const status = normalizeStatus(customer?.status);
+                  const isActive = status === "active";
 
-                        <div>
-                          <strong>
-                            {customer.fullName ||
-                              `${customer.firstName || ""} ${customer.lastName || ""}`.trim()}
-                          </strong>
-                          <small>ÉLAN Explorer</small>
+                  return (
+                    <tr key={key}>
+                      <td>
+                        <div className="cr-customer-name">
+                          <span className="cr-avatar" aria-hidden="true">
+                            {getCustomerName(customer).charAt(0).toUpperCase()}
+                          </span>
+
+                          <div>
+                            <strong>{getCustomerName(customer)}</strong>
+                            <small>ÉLAN Explorer</small>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td>
-                      <span className="cr-customer-id">
-                        {customer.customerId || "Not assigned"}
-                      </span>
-                    </td>
+                      <td>
+                        <span className="cr-customer-id">
+                          {customer?.customerId || "Not assigned"}
+                        </span>
+                      </td>
 
-                    <td>
-                      <div className="cr-contact-details">
-                        <span>{customer.email || "No email"}</span>
-                        <small>{customer.phone || "No phone number"}</small>
-                      </div>
-                    </td>
+                      <td>
+                        <div className="cr-contact-details">
+                          <span>{customer?.email || "No email"}</span>
+                          <small>{customer?.phone || "No phone number"}</small>
+                        </div>
+                      </td>
 
-                    <td>{formatDate(customer.registeredAt)}</td>
+                      <td>{formatDate(customer?.registeredAt)}</td>
 
-                    <td>
-                      <span
-                        className={`cr-status ${
-                          customer.status === "Active" ? "active" : "inactive"
-                        }`}
-                      >
-                        {customer.status || "Unspecified"}
-                      </span>
-                    </td>
+                      <td>
+                        <span
+                          className={`cr-status ${
+                            isActive ? "active" : "inactive"
+                          }`}
+                        >
+                          {customer?.status || "Unspecified"}
+                        </span>
+                      </td>
 
-                    <td>
-                      <button
-                        type="button"
-                        className="cr-view-button"
-                        onClick={() => openCustomer(customer)}
-                      >
-                        {selectedCustomer?.customerId === customer.customerId
-                          ? "Close"
-                          : "View"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td>
+                        <button
+                          type="button"
+                          className="cr-view-button"
+                          onClick={() => openCustomer(key)}
+                          aria-expanded={selectedCustomerKey === key}
+                          aria-label={`${
+                            selectedCustomerKey === key ? "Close" : "View"
+                          } profile for ${getCustomerName(customer)}`}
+                        >
+                          {selectedCustomerKey === key ? "Close" : "View"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -244,14 +319,14 @@ export default function CustomerRecords() {
           <div className="cr-profile-heading">
             <div>
               <span className="cr-eyebrow">CUSTOMER PROFILE</span>
-              <h2>{selectedCustomer.fullName}</h2>
-              <p>{selectedCustomer.customerId}</p>
+              <h2>{getCustomerName(selectedCustomer)}</h2>
+              <p>{selectedCustomer.customerId || "Customer ID not assigned"}</p>
             </div>
 
             <button
               type="button"
               className="cr-close-button"
-              onClick={() => setSelectedCustomer(null)}
+              onClick={() => setSelectedCustomerKey(null)}
               aria-label="Close customer profile"
             >
               ×

@@ -440,3 +440,81 @@
     width: 100%;
   }
 }
+
+.wseo-workspace,
+.wseo-workspace * {
+  box-sizing: border-box;
+}
+
+.wseo-workspace {
+  min-width: 0;
+}
+
+.wseo-task-card,
+.wseo-task-top > div,
+.wseo-notice {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wseo-feedback {
+  padding: 13px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.wseo-success {
+  background: #edf5ed;
+  border-color: #d5e6d6;
+  color: #386b40;
+}
+
+.wseo-error {
+  background: #fbefed;
+  border-color: #e8c9c4;
+  color: #98483f;
+}
+
+.wseo-workspace button:disabled,
+.wseo-workspace select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wseo-workspace button:focus-visible,
+.wseo-workspace input:focus-visible,
+.wseo-workspace select:focus-visible,
+.wseo-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+.wseo-task-section,
+.wseo-form,
+.wseo-overview {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .wseo-task-details {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .wseo-task-actions label {
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wseo-workspace *,
+  .wseo-workspace *::before,
+  .wseo-workspace *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

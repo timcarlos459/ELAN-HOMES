@@ -10,6 +10,21 @@ import {
 
 const DEPARTMENT = "Customers & Reservations";
 
+/* HELPERS */
+
+const normalizeStatus = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+const isApproved = (budget) => normalizeStatus(budget?.status) === "approved";
+
+const isPendingRequest = (request) =>
+  !["completed", "applied", "rejected", "cancelled"].includes(
+    normalizeStatus(request?.status),
+  );
+
 const formatMoney = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
@@ -31,6 +46,42 @@ const formatDate = (value) => {
   });
 };
 
+const readDepartmentBudgetRecords = () => {
+  try {
+    const records = readDepartmentBudgets();
+
+    return Array.isArray(records)
+      ? records.filter((budget) => budget?.department === DEPARTMENT)
+      : [];
+  } catch (error) {
+    console.error("Unable to read department budgets:", error);
+    return [];
+  }
+};
+
+const readDepartmentRequests = () => {
+  try {
+    const records = readBudgetChangeRequests();
+
+    return Array.isArray(records)
+      ? records.filter((request) => request?.department === DEPARTMENT)
+      : [];
+  } catch (error) {
+    console.error("Unable to read budget change requests:", error);
+    return [];
+  }
+};
+
+const createRequestId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return `BCR-${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `BCR-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+/* STAT CARD */
+
 function StatCard({ label, value, description }) {
   return (
     <div className="db-stat-card">
@@ -41,137 +92,167 @@ function StatCard({ label, value, description }) {
   );
 }
 
-function DepartmentBudget() {
-  const [budgets, setBudgets] = useState(() =>
-    readDepartmentBudgets().filter(
-      (budget) => budget.department === DEPARTMENT,
-    ),
-  );
+/* MAIN WORKSPACE */
 
-  const [requests, setRequests] = useState(() =>
-    readBudgetChangeRequests().filter(
-      (request) => request.department === DEPARTMENT,
-    ),
-  );
+function DepartmentBudget() {
+  const [budgets, setBudgets] = useState(readDepartmentBudgetRecords);
+  const [requests, setRequests] = useState(readDepartmentRequests);
 
   const [selectedBudgetId, setSelectedBudgetId] = useState("");
   const [requestType, setRequestType] = useState("Increase");
   const [proposedAmount, setProposedAmount] = useState("");
   const [reason, setReason] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("");
 
-  // Subscribe to changes made through the shared Finance store.
+  /* REFRESH SHARED FINANCE RECORDS */
+
   useEffect(() => {
     const refreshData = () => {
-      setBudgets(
-        readDepartmentBudgets().filter(
-          (budget) => budget.department === DEPARTMENT,
-        ),
-      );
-
-      setRequests(
-        readBudgetChangeRequests().filter(
-          (request) => request.department === DEPARTMENT,
-        ),
-      );
+      setBudgets(readDepartmentBudgetRecords());
+      setRequests(readDepartmentRequests());
     };
 
     return subscribeToFinanceUpdates(refreshData);
   }, []);
 
-  // Derive the selected budget without updating state in an effect.
+  /* APPROVED ALLOCATIONS */
+
+  const approvedBudgets = budgets.filter(isApproved);
+
   const selectedBudget =
-    budgets.find((budget) => String(budget.id) === String(selectedBudgetId)) ||
-    budgets[0] ||
+    approvedBudgets.find(
+      (budget) => String(budget.id) === String(selectedBudgetId),
+    ) ||
+    approvedBudgets[0] ||
     null;
 
-  const totalAllocated = budgets
-    .filter((budget) => budget.status === "Approved")
-    .reduce((total, budget) => total + (Number(budget.amount) || 0), 0);
+  /* FINANCIAL TOTALS */
 
-  const totalSpent = budgets
-    .filter((budget) => budget.status === "Approved")
-    .reduce((total, budget) => total + (Number(budget.spent) || 0), 0);
+  const totalAllocated = approvedBudgets.reduce(
+    (total, budget) => total + (Number(budget.amount) || 0),
+    0,
+  );
+
+  const totalSpent = approvedBudgets.reduce(
+    (total, budget) => total + (Number(budget.spent) || 0),
+    0,
+  );
 
   const remainingBalance = totalAllocated - totalSpent;
 
-  const pendingRequests = requests.filter(
-    (request) => !["Completed", "Applied", "Rejected"].includes(request.status),
-  );
+  const pendingRequests = requests.filter(isPendingRequest);
+
+  /* FEEDBACK */
+
+  const showFeedback = (message, type = "error") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
+
+  /* SUBMIT BUDGET ADJUSTMENT */
 
   const handleSubmitRequest = (event) => {
     event.preventDefault();
+
     setFeedback("");
+    setFeedbackType("");
 
     if (!selectedBudget) {
-      setFeedback("No approved budget allocation is available.");
+      showFeedback("No approved budget allocation is available.");
       return;
     }
 
-    if (selectedBudget.status !== "Approved") {
-      setFeedback(
-        "A change request can only be submitted for an approved budget.",
-      );
-      return;
-    }
-
+    const currentAmount = Number(selectedBudget.amount);
     const amount = Number(proposedAmount);
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setFeedback("Enter a valid proposed budget amount.");
+    if (!Number.isFinite(currentAmount) || currentAmount <= 0) {
+      showFeedback("The selected budget allocation is invalid.");
       return;
     }
 
-    if (amount === Number(selectedBudget.amount)) {
-      setFeedback(
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showFeedback("Enter a valid proposed budget amount.");
+      return;
+    }
+
+    if (!Number.isInteger(amount)) {
+      showFeedback("Enter the proposed allocation as a whole KSh amount.");
+      return;
+    }
+
+    if (amount === currentAmount) {
+      showFeedback(
         "The proposed amount must differ from the current allocation.",
       );
       return;
     }
 
-    if (!reason.trim()) {
-      setFeedback("Please explain why the budget change is needed.");
+    if (requestType === "Increase" && amount <= currentAmount) {
+      showFeedback(
+        "An increase request must be higher than the current allocation.",
+      );
       return;
     }
 
-    const allRequests = readBudgetChangeRequests();
+    if (requestType === "Decrease" && amount >= currentAmount) {
+      showFeedback(
+        "A decrease request must be lower than the current allocation.",
+      );
+      return;
+    }
 
-    const submittedAt = new Date().toISOString();
+    if (!reason.trim()) {
+      showFeedback("Please explain why the budget change is needed.");
+      return;
+    }
 
-    const newRequest = {
-      id: `BCR-${crypto.randomUUID()}`,
-      budgetId: selectedBudget.id,
-      department: DEPARTMENT,
-      period: selectedBudget.period,
-      requestedBy: DEPARTMENT,
-      requestType,
-      currentAmount: Number(selectedBudget.amount),
-      proposedAmount: amount,
-      difference: amount - Number(selectedBudget.amount),
-      reason: reason.trim(),
-      submittedAt,
-      status: "Pending Finance Review",
-      financeComment: "",
-      directorComment: "",
-      ceoComment: "",
-      history: [
-        {
-          action: "Budget change request submitted",
-          status: "Pending Finance Review",
-          department: DEPARTMENT,
-          date: submittedAt,
-        },
-      ],
-    };
+    try {
+      const allRequests = readBudgetChangeRequests();
 
-    saveBudgetChangeRequests([...allRequests, newRequest]);
+      if (!Array.isArray(allRequests)) {
+        throw new Error("The budget request records could not be read.");
+      }
 
-    setProposedAmount("");
-    setReason("");
-    setFeedback("Budget change request submitted to Finance.");
+      const submittedAt = new Date().toISOString();
 
-    // The Finance store dispatches an update event.
-    // The subscription above refreshes this workspace.
+      const newRequest = {
+        id: createRequestId(),
+        budgetId: selectedBudget.id,
+        department: DEPARTMENT,
+        period: selectedBudget.period,
+        requestedBy: DEPARTMENT,
+        requestType,
+        currentAmount,
+        proposedAmount: amount,
+        difference: amount - currentAmount,
+        reason: reason.trim(),
+        submittedAt,
+        status: "Pending Finance Review",
+        financeComment: "",
+        directorComment: "",
+        ceoComment: "",
+        history: [
+          {
+            action: "Budget change request submitted",
+            status: "Pending Finance Review",
+            department: DEPARTMENT,
+            date: submittedAt,
+          },
+        ],
+      };
+
+      saveBudgetChangeRequests([...allRequests, newRequest]);
+
+      setProposedAmount("");
+      setReason("");
+
+      showFeedback("Budget change request submitted to Finance.", "success");
+    } catch (error) {
+      console.error("Unable to submit budget change request:", error);
+
+      showFeedback("The request could not be saved. Please try again.");
+    }
   };
 
   return (
@@ -213,6 +294,8 @@ function DepartmentBudget() {
         />
       </div>
 
+      {/* APPROVED BUDGETS */}
+
       <div className="db-panel">
         <div className="db-panel-heading">
           <div>
@@ -230,27 +313,38 @@ function DepartmentBudget() {
               allocation, it will appear here automatically.
             </p>
           </div>
+        ) : approvedBudgets.length === 0 ? (
+          <div className="db-empty">
+            <h4>No Approved Allocation Yet</h4>
+            <p>
+              Budget records exist, but none have been approved. Approved
+              allocations will appear here once Finance completes its review.
+            </p>
+          </div>
         ) : (
           <div className="db-budget-list">
-            {budgets.map((budget) => {
+            {approvedBudgets.map((budget) => {
               const amount = Number(budget.amount) || 0;
               const spent = Number(budget.spent) || 0;
               const balance = amount - spent;
               const percentage = amount > 0 ? (spent / amount) * 100 : 0;
 
+              const statusClass = normalizeStatus(budget.status).replace(
+                /[^a-z0-9]+/g,
+                "-",
+              );
+
               return (
                 <article className="db-budget-card" key={budget.id}>
                   <div className="db-budget-header">
                     <div>
-                      <span className="db-period">{budget.period}</span>
+                      <span className="db-period">
+                        {budget.period || "Period not specified"}
+                      </span>
                       <h4>{budget.department}</h4>
                     </div>
 
-                    <span
-                      className={`db-status status-${String(budget.status)
-                        .toLowerCase()
-                        .replaceAll(" ", "-")}`}
-                    >
+                    <span className={`db-status status-${statusClass}`}>
                       {budget.status}
                     </span>
                   </div>
@@ -272,7 +366,14 @@ function DepartmentBudget() {
                     </div>
                   </div>
 
-                  <div className="db-progress-track">
+                  <div
+                    className="db-progress-track"
+                    role="progressbar"
+                    aria-label={`Expenditure for ${budget.period || "budget period"}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.min(Math.max(percentage, 0), 100)}
+                  >
                     <div
                       className="db-progress-fill"
                       style={{
@@ -291,6 +392,8 @@ function DepartmentBudget() {
         )}
       </div>
 
+      {/* BUDGET ADJUSTMENT REQUEST */}
+
       <div className="db-panel">
         <h3>Request a Budget Adjustment</h3>
 
@@ -300,8 +403,7 @@ function DepartmentBudget() {
           Finance updates the record.
         </p>
 
-        {budgets.filter((budget) => budget.status === "Approved").length ===
-        0 ? (
+        {approvedBudgets.length === 0 ? (
           <div className="db-empty">
             <p>
               A budget adjustment request can be submitted once Finance creates
@@ -319,13 +421,11 @@ function DepartmentBudget() {
                 onChange={(event) => setSelectedBudgetId(event.target.value)}
                 required
               >
-                {budgets
-                  .filter((budget) => budget.status === "Approved")
-                  .map((budget) => (
-                    <option key={budget.id} value={String(budget.id)}>
-                      {budget.period} — {formatMoney(budget.amount)}
-                    </option>
-                  ))}
+                {approvedBudgets.map((budget) => (
+                  <option key={budget.id} value={String(budget.id)}>
+                    {budget.period} — {formatMoney(budget.amount)}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -386,13 +486,18 @@ function DepartmentBudget() {
             </button>
 
             {feedback && (
-              <p className="db-feedback" role="status">
+              <p
+                className={`db-feedback ${feedbackType === "success" ? "success" : "error"}`}
+                role="status"
+              >
                 {feedback}
               </p>
             )}
           </form>
         )}
       </div>
+
+      {/* REQUEST HISTORY */}
 
       <div className="db-panel">
         <h3>Budget Change Request History</h3>
@@ -407,21 +512,28 @@ function DepartmentBudget() {
           </div>
         ) : (
           <div className="db-request-list">
-            {requests.map((request) => (
-              <article className="db-request-card" key={request.id}>
+            {requests.map((request, index) => (
+              <article
+                className="db-request-card"
+                key={request.id || `budget-request-${index}`}
+              >
                 <div className="db-request-header">
                   <div>
-                    <span className="db-reference">{request.id}</span>
-                    <h4>{request.period}</h4>
+                    <span className="db-reference">
+                      {request.id || "Reference unavailable"}
+                    </span>
+                    <h4>{request.period || "Period not specified"}</h4>
                   </div>
 
-                  <span className="db-status">{request.status}</span>
+                  <span className="db-status">
+                    {request.status || "Status unavailable"}
+                  </span>
                 </div>
 
                 <div className="db-request-details">
                   <p>
                     <span>Adjustment:</span>
-                    <strong>{request.requestType}</strong>
+                    <strong>{request.requestType || "Not specified"}</strong>
                   </p>
 
                   <p>
@@ -447,7 +559,7 @@ function DepartmentBudget() {
 
                 <div className="db-request-reason">
                   <span>Reason</span>
-                  <p>{request.reason}</p>
+                  <p>{request.reason || "No reason provided."}</p>
                 </div>
 
                 {Array.isArray(request.history) &&
@@ -455,9 +567,12 @@ function DepartmentBudget() {
                     <div className="db-history">
                       <strong>Approval History</strong>
 
-                      {request.history.map((item, index) => (
-                        <p key={`${request.id}-${index}`}>
-                          {item.action || item.status} — {formatDate(item.date)}
+                      {request.history.map((item, historyIndex) => (
+                        <p
+                          key={`${request.id || index}-history-${historyIndex}`}
+                        >
+                          {item.action || item.status || "Update"} —{" "}
+                          {formatDate(item.date)}
                         </p>
                       ))}
                     </div>

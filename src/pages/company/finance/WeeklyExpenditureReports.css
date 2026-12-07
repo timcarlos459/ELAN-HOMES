@@ -515,3 +515,40 @@
     transition: none !important;
   }
 }
+
+/* FEEDBACK MESSAGES */
+.weekly-report-feedback {
+  margin: 15px 0;
+  padding: 12px 14px;
+  color: #66512f;
+  background: #f5f0e6;
+  border: 1px solid #e5d8bd;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* STORAGE ERROR */
+.weekly-report-feedback.error {
+  color: #9c4036;
+  background: #f9e9e6;
+  border-color: #e8c4be;
+}
+
+/* GOVERNANCE NOTE */
+.weekly-report-governance-note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  color: #777064;
+  background: #f8f6f1;
+  border-left: 3px solid #b99a62;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* DISABLED REVIEW ACTIONS */
+.weekly-report-review-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

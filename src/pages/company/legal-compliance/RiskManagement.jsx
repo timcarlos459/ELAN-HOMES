@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./RiskManagement.css";
 
 const STORAGE_KEY = "elanLegalRisks";
+const UPDATE_EVENT = "elanLegalRisksUpdated";
 
 const departments = [
   "Property & Accommodation",
@@ -36,6 +37,7 @@ const likelihoodOptions = [
   "Likely",
   "Almost Certain",
 ];
+
 const impactOptions = ["Insignificant", "Minor", "Moderate", "Major", "Severe"];
 
 const statusOptions = [
@@ -63,79 +65,68 @@ const emptyForm = {
   notes: "",
 };
 
-const sampleRisks = [
-  {
-    id: "RSK-001",
-    ...emptyForm,
-    title: "Delayed renewal of required business permits",
-    category: "Regulatory",
-    department: "Legal & Compliance",
-    description:
-      "Risk of business disruption or penalties if applicable operating permits are not renewed on time.",
-    likelihood: "Possible",
-    impact: "Major",
-    mitigation:
-      "Maintain a central renewal calendar, assign responsible officers and review expiry dates regularly.",
-    owner: "Legal & Compliance Officer",
-    reviewDate: "",
-    status: "Under Assessment",
-    residualLikelihood: "Unlikely",
-    residualImpact: "Major",
-    notes:
-      "Sample record. Confirm the permits and obligations that apply to the business.",
-    history: [
-      {
-        action: "Risk record created",
-        date: new Date().toISOString(),
-      },
-    ],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "RSK-002",
-    ...emptyForm,
-    title: "Unauthorised access to confidential company information",
-    category: "Data Protection",
-    department: "Technology & IT",
-    description:
-      "Sensitive employee, customer or business information could be accessed by individuals without appropriate authorisation.",
-    likelihood: "Possible",
-    impact: "Severe",
-    mitigation:
-      "Apply role-based access, individual accounts, access reviews, security monitoring and appropriate incident response procedures.",
-    owner: "Technology & IT",
-    reviewDate: "",
-    status: "Mitigation in Progress",
-    residualLikelihood: "Unlikely",
-    residualImpact: "Major",
-    notes:
-      "Sample record. Review controls and applicable data protection obligations.",
-    history: [
-      {
-        action: "Risk record created",
-        date: new Date().toISOString(),
-      },
-    ],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
+// Remove only the two exact legacy sample records.
+// Genuine company records are preserved.
+function isLegacySample(risk) {
+  return (
+    (risk.id === "RSK-001" &&
+      risk.title === "Delayed renewal of required business permits") ||
+    (risk.id === "RSK-002" &&
+      risk.title === "Unauthorised access to confidential company information")
+  );
+}
+
+function normaliseRiskRecords(value) {
+  if (!Array.isArray(value)) {
+    throw new Error("The risk register data is not in a valid format.");
+  }
+
+  return value
+    .filter(
+      (risk) =>
+        risk &&
+        typeof risk === "object" &&
+        !Array.isArray(risk) &&
+        !isLegacySample(risk),
+    )
+    .map((risk) => ({
+      ...emptyForm,
+      ...risk,
+      id: String(risk.id || ""),
+      history: Array.isArray(risk.history)
+        ? risk.history.filter(
+            (entry) =>
+              entry &&
+              typeof entry === "object" &&
+              typeof entry.action === "string",
+          )
+        : [],
+    }))
+    .filter((risk) => risk.id);
+}
 
 function readRisks() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
 
     if (stored === null) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleRisks));
-      return sampleRisks;
+      return { records: [], error: false };
     }
 
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : [];
+
+    return {
+      records: normaliseRiskRecords(parsed),
+      error: false,
+    };
   } catch {
-    return [];
+    return { records: [], error: true };
   }
+}
+
+function writeRisks(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  window.dispatchEvent(new Event(UPDATE_EVENT));
 }
 
 function calculateRisk(likelihood, impact) {
@@ -152,14 +143,36 @@ function riskLevel(score) {
   return "Low";
 }
 
+function getInherentScore(risk) {
+  return calculateRisk(risk.likelihood, risk.impact);
+}
+
+function getResidualScore(risk) {
+  return calculateRisk(risk.residualLikelihood, risk.residualImpact);
+}
+
 function formatDate(date) {
   if (!date) return "Not set";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+  const parsed = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) return "Invalid date";
+
+  return parsed.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
+}
+
+function formatDateTime(date) {
+  if (!date) return "Not recorded";
+
+  const parsed = new Date(date);
+
+  if (Number.isNaN(parsed.getTime())) return "Not recorded";
+
+  return parsed.toLocaleString("en-GB");
 }
 
 function createRiskId(risks) {
@@ -171,8 +184,21 @@ function createRiskId(risks) {
   return `RSK-${String(highest + 1).padStart(3, "0")}`;
 }
 
+function createHistoryEntry(action) {
+  return {
+    action,
+    date: new Date().toISOString(),
+  };
+}
+
 export default function RiskManagement() {
-  const [risks, setRisks] = useState(readRisks);
+  const [initialData] = useState(() => readRisks());
+
+  const [risks, setRisks] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+
   const [search, setSearch] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("All");
   const [filterCategory, setFilterCategory] = useState("All");
@@ -182,17 +208,59 @@ export default function RiskManagement() {
   const [showForm, setShowForm] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState(null);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm });
 
+  function showMessage(message, type = "success") {
+    setFeedback(message);
+    setFeedbackType(type);
+  }
+
+  // Listen for changes made in another tab or workspace instance.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(risks));
-  }, [risks]);
+    function refreshRecords() {
+      const result = readRisks();
 
-  const getInherentScore = (risk) =>
-    calculateRisk(risk.likelihood, risk.impact);
+      setRisks(result.records);
+      setStorageError(result.error);
+    }
 
-  const getResidualScore = (risk) =>
-    calculateRisk(risk.residualLikelihood, risk.residualImpact);
+    function handleStorage(event) {
+      if (event.key === STORAGE_KEY) {
+        refreshRecords();
+      }
+    }
+
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  // Close modals with Escape.
+  useEffect(() => {
+    if (!showForm && !selectedRisk) return;
+
+    function handleEscape(event) {
+      if (event.key !== "Escape") return;
+
+      if (showForm) {
+        setShowForm(false);
+        setEditingId(null);
+        setForm({ ...emptyForm });
+      } else {
+        setSelectedRisk(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedRisk]);
 
   const stats = useMemo(() => {
     const openRisks = risks.filter((risk) => risk.status !== "Closed");
@@ -261,13 +329,18 @@ export default function RiskManagement() {
 
   function updateField(event) {
     const { name, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
   }
 
   function openNewForm() {
     setEditingId(null);
     setForm({ ...emptyForm });
     setShowForm(true);
+    setFeedback("");
   }
 
   function openEditForm(risk) {
@@ -278,6 +351,7 @@ export default function RiskManagement() {
     });
     setSelectedRisk(null);
     setShowForm(true);
+    setFeedback("");
   }
 
   function closeForm() {
@@ -289,98 +363,174 @@ export default function RiskManagement() {
   function saveRisk(event) {
     event.preventDefault();
 
+    if (storageError) {
+      showMessage(
+        "The risk register cannot be saved because its stored data could not be read.",
+        "error",
+      );
+      return;
+    }
+
     if (!form.title.trim() || !form.description.trim()) {
-      alert("Please enter the risk title and description.");
+      showMessage("Enter the risk title and description.", "error");
       return;
     }
 
     if (!form.owner.trim()) {
-      alert("Please enter the responsible risk owner.");
+      showMessage("Enter the responsible risk owner.", "error");
+      return;
+    }
+
+    if (
+      !categories.includes(form.category) ||
+      !departments.includes(form.department) ||
+      !likelihoodOptions.includes(form.likelihood) ||
+      !impactOptions.includes(form.impact) ||
+      !likelihoodOptions.includes(form.residualLikelihood) ||
+      !impactOptions.includes(form.residualImpact) ||
+      !statusOptions.includes(form.status)
+    ) {
+      showMessage("Check the risk assessment fields and try again.", "error");
+      return;
+    }
+
+    if (
+      form.reviewDate &&
+      Number.isNaN(new Date(`${form.reviewDate}T00:00:00`).getTime())
+    ) {
+      showMessage("Enter a valid review date.", "error");
       return;
     }
 
     const now = new Date().toISOString();
+    let updatedRisks;
 
     if (editingId) {
-      setRisks((previous) =>
-        previous.map((risk) =>
-          risk.id === editingId
-            ? {
-                ...risk,
-                ...form,
-                title: form.title.trim(),
-                owner: form.owner.trim(),
-                updatedAt: now,
-                history: [
-                  ...(risk.history || []),
-                  {
-                    action: "Risk record updated",
-                    date: now,
-                  },
-                ],
-              }
-            : risk,
-        ),
+      const existingRisk = risks.find((risk) => risk.id === editingId);
+
+      if (!existingRisk) {
+        showMessage("This risk record could not be found.", "error");
+        return;
+      }
+
+      updatedRisks = risks.map((risk) =>
+        risk.id === editingId
+          ? {
+              ...risk,
+              ...form,
+              title: form.title.trim(),
+              description: form.description.trim(),
+              owner: form.owner.trim(),
+              updatedAt: now,
+              history: [
+                ...(risk.history || []),
+                createHistoryEntry("Risk record updated"),
+              ],
+            }
+          : risk,
       );
     } else {
       const newRisk = {
         ...form,
         id: createRiskId(risks),
         title: form.title.trim(),
+        description: form.description.trim(),
         owner: form.owner.trim(),
         createdAt: now,
         updatedAt: now,
-        history: [
-          {
-            action: "Risk record created",
-            date: now,
-          },
-        ],
+        history: [createHistoryEntry("Risk record created")],
       };
 
-      setRisks((previous) => [newRisk, ...previous]);
+      updatedRisks = [newRisk, ...risks];
     }
 
-    closeForm();
+    try {
+      writeRisks(updatedRisks);
+      setRisks(updatedRisks);
+      setStorageError(false);
+      closeForm();
+
+      showMessage(
+        editingId
+          ? "Risk record updated successfully."
+          : "Risk registered successfully.",
+      );
+    } catch {
+      showMessage(
+        "Unable to save the risk record. Check browser storage and try again.",
+        "error",
+      );
+    }
   }
 
   function updateStatus(risk, newStatus) {
-    const now = new Date().toISOString();
+    if (storageError) {
+      showMessage("The risk register is currently unavailable.", "error");
+      return;
+    }
 
-    setRisks((previous) =>
-      previous.map((item) =>
-        item.id === risk.id
+    if (!statusOptions.includes(newStatus)) return;
+
+    const now = new Date().toISOString();
+    const action = `Status changed to ${newStatus}`;
+
+    const updatedRisks = risks.map((item) =>
+      item.id === risk.id
+        ? {
+            ...item,
+            status: newStatus,
+            updatedAt: now,
+            history: [...(item.history || []), createHistoryEntry(action)],
+          }
+        : item,
+    );
+
+    try {
+      writeRisks(updatedRisks);
+      setRisks(updatedRisks);
+
+      setSelectedRisk((previous) =>
+        previous?.id === risk.id
           ? {
-              ...item,
+              ...previous,
               status: newStatus,
               updatedAt: now,
               history: [
-                ...(item.history || []),
-                {
-                  action: `Status changed to ${newStatus}`,
-                  date: now,
-                },
+                ...(previous.history || []),
+                createHistoryEntry(action),
               ],
             }
-          : item,
-      ),
-    );
+          : previous,
+      );
 
-    setSelectedRisk((previous) =>
-      previous?.id === risk.id
-        ? { ...previous, status: newStatus, updatedAt: now }
-        : previous,
-    );
+      setStorageError(false);
+      showMessage("Risk status updated successfully.");
+    } catch {
+      showMessage("Unable to update the risk status.", "error");
+    }
   }
 
   function deleteRisk(risk) {
+    if (storageError) {
+      showMessage("The risk register is currently unavailable.", "error");
+      return;
+    }
+
     const confirmed = window.confirm(`Remove risk ${risk.id} - ${risk.title}?`);
 
     if (!confirmed) return;
 
-    setRisks((previous) => previous.filter((item) => item.id !== risk.id));
+    const updatedRisks = risks.filter((item) => item.id !== risk.id);
 
-    setSelectedRisk(null);
+    try {
+      writeRisks(updatedRisks);
+      setRisks(updatedRisks);
+      setSelectedRisk(null);
+      setStorageError(false);
+      showMessage("Risk record removed successfully.");
+    } catch {
+      showMessage("Unable to remove this risk record.", "error");
+    }
   }
 
   function levelClass(level) {
@@ -399,7 +549,12 @@ export default function RiskManagement() {
           </p>
         </div>
 
-        <button className="rm-primary-btn" onClick={openNewForm}>
+        <button
+          type="button"
+          className="rm-primary-btn"
+          onClick={openNewForm}
+          disabled={storageError}
+        >
           + Register New Risk
         </button>
       </div>
@@ -413,6 +568,26 @@ export default function RiskManagement() {
           officers.
         </p>
       </div>
+
+      {storageError && (
+        <div className="rm-feedback error" role="alert">
+          The risk register could not be read from browser storage. Changes have
+          been disabled to help prevent accidental data loss.
+        </div>
+      )}
+
+      {feedback && (
+        <div className={`rm-feedback ${feedbackType}`} role="status">
+          <span>{feedback}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback("")}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="rm-stats">
         <div className="rm-stat-card">
@@ -452,11 +627,13 @@ export default function RiskManagement() {
           placeholder="Search risks, references, owners..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          aria-label="Search risk register"
         />
 
         <select
           value={filterDepartment}
           onChange={(event) => setFilterDepartment(event.target.value)}
+          aria-label="Filter by department"
         >
           <option value="All">All Departments</option>
           {departments.map((department) => (
@@ -469,6 +646,7 @@ export default function RiskManagement() {
         <select
           value={filterCategory}
           onChange={(event) => setFilterCategory(event.target.value)}
+          aria-label="Filter by category"
         >
           <option value="All">All Categories</option>
           {categories.map((category) => (
@@ -481,6 +659,7 @@ export default function RiskManagement() {
         <select
           value={filterStatus}
           onChange={(event) => setFilterStatus(event.target.value)}
+          aria-label="Filter by status"
         >
           <option value="All">All Statuses</option>
           {statusOptions.map((status) => (
@@ -493,6 +672,7 @@ export default function RiskManagement() {
         <select
           value={filterLevel}
           onChange={(event) => setFilterLevel(event.target.value)}
+          aria-label="Filter by risk level"
         >
           <option value="All">All Risk Levels</option>
           <option value="Critical">Critical</option>
@@ -545,13 +725,14 @@ export default function RiskManagement() {
                     <td>
                       <span className={levelClass(residual)}>{residual}</span>
                     </td>
-                    <td>{risk.owner}</td>
+                    <td>{risk.owner || "Not assigned"}</td>
                     <td>{formatDate(risk.reviewDate)}</td>
                     <td>
                       <span className="rm-status">{risk.status}</span>
                     </td>
                     <td>
                       <button
+                        type="button"
                         className="rm-view-btn"
                         onClick={() => setSelectedRisk(risk)}
                       >
@@ -565,7 +746,9 @@ export default function RiskManagement() {
               {filteredRisks.length === 0 && (
                 <tr>
                   <td colSpan="9" className="rm-empty">
-                    No risk records match your search or filters.
+                    {risks.length === 0
+                      ? "No risks have been registered yet."
+                      : "No risk records match your search or filters."}
                   </td>
                 </tr>
               )}
@@ -575,15 +758,32 @@ export default function RiskManagement() {
       </div>
 
       {showForm && (
-        <div className="rm-modal-overlay">
-          <div className="rm-modal rm-form-modal">
+        <div
+          className="rm-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <div
+            className="rm-modal rm-form-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rm-form-title"
+          >
             <div className="rm-modal-header">
               <div>
                 <span className="rm-eyebrow">RISK REGISTER</span>
-                <h2>{editingId ? "Edit Risk" : "Register New Risk"}</h2>
+                <h2 id="rm-form-title">
+                  {editingId ? "Edit Risk" : "Register New Risk"}
+                </h2>
               </div>
 
-              <button className="rm-close" onClick={closeForm}>
+              <button
+                type="button"
+                className="rm-close"
+                onClick={closeForm}
+                aria-label="Close risk form"
+              >
                 ×
               </button>
             </div>
@@ -794,7 +994,11 @@ export default function RiskManagement() {
                   Cancel
                 </button>
 
-                <button type="submit" className="rm-primary-btn">
+                <button
+                  type="submit"
+                  className="rm-primary-btn"
+                  disabled={storageError}
+                >
                   {editingId ? "Save Changes" : "Register Risk"}
                 </button>
               </div>
@@ -804,17 +1008,31 @@ export default function RiskManagement() {
       )}
 
       {selectedRisk && (
-        <div className="rm-modal-overlay">
-          <div className="rm-modal">
+        <div
+          className="rm-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedRisk(null);
+            }
+          }}
+        >
+          <div
+            className="rm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rm-detail-title"
+          >
             <div className="rm-modal-header">
               <div>
                 <span className="rm-eyebrow">{selectedRisk.id}</span>
-                <h2>{selectedRisk.title}</h2>
+                <h2 id="rm-detail-title">{selectedRisk.title}</h2>
               </div>
 
               <button
+                type="button"
                 className="rm-close"
                 onClick={() => setSelectedRisk(null)}
+                aria-label="Close risk details"
               >
                 ×
               </button>
@@ -833,7 +1051,7 @@ export default function RiskManagement() {
 
               <div>
                 <span>Risk Owner</span>
-                <strong>{selectedRisk.owner}</strong>
+                <strong>{selectedRisk.owner || "Not assigned"}</strong>
               </div>
 
               <div>
@@ -896,11 +1114,7 @@ export default function RiskManagement() {
 
               <div>
                 <span>Last Updated</span>
-                <strong>
-                  {selectedRisk.updatedAt
-                    ? new Date(selectedRisk.updatedAt).toLocaleString()
-                    : "Not recorded"}
-                </strong>
+                <strong>{formatDateTime(selectedRisk.updatedAt)}</strong>
               </div>
 
               <div className="rm-detail-full">
@@ -917,6 +1131,7 @@ export default function RiskManagement() {
                   onChange={(event) =>
                     updateStatus(selectedRisk, event.target.value)
                   }
+                  disabled={storageError}
                 >
                   {statusOptions.map((status) => (
                     <option key={status}>{status}</option>
@@ -930,9 +1145,12 @@ export default function RiskManagement() {
 
               {selectedRisk.history?.length ? (
                 [...selectedRisk.history].reverse().map((entry, index) => (
-                  <div className="rm-history-item" key={index}>
+                  <div
+                    className="rm-history-item"
+                    key={`${entry.date}-${index}`}
+                  >
                     <strong>{entry.action}</strong>
-                    <span>{new Date(entry.date).toLocaleString()}</span>
+                    <span>{formatDateTime(entry.date)}</span>
                   </div>
                 ))
               ) : (
@@ -942,20 +1160,25 @@ export default function RiskManagement() {
 
             <div className="rm-detail-actions">
               <button
+                type="button"
                 className="rm-danger-btn"
                 onClick={() => deleteRisk(selectedRisk)}
+                disabled={storageError}
               >
                 Remove Record
               </button>
 
               <button
+                type="button"
                 className="rm-secondary-btn"
                 onClick={() => openEditForm(selectedRisk)}
+                disabled={storageError}
               >
                 Edit Risk
               </button>
 
               <button
+                type="button"
                 className="rm-primary-btn"
                 onClick={() => setSelectedRisk(null)}
               >

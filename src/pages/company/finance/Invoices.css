@@ -557,3 +557,47 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* =========================================
+   STORAGE ERRORS & DISABLED CONTROLS
+========================================= */
+
+.invoice-message.invoice-error {
+  border-color: #e3c5bf;
+  border-left-color: #a65345;
+  background: #fbf0ed;
+  color: #914c40;
+}
+
+.finance-invoices button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.finance-invoices button:disabled:hover {
+  background: inherit;
+  border-color: inherit;
+}
+
+/* IMPROVED SMALL-SCREEN TABLE SCROLLING */
+
+.invoice-table-wrapper {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c5a36b #f5f2eb;
+}
+
+.invoice-table-wrapper::-webkit-scrollbar {
+  height: 7px;
+}
+
+.invoice-table-wrapper::-webkit-scrollbar-track {
+  background: #f5f2eb;
+}
+
+.invoice-table-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #c5a36b;
+}

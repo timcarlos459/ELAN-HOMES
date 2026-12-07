@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./LegalCases.css";
 
 const STORAGE_KEY = "elanLegalCases";
+const UPDATE_EVENT = "elanLegalCasesUpdated";
 
 const departments = [
   "Property & Accommodation",
@@ -15,27 +16,21 @@ const departments = [
   "Legal & Compliance",
 ];
 
-const initialCases = [
-  {
-    id: "CASE-001",
-    title: "Sample Property Contract Dispute",
-    caseType: "Contract Dispute",
-    department: "Property & Accommodation",
-    reference: "REF-001",
-    parties: "Sample internal record",
-    assignedOfficer: "Legal Department",
-    externalCounsel: "",
-    openedDate: "",
-    nextHearingDate: "",
-    deadline: "",
-    priority: "Medium",
-    status: "Under Review",
-    confidentiality: "Highly Confidential",
-    description: "Sample case record for demonstration.",
-    outcome: "",
-    notes: "Replace this sample with a verified case record.",
-    history: [],
-  },
+const CASE_STATUSES = [
+  "Open",
+  "Under Review",
+  "Awaiting Response",
+  "In Proceedings",
+  "Resolved",
+  "Closed",
+];
+
+const PRIORITIES = ["Low", "Medium", "High", "Urgent"];
+
+const CONFIDENTIALITY_LEVELS = [
+  "Confidential",
+  "Highly Confidential",
+  "Restricted / Privileged",
 ];
 
 const emptyForm = {
@@ -57,53 +52,213 @@ const emptyForm = {
   notes: "",
 };
 
-function readCases() {
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function readCaseStore() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initialCases;
+
+    if (!saved) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    // Remove only the exact demonstration record from the original version.
+    const records = parsed.filter(
+      (item) =>
+        isObject(item) &&
+        !(
+          item.id === "CASE-001" &&
+          item.title === "Sample Property Contract Dispute"
+        ),
+    );
+
+    return { records, error: false };
   } catch {
-    return initialCases;
+    return { records: [], error: true };
   }
 }
 
+function createId() {
+  if (globalThis.crypto?.randomUUID) {
+    return `CASE-${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `CASE-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function normaliseCase(item) {
+  return {
+    ...item,
+    id: String(item.id || createId()),
+    title: String(item.title || ""),
+    caseType: String(item.caseType || "Other"),
+    department: departments.includes(item.department)
+      ? item.department
+      : "Legal & Compliance",
+    reference: String(item.reference || ""),
+    parties: String(item.parties || ""),
+    assignedOfficer: String(item.assignedOfficer || ""),
+    externalCounsel: String(item.externalCounsel || ""),
+    openedDate: String(item.openedDate || ""),
+    nextHearingDate: String(item.nextHearingDate || ""),
+    deadline: String(item.deadline || ""),
+    priority: PRIORITIES.includes(item.priority) ? item.priority : "Medium",
+    status: CASE_STATUSES.includes(item.status) ? item.status : "Open",
+    confidentiality: CONFIDENTIALITY_LEVELS.includes(item.confidentiality)
+      ? item.confidentiality
+      : "Highly Confidential",
+    description: String(item.description || ""),
+    outcome: String(item.outcome || ""),
+    notes: String(item.notes || ""),
+    history: Array.isArray(item.history) ? item.history.filter(isObject) : [],
+  };
+}
+
+function statusClass(status) {
+  return String(status || "open")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+}
+
+function formatHistoryDate(value) {
+  if (!value) return "Date not recorded";
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "Date not recorded"
+    : date.toLocaleString();
+}
+
 function LegalCases() {
-  const [cases, setCases] = useState(readCases);
+  const [initialStore] = useState(readCaseStore);
+
+  const [cases, setCases] = useState(() =>
+    initialStore.records.map(normaliseCase),
+  );
+  const [storageError, setStorageError] = useState(initialStore.error);
+  const [feedback, setFeedback] = useState(null);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [selectedCase, setSelectedCase] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
+  // Persist the initial cleaned records and subsequent changes.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
-  }, [cases]);
+    if (storageError) return;
 
-  const filteredCases = cases.filter((legalCase) => {
-    const searchMatch = [
-      legalCase.id,
-      legalCase.title,
-      legalCase.reference,
-      legalCase.department,
-      legalCase.parties,
-      legalCase.assignedOfficer,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.toLowerCase());
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+    } catch {
+      Promise.resolve().then(() => setStorageError(true));
+    }
+  }, [cases, storageError]);
 
-    const statusMatch =
-      statusFilter === "All" || legalCase.status === statusFilter;
+  // Listen for updates made in another browser tab.
+  useEffect(() => {
+    function handleStorage(event) {
+      if (event.key !== STORAGE_KEY) return;
 
-    const priorityMatch =
-      priorityFilter === "All" || legalCase.priority === priorityFilter;
+      try {
+        const parsed = event.newValue ? JSON.parse(event.newValue) : [];
 
-    return searchMatch && statusMatch && priorityMatch;
-  });
+        if (!Array.isArray(parsed)) {
+          setStorageError(true);
+          return;
+        }
+
+        setCases(
+          parsed
+            .filter(
+              (item) =>
+                isObject(item) &&
+                !(
+                  item.id === "CASE-001" &&
+                  item.title === "Sample Property Contract Dispute"
+                ),
+            )
+            .map(normaliseCase),
+        );
+
+        setStorageError(false);
+      } catch {
+        setStorageError(true);
+      }
+    }
+
+    window.addEventListener("storage", handleStorage);
+
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  // Close open dialogs with Escape.
+  useEffect(() => {
+    if (!showForm && !selectedCase) return;
+
+    function handleEscape(event) {
+      if (event.key !== "Escape") return;
+
+      if (showForm) {
+        setShowForm(false);
+        setEditingId(null);
+        setForm(emptyForm);
+      } else {
+        setSelectedCase(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedCase]);
+
+  const filteredCases = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return cases.filter((legalCase) => {
+      const searchMatch = [
+        legalCase.id,
+        legalCase.title,
+        legalCase.reference,
+        legalCase.department,
+        legalCase.parties,
+        legalCase.assignedOfficer,
+        legalCase.externalCounsel,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
+
+      const statusMatch =
+        statusFilter === "All" || legalCase.status === statusFilter;
+
+      const priorityMatch =
+        priorityFilter === "All" || legalCase.priority === priorityFilter;
+
+      return searchMatch && statusMatch && priorityMatch;
+    });
+  }, [cases, search, statusFilter, priorityFilter]);
 
   const openCount = cases.filter((item) =>
-    ["Open", "Under Review", "Awaiting Response"].includes(item.status),
+    ["Open", "Under Review", "Awaiting Response", "In Proceedings"].includes(
+      item.status,
+    ),
   ).length;
 
   const urgentCount = cases.filter(
@@ -112,29 +267,75 @@ function LegalCases() {
       !["Resolved", "Closed"].includes(item.status),
   ).length;
 
-  const resolvedCount = cases.filter(
-    (item) => item.status === "Resolved" || item.status === "Closed",
+  const resolvedCount = cases.filter((item) =>
+    ["Resolved", "Closed"].includes(item.status),
   ).length;
 
   const overdueCount = cases.filter((item) => {
+    if (!item.deadline || !/^\d{4}-\d{2}-\d{2}$/.test(item.deadline)) {
+      return false;
+    }
+
     return (
-      item.deadline &&
       item.deadline < new Date().toISOString().slice(0, 10) &&
       !["Resolved", "Closed"].includes(item.status)
     );
   }).length;
 
+  const awaitingCount = cases.filter(
+    (item) => item.status === "Awaiting Response",
+  ).length;
+
+  function saveRecords(nextRecords) {
+    if (storageError) {
+      setFeedback({
+        type: "error",
+        text: "Storage is unavailable. Case changes cannot be saved safely.",
+      });
+      return false;
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
+
+      setCases(nextRecords);
+      setFeedback({
+        type: "success",
+        text: "Case register updated successfully.",
+      });
+
+      return true;
+    } catch {
+      setStorageError(true);
+      setFeedback({
+        type: "error",
+        text: "The case register could not be saved. Check browser storage and try again.",
+      });
+
+      return false;
+    }
+  }
+
   function openCreateForm() {
     setEditingId(null);
     setForm(emptyForm);
+    setSelectedCase(null);
+    setFeedback(null);
     setShowForm(true);
   }
 
   function openEditForm(legalCase) {
     setEditingId(legalCase.id);
     setForm({ ...emptyForm, ...legalCase });
-    setShowForm(true);
     setSelectedCase(null);
+    setFeedback(null);
+    setShowForm(true);
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditingId(null);
+    setForm(emptyForm);
   }
 
   function handleChange(event) {
@@ -149,36 +350,126 @@ function LegalCases() {
   function handleSubmit(event) {
     event.preventDefault();
 
-    if (!form.title.trim() || !form.assignedOfficer.trim()) {
-      alert("Please enter a case title and assigned legal officer.");
+    const title = form.title.trim();
+    const assignedOfficer = form.assignedOfficer.trim();
+    const reference = form.reference.trim();
+
+    if (!title || !assignedOfficer) {
+      setFeedback({
+        type: "error",
+        text: "Enter the case title and assigned legal officer.",
+      });
+      return;
+    }
+
+    if (
+      !departments.includes(form.department) ||
+      !CASE_STATUSES.includes(form.status) ||
+      !PRIORITIES.includes(form.priority) ||
+      !CONFIDENTIALITY_LEVELS.includes(form.confidentiality)
+    ) {
+      setFeedback({
+        type: "error",
+        text: "One or more selected case options are invalid.",
+      });
+      return;
+    }
+
+    if (
+      form.openedDate &&
+      form.nextHearingDate &&
+      form.nextHearingDate < form.openedDate
+    ) {
+      setFeedback({
+        type: "error",
+        text: "The next hearing date cannot be before the opened date.",
+      });
+      return;
+    }
+
+    if (form.openedDate && form.deadline && form.deadline < form.openedDate) {
+      setFeedback({
+        type: "error",
+        text: "The deadline cannot be before the opened date.",
+      });
+      return;
+    }
+
+    if (
+      form.nextHearingDate &&
+      form.deadline &&
+      form.deadline < form.nextHearingDate
+    ) {
+      setFeedback({
+        type: "error",
+        text: "The deadline cannot be before the next hearing date.",
+      });
+      return;
+    }
+
+    const duplicateReference =
+      reference &&
+      cases.some(
+        (item) =>
+          item.id !== editingId &&
+          item.reference.trim().toLowerCase() === reference.toLowerCase(),
+      );
+
+    if (duplicateReference) {
+      setFeedback({
+        type: "error",
+        text: "This external reference is already registered.",
+      });
       return;
     }
 
     const now = new Date().toISOString();
 
+    const cleanForm = {
+      ...form,
+      title,
+      assignedOfficer,
+      reference,
+      parties: form.parties.trim(),
+      externalCounsel: form.externalCounsel.trim(),
+      description: form.description.trim(),
+      outcome: form.outcome.trim(),
+      notes: form.notes.trim(),
+    };
+
+    let nextRecords;
+
     if (editingId) {
-      setCases((previous) =>
-        previous.map((item) =>
-          item.id === editingId
-            ? {
-                ...item,
-                ...form,
-                history: [
-                  ...(item.history || []),
-                  {
-                    action: "Case record updated",
-                    date: now,
-                  },
-                ],
-                updatedAt: now,
-              }
-            : item,
-        ),
+      const existing = cases.find((item) => item.id === editingId);
+
+      if (!existing) {
+        setFeedback({
+          type: "error",
+          text: "This case could not be found. Refresh the register and try again.",
+        });
+        return;
+      }
+
+      nextRecords = cases.map((item) =>
+        item.id === editingId
+          ? {
+              ...item,
+              ...cleanForm,
+              history: [
+                ...item.history,
+                {
+                  action: "Case record updated",
+                  date: now,
+                },
+              ],
+              updatedAt: now,
+            }
+          : item,
       );
     } else {
       const newCase = {
-        ...form,
-        id: `CASE-${Date.now()}`,
+        ...cleanForm,
+        id: createId(),
         history: [
           {
             action: "Case record created",
@@ -189,56 +480,57 @@ function LegalCases() {
         updatedAt: now,
       };
 
-      setCases((previous) => [newCase, ...previous]);
+      nextRecords = [newCase, ...cases];
     }
 
-    setShowForm(false);
-    setEditingId(null);
-    setForm(emptyForm);
+    if (saveRecords(nextRecords)) {
+      closeForm();
+    }
   }
 
   function updateStatus(caseId, newStatus) {
+    if (!CASE_STATUSES.includes(newStatus)) return;
+
+    const existing = cases.find((item) => item.id === caseId);
+
+    if (!existing || existing.status === newStatus) return;
+
     const now = new Date().toISOString();
 
-    setCases((previous) =>
-      previous.map((item) =>
-        item.id === caseId
-          ? {
-              ...item,
-              status: newStatus,
-              history: [
-                ...(item.history || []),
-                {
-                  action: `Status changed to ${newStatus}`,
-                  date: now,
-                },
-              ],
-              updatedAt: now,
-            }
-          : item,
-      ),
+    const nextRecords = cases.map((item) =>
+      item.id === caseId
+        ? {
+            ...item,
+            status: newStatus,
+            history: [
+              ...item.history,
+              {
+                action: `Status changed to ${newStatus}`,
+                date: now,
+              },
+            ],
+            updatedAt: now,
+          }
+        : item,
     );
 
-    setSelectedCase((previous) =>
-      previous?.id === caseId ? { ...previous, status: newStatus } : previous,
-    );
+    if (saveRecords(nextRecords)) {
+      setSelectedCase(nextRecords.find((item) => item.id === caseId) || null);
+    }
   }
 
   function deleteCase(caseId) {
-    if (
-      !window.confirm(
-        "Remove this case register entry? This action cannot be undone.",
-      )
-    ) {
-      return;
+    const confirmed = window.confirm(
+      "Remove this case register entry? This action cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    const nextRecords = cases.filter((item) => item.id !== caseId);
+
+    if (saveRecords(nextRecords)) {
+      setSelectedCase(null);
     }
-
-    setCases((previous) => previous.filter((item) => item.id !== caseId));
-    setSelectedCase(null);
-  }
-
-  function statusClass(status) {
-    return status.toLowerCase().replace(/\s+/g, "-");
   }
 
   return (
@@ -252,7 +544,12 @@ function LegalCases() {
           </p>
         </div>
 
-        <button className="llc-primary-btn" onClick={openCreateForm}>
+        <button
+          type="button"
+          className="llc-primary-btn"
+          onClick={openCreateForm}
+          disabled={storageError}
+        >
           + Register Case
         </button>
       </div>
@@ -263,6 +560,30 @@ function LegalCases() {
         be accessible to authorised personnel. Obtain advice from a qualified
         legal professional where required.
       </div>
+
+      {storageError && (
+        <div className="llc-feedback error" role="alert">
+          The case register could not be read or saved. Existing records have
+          been protected from automatic replacement. Check browser storage
+          before continuing.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`llc-feedback ${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="llc-stats">
         <div className="llc-stat-card">
@@ -291,11 +612,10 @@ function LegalCases() {
           <span>Resolved / Closed</span>
           <strong>{resolvedCount}</strong>
         </div>
+
         <div>
           <span>Awaiting Attention</span>
-          <strong>
-            {cases.filter((item) => item.status === "Awaiting Response").length}
-          </strong>
+          <strong>{awaitingCount}</strong>
         </div>
       </div>
 
@@ -314,31 +634,34 @@ function LegalCases() {
               placeholder="Search case, reference, party or department..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search legal cases"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by case status"
           >
             <option value="All">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="Under Review">Under Review</option>
-            <option value="Awaiting Response">Awaiting Response</option>
-            <option value="In Proceedings">In Proceedings</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Closed">Closed</option>
+            {CASE_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
 
           <select
             value={priorityFilter}
             onChange={(event) => setPriorityFilter(event.target.value)}
+            aria-label="Filter by case priority"
           >
             <option value="All">All Priorities</option>
-            <option value="Low">Low</option>
-            <option value="Medium">Medium</option>
-            <option value="High">High</option>
-            <option value="Urgent">Urgent</option>
+            {PRIORITIES.map((priority) => (
+              <option key={priority} value={priority}>
+                {priority}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -360,7 +683,9 @@ function LegalCases() {
               {filteredCases.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="llc-empty">
-                    No legal cases found.
+                    {cases.length === 0
+                      ? "No legal cases have been registered."
+                      : "No legal cases match your search or filters."}
                   </td>
                 </tr>
               ) : (
@@ -369,8 +694,10 @@ function LegalCases() {
                     <td>
                       <strong>{legalCase.id}</strong>
                     </td>
-                    <td>{legalCase.title}</td>
+
+                    <td>{legalCase.title || "Untitled case"}</td>
                     <td>{legalCase.department}</td>
+
                     <td>
                       <span
                         className={`llc-priority ${legalCase.priority.toLowerCase()}`}
@@ -378,7 +705,9 @@ function LegalCases() {
                         {legalCase.priority}
                       </span>
                     </td>
+
                     <td>{legalCase.deadline || "Not set"}</td>
+
                     <td>
                       <span
                         className={`llc-status ${statusClass(legalCase.status)}`}
@@ -386,16 +715,22 @@ function LegalCases() {
                         {legalCase.status}
                       </span>
                     </td>
+
                     <td>
                       <div className="llc-actions">
                         <button
+                          type="button"
                           className="llc-action-btn"
-                          onClick={() => setSelectedCase(legalCase)}
+                          onClick={() => {
+                            setFeedback(null);
+                            setSelectedCase(legalCase);
+                          }}
                         >
                           View
                         </button>
 
                         <button
+                          type="button"
                           className="llc-action-btn"
                           onClick={() => openEditForm(legalCase)}
                         >
@@ -403,8 +738,10 @@ function LegalCases() {
                         </button>
 
                         <button
+                          type="button"
                           className="llc-action-btn danger"
                           onClick={() => deleteCase(legalCase.id)}
+                          disabled={storageError}
                         >
                           Remove
                         </button>
@@ -419,14 +756,28 @@ function LegalCases() {
       </div>
 
       {showForm && (
-        <div className="llc-modal-overlay">
-          <div className="llc-modal">
+        <div
+          className="llc-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <div
+            className="llc-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="llc-form-title"
+          >
             <div className="llc-modal-header">
-              <h3>{editingId ? "Update Legal Case" : "Register Legal Case"}</h3>
+              <h3 id="llc-form-title">
+                {editingId ? "Update Legal Case" : "Register Legal Case"}
+              </h3>
+
               <button
                 type="button"
                 className="llc-close-btn"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
+                aria-label="Close case form"
               >
                 ×
               </button>
@@ -434,19 +785,22 @@ function LegalCases() {
 
             <form className="llc-form" onSubmit={handleSubmit}>
               <div className="llc-form-group">
-                <label>Case Title *</label>
+                <label htmlFor="llc-title">Case Title *</label>
                 <input
+                  id="llc-title"
                   name="title"
                   value={form.title}
                   onChange={handleChange}
                   placeholder="Enter case title"
+                  maxLength={150}
                   required
                 />
               </div>
 
               <div className="llc-form-group">
-                <label>Case Type</label>
+                <label htmlFor="llc-case-type">Case Type</label>
                 <select
+                  id="llc-case-type"
                   name="caseType"
                   value={form.caseType}
                   onChange={handleChange}
@@ -464,62 +818,74 @@ function LegalCases() {
               </div>
 
               <div className="llc-form-group">
-                <label>Related Department</label>
+                <label htmlFor="llc-department">Related Department</label>
                 <select
+                  id="llc-department"
                   name="department"
                   value={form.department}
                   onChange={handleChange}
                 >
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </div>
 
               <div className="llc-form-group">
-                <label>External Reference</label>
+                <label htmlFor="llc-reference">External Reference</label>
                 <input
+                  id="llc-reference"
                   name="reference"
                   value={form.reference}
                   onChange={handleChange}
                   placeholder="Court or external reference"
+                  maxLength={100}
                 />
               </div>
 
               <div className="llc-form-group">
-                <label>Parties Involved</label>
+                <label htmlFor="llc-parties">Parties Involved</label>
                 <input
+                  id="llc-parties"
                   name="parties"
                   value={form.parties}
                   onChange={handleChange}
                   placeholder="Enter parties involved"
+                  maxLength={250}
                 />
               </div>
 
               <div className="llc-form-group">
-                <label>Assigned Legal Officer *</label>
+                <label htmlFor="llc-officer">Assigned Legal Officer *</label>
                 <input
+                  id="llc-officer"
                   name="assignedOfficer"
                   value={form.assignedOfficer}
                   onChange={handleChange}
                   placeholder="Responsible officer"
+                  maxLength={120}
                   required
                 />
               </div>
 
               <div className="llc-form-group">
-                <label>External Counsel</label>
+                <label htmlFor="llc-counsel">External Counsel</label>
                 <input
+                  id="llc-counsel"
                   name="externalCounsel"
                   value={form.externalCounsel}
                   onChange={handleChange}
                   placeholder="Law firm or advocate, if applicable"
+                  maxLength={150}
                 />
               </div>
 
               <div className="llc-form-group">
-                <label>Opened Date</label>
+                <label htmlFor="llc-opened-date">Opened Date</label>
                 <input
+                  id="llc-opened-date"
                   type="date"
                   name="openedDate"
                   value={form.openedDate}
@@ -528,8 +894,9 @@ function LegalCases() {
               </div>
 
               <div className="llc-form-group">
-                <label>Next Hearing Date</label>
+                <label htmlFor="llc-hearing-date">Next Hearing Date</label>
                 <input
+                  id="llc-hearing-date"
                   type="date"
                   name="nextHearingDate"
                   value={form.nextHearingDate}
@@ -538,8 +905,9 @@ function LegalCases() {
               </div>
 
               <div className="llc-form-group">
-                <label>Next Deadline</label>
+                <label htmlFor="llc-deadline">Next Deadline</label>
                 <input
+                  id="llc-deadline"
                   type="date"
                   name="deadline"
                   value={form.deadline}
@@ -548,75 +916,89 @@ function LegalCases() {
               </div>
 
               <div className="llc-form-group">
-                <label>Priority</label>
+                <label htmlFor="llc-priority">Priority</label>
                 <select
+                  id="llc-priority"
                   name="priority"
                   value={form.priority}
                   onChange={handleChange}
                 >
-                  <option>Low</option>
-                  <option>Medium</option>
-                  <option>High</option>
-                  <option>Urgent</option>
+                  {PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {priority}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="llc-form-group">
-                <label>Case Status</label>
+                <label htmlFor="llc-status">Case Status</label>
                 <select
+                  id="llc-status"
                   name="status"
                   value={form.status}
                   onChange={handleChange}
                 >
-                  <option>Open</option>
-                  <option>Under Review</option>
-                  <option>Awaiting Response</option>
-                  <option>In Proceedings</option>
-                  <option>Resolved</option>
-                  <option>Closed</option>
+                  {CASE_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="llc-form-group">
-                <label>Confidentiality</label>
+                <label htmlFor="llc-confidentiality">Confidentiality</label>
                 <select
+                  id="llc-confidentiality"
                   name="confidentiality"
                   value={form.confidentiality}
                   onChange={handleChange}
                 >
-                  <option>Confidential</option>
-                  <option>Highly Confidential</option>
-                  <option>Restricted / Privileged</option>
+                  {CONFIDENTIALITY_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="llc-form-group full">
-                <label>Case Description</label>
+                <label htmlFor="llc-description">Case Description</label>
                 <textarea
+                  id="llc-description"
                   name="description"
                   value={form.description}
                   onChange={handleChange}
                   placeholder="Describe the matter and relevant background..."
+                  rows={4}
+                  maxLength={5000}
                 />
               </div>
 
               <div className="llc-form-group full">
-                <label>Outcome / Resolution</label>
+                <label htmlFor="llc-outcome">Outcome / Resolution</label>
                 <textarea
+                  id="llc-outcome"
                   name="outcome"
                   value={form.outcome}
                   onChange={handleChange}
                   placeholder="Record the outcome when established..."
+                  rows={3}
+                  maxLength={3000}
                 />
               </div>
 
               <div className="llc-form-group full">
-                <label>Internal Notes</label>
+                <label htmlFor="llc-notes">Internal Notes</label>
                 <textarea
+                  id="llc-notes"
                   name="notes"
                   value={form.notes}
                   onChange={handleChange}
                   placeholder="Add internal case notes..."
+                  rows={3}
+                  maxLength={5000}
                 />
               </div>
 
@@ -624,12 +1006,16 @@ function LegalCases() {
                 <button
                   type="button"
                   className="llc-secondary-btn"
-                  onClick={() => setShowForm(false)}
+                  onClick={closeForm}
                 >
                   Cancel
                 </button>
 
-                <button type="submit" className="llc-primary-btn">
+                <button
+                  type="submit"
+                  className="llc-primary-btn"
+                  disabled={storageError}
+                >
                   {editingId ? "Save Changes" : "Save Case"}
                 </button>
               </div>
@@ -639,14 +1025,28 @@ function LegalCases() {
       )}
 
       {selectedCase && (
-        <div className="llc-modal-overlay">
-          <div className="llc-modal">
+        <div
+          className="llc-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedCase(null);
+            }
+          }}
+        >
+          <div
+            className="llc-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="llc-details-title"
+          >
             <div className="llc-modal-header">
-              <h3>Legal Case Details</h3>
+              <h3 id="llc-details-title">Legal Case Details</h3>
+
               <button
                 type="button"
                 className="llc-close-btn"
                 onClick={() => setSelectedCase(null)}
+                aria-label="Close case details"
               >
                 ×
               </button>
@@ -688,14 +1088,17 @@ function LegalCases() {
             <div className="llc-history">
               <h4>Case Activity History</h4>
 
-              {selectedCase.history?.length ? (
+              {selectedCase.history.length > 0 ? (
                 selectedCase.history
                   .slice()
                   .reverse()
                   .map((entry, index) => (
-                    <div className="llc-history-item" key={index}>
-                      <strong>{entry.action}</strong>
-                      <span>{new Date(entry.date).toLocaleString()}</span>
+                    <div
+                      className="llc-history-item"
+                      key={`${entry.date}-${index}`}
+                    >
+                      <strong>{entry.action || "Case activity"}</strong>
+                      <span>{formatHistoryDate(entry.date)}</span>
                     </div>
                   ))
               ) : (
@@ -712,18 +1115,20 @@ function LegalCases() {
                 onChange={(event) =>
                   updateStatus(selectedCase.id, event.target.value)
                 }
+                disabled={storageError}
               >
-                <option>Open</option>
-                <option>Under Review</option>
-                <option>Awaiting Response</option>
-                <option>In Proceedings</option>
-                <option>Resolved</option>
-                <option>Closed</option>
+                {CASE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
 
               <button
+                type="button"
                 className="llc-primary-btn"
                 onClick={() => openEditForm(selectedCase)}
+                disabled={storageError}
               >
                 Edit Case
               </button>

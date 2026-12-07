@@ -1,72 +1,100 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./CompanyIncome.css";
 
-const demoIncome = [
-  {
-    id: "INC001",
-    date: "2026-11-25",
-    reference: "PROP-001",
-    source: "Property Sale Service Fee",
-    description: "Service fee from a completed property transaction",
-    category: "Property",
-    amount: 150000,
-    status: "Received",
-  },
-  {
-    id: "INC002",
-    date: "2026-11-26",
-    reference: "STAY-001",
-    source: "Accommodation Commission",
-    description: "Company commission from a short-stay reservation",
-    category: "Stays",
-    amount: 12000,
-    status: "Received",
-  },
-  {
-    id: "INC003",
-    date: "2026-11-27",
-    reference: "PROP-002",
-    source: "Property Connection Fee",
-    description: "Company fee earned from connecting a buyer and seller",
-    category: "Property",
-    amount: 85000,
-    status: "Pending",
-  },
-  {
-    id: "INC004",
-    date: "2026-11-28",
-    reference: "STAY-002",
-    source: "Accommodation Commission",
-    description: "Commission awaiting confirmation",
-    category: "Stays",
-    amount: 8500,
-    status: "Pending",
-  },
-];
+const STORAGE_KEY = "elanCompanyIncomeRecords";
+const UPDATE_EVENT = "elanCompanyIncomeUpdated";
+
+const emptyForm = {
+  date: "",
+  reference: "",
+  source: "",
+  description: "",
+  category: "Property",
+  amount: "",
+  status: "Pending",
+};
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 
+const readIncomeRecords = () => {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    const validRecords = parsed.filter(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.reference === "string" &&
+        typeof item.source === "string" &&
+        Number.isFinite(Number(item.amount)) &&
+        Number(item.amount) > 0 &&
+        ["Pending", "Received"].includes(item.status),
+    );
+
+    return {
+      records: validRecords.map((item) => ({
+        ...item,
+        amount: Number(item.amount),
+      })),
+      error: false,
+    };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const saveIncomeRecords = (records) => {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+
+  window.dispatchEvent(new Event(UPDATE_EVENT));
+};
+
 function CompanyIncome() {
-  const [incomeRecords, setIncomeRecords] = useState(demoIncome);
+  const [initialData] = useState(readIncomeRecords);
+
+  const [incomeRecords, setIncomeRecords] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  const [formData, setFormData] = useState({
-    date: "",
-    reference: "",
-    source: "",
-    description: "",
-    category: "Property",
-    amount: "",
-    status: "Pending",
-  });
+  const [formData, setFormData] = useState(emptyForm);
+
+  // Keep records updated when another browser tab changes the register.
+  useEffect(() => {
+    const refreshRecords = () => {
+      const result = readIncomeRecords();
+
+      setIncomeRecords(result.records);
+      setStorageError(result.error);
+    };
+
+    window.addEventListener("storage", refreshRecords);
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", refreshRecords);
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+    };
+  }, []);
 
   const totals = useMemo(() => {
     const received = incomeRecords
@@ -87,10 +115,16 @@ function CompanyIncome() {
 
   const filteredRecords = useMemo(() => {
     return incomeRecords.filter((item) => {
-      const matchesSearch = [item.reference, item.source, item.description]
+      const searchText = [
+        item.reference,
+        item.source,
+        item.description,
+        item.category,
+      ]
         .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase());
+        .toLowerCase();
+
+      const matchesSearch = searchText.includes(search.toLowerCase());
 
       const matchesCategory =
         categoryFilter === "All" || item.category === categoryFilter;
@@ -113,52 +147,68 @@ function CompanyIncome() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    setFeedback("");
+
+    const amount = Number(formData.amount);
+    const reference = formData.reference.trim();
 
     if (
       !formData.date ||
-      !formData.reference.trim() ||
+      !reference ||
       !formData.source.trim() ||
-      !formData.amount ||
-      Number(formData.amount) <= 0
+      !Number.isFinite(amount) ||
+      amount <= 0
     ) {
-      window.alert("Please complete all required income details.");
+      setFeedback("Please complete all required fields with valid details.");
       return;
     }
 
     const duplicateReference = incomeRecords.some(
-      (item) =>
-        item.reference.toLowerCase() ===
-        formData.reference.trim().toLowerCase(),
+      (item) => item.reference.toLowerCase() === reference.toLowerCase(),
     );
 
     if (duplicateReference) {
-      window.alert("This reference already exists.");
+      setFeedback("This transaction reference already exists.");
       return;
     }
 
     const newRecord = {
-      ...formData,
-      id: `INC${Date.now()}`,
-      reference: formData.reference.trim(),
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `INC-${Date.now()}`,
+      date: formData.date,
+      reference,
       source: formData.source.trim(),
       description: formData.description.trim(),
-      amount: Number(formData.amount),
+      category: formData.category,
+      amount,
+      status: formData.status,
+      createdAt: new Date().toISOString(),
     };
 
-    setIncomeRecords((previous) => [newRecord, ...previous]);
+    const updatedRecords = [newRecord, ...incomeRecords];
 
-    setFormData({
-      date: "",
-      reference: "",
-      source: "",
-      description: "",
-      category: "Property",
-      amount: "",
-      status: "Pending",
-    });
+    try {
+      saveIncomeRecords(updatedRecords);
 
-    setShowForm(false);
-    window.alert("Demonstration income record added.");
+      setIncomeRecords(updatedRecords);
+      setStorageError(false);
+      setFormData(emptyForm);
+      setShowForm(false);
+
+      setFeedback("Income record saved successfully.");
+    } catch {
+      setStorageError(true);
+      setFeedback(
+        "The record could not be saved. Check your browser storage and try again.",
+      );
+    }
+  };
+
+  const handleToggleForm = () => {
+    setShowForm((previous) => !previous);
+    setFeedback("");
   };
 
   return (
@@ -174,36 +224,50 @@ function CompanyIncome() {
         </div>
 
         <button
+          type="button"
           className="income-add-button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={handleToggleForm}
         >
           {showForm ? "Close Form" : "+ Record Income"}
         </button>
       </div>
 
+      {storageError && (
+        <div className="income-demo-notice" role="alert">
+          There is a problem reading the income register. The figures may be
+          incomplete. Check your browser storage before relying on this data.
+        </div>
+      )}
+
+      {feedback && (
+        <div className="income-feedback" role="status">
+          {feedback}
+        </div>
+      )}
+
       <div className="income-summary-grid">
         <div className="income-summary-card">
           <span>Total Income Recorded</span>
           <h3>{formatCurrency(totals.total)}</h3>
-          <small>Received and pending records</small>
+          <small>Received and pending entries</small>
         </div>
 
         <div className="income-summary-card received">
           <span>Income Received</span>
           <h3>{formatCurrency(totals.received)}</h3>
-          <small>Confirmed company earnings</small>
+          <small>Entries marked as received</small>
         </div>
 
         <div className="income-summary-card pending">
           <span>Pending Income</span>
           <h3>{formatCurrency(totals.pending)}</h3>
-          <small>Awaiting confirmation</small>
+          <small>Awaiting payment confirmation</small>
         </div>
 
         <div className="income-summary-card">
           <span>Income Records</span>
           <h3>{totals.records}</h3>
-          <small>Recorded income entries</small>
+          <small>Saved income entries</small>
         </div>
       </div>
 
@@ -211,7 +275,10 @@ function CompanyIncome() {
         <form className="income-form" onSubmit={handleSubmit}>
           <div className="income-form-heading">
             <h3>Record Company Income</h3>
-            <p>Enter only the amount earned by ÉLAN HOMES.</p>
+            <p>
+              Enter only the amount earned by ÉLAN HOMES, not the full property
+              selling price or customer reservation payment.
+            </p>
           </div>
 
           <div className="income-form-grid">
@@ -244,6 +311,7 @@ function CompanyIncome() {
                 name="category"
                 value={formData.category}
                 onChange={handleInputChange}
+                required
               >
                 <option value="Property">Property</option>
                 <option value="Stays">Stays</option>
@@ -268,8 +336,8 @@ function CompanyIncome() {
               <input
                 type="number"
                 name="amount"
-                min="1"
-                step="1"
+                min="0.01"
+                step="0.01"
                 placeholder="Enter amount earned"
                 value={formData.amount}
                 onChange={handleInputChange}
@@ -287,6 +355,7 @@ function CompanyIncome() {
                 <option value="Pending">Pending</option>
                 <option value="Received">Received</option>
               </select>
+              <small>Mark as received only after confirming the payment.</small>
             </label>
 
             <label className="income-description-field">
@@ -321,11 +390,13 @@ function CompanyIncome() {
             placeholder="Search reference or income source..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search income records"
           />
 
           <select
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
+            aria-label="Filter by income category"
           >
             <option value="All">All Categories</option>
             <option value="Property">Property</option>
@@ -336,6 +407,7 @@ function CompanyIncome() {
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by income status"
           >
             <option value="All">All Statuses</option>
             <option value="Received">Received</option>
@@ -364,7 +436,7 @@ function CompanyIncome() {
                     <td>{item.reference}</td>
                     <td>
                       <strong>{item.source}</strong>
-                      <small>{item.description}</small>
+                      <small>{item.description || "—"}</small>
                     </td>
                     <td>{item.category}</td>
                     <td className="income-amount">
@@ -382,7 +454,9 @@ function CompanyIncome() {
               ) : (
                 <tr>
                   <td colSpan="6" className="income-empty">
-                    No income records match your search.
+                    {incomeRecords.length === 0
+                      ? "No income records have been added yet."
+                      : "No income records match your search."}
                   </td>
                 </tr>
               )}
@@ -396,15 +470,15 @@ function CompanyIncome() {
         <p>
           Property selling prices and full customer reservation payments are not
           company income. Only the verified company fee or commission is
-          recognised as income. Actual accounting records must be supported by
+          recognised as income. Received entries should be supported by
           transaction evidence and reconciled payments.
         </p>
       </div>
 
       <div className="income-demo-notice">
-        Demonstration mode: these sample records and form actions are temporary
-        frontend data. They do not represent verified company earnings or actual
-        payments.
+        Demonstration mode: records are stored in this browser only. They are
+        not connected to a company database, bank account or payment provider.
+        This register is not yet an authoritative accounting record.
       </div>
     </div>
   );

@@ -435,3 +435,19 @@
     padding: 16px;
   }
 }
+.finance-coordination button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.finance-coordination button:focus-visible,
+.finance-coordination input:focus-visible,
+.finance-coordination select:focus-visible,
+.finance-coordination textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.finance-coordination-modal {
+  overscroll-behavior: contain;
+}

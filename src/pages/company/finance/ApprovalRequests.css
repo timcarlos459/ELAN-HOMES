@@ -697,3 +697,22 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* DEMONSTRATION NOTICE */
+
+.approval-demo-notice {
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: #fff8f5;
+  border: 1px solid #e8d2c9;
+  border-radius: 5px;
+  color: #895d4d;
+  font-size: 11px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.approval-requests button:disabled,
+.approval-requests select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

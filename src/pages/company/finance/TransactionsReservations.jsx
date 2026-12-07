@@ -29,13 +29,21 @@ const TransactionsReservations = () => {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [paymentFilter, setPaymentFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [feedback, setFeedback] = useState(null);
+  const [storageError, setStorageError] = useState(false);
 
-  // Keep Finance updated whenever another department changes a record.
+  // Refresh when another workspace updates the shared register.
   useEffect(() => {
     const refreshRecords = () => {
-      setRecords(readTransactions());
+      try {
+        setRecords(readTransactions());
+        setStorageError(false);
+      } catch {
+        setStorageError(true);
+      }
     };
 
     const unsubscribe = subscribeToTransactionUpdates(refreshRecords);
@@ -62,16 +70,25 @@ const TransactionsReservations = () => {
       const statusMatch =
         statusFilter === "All" || record.status === statusFilter;
 
-      return searchMatch && typeMatch && statusMatch;
+      const paymentMatch =
+        paymentFilter === "All" ||
+        (record.paymentStatus || "Pending") === paymentFilter;
+
+      return searchMatch && typeMatch && statusMatch && paymentMatch;
     });
-  }, [records, search, typeFilter, statusFilter]);
+  }, [records, search, typeFilter, statusFilter, paymentFilter]);
 
   const totals = useMemo(() => {
     const completed = records.filter((record) => record.status === "Completed");
 
     const pending = records.filter((record) => record.status === "Pending");
 
-    const verifiedPayments = records.filter(
+    const receivedPayments = records.filter(
+      (record) =>
+        record.status === "Completed" && record.paymentStatus === "Received",
+    );
+
+    const payableCuratorEarnings = records.filter(
       (record) =>
         record.status === "Completed" && record.paymentStatus === "Received",
     );
@@ -81,13 +98,18 @@ const TransactionsReservations = () => {
       completed: completed.length,
       pending: pending.length,
 
-      // Count company income only for completed records with received payment.
-      companyIncome: verifiedPayments.reduce(
+      // This is recorded income, not independently verified bank income.
+      companyIncome: receivedPayments.reduce(
         (sum, record) => sum + Number(record.companyIncome || 0),
         0,
       ),
 
-      curatorEarnings: records.reduce(
+      recordedCuratorEarnings: records.reduce(
+        (sum, record) => sum + Number(record.curatorEarnings || 0),
+        0,
+      ),
+
+      payableCuratorEarnings: payableCuratorEarnings.reduce(
         (sum, record) => sum + Number(record.curatorEarnings || 0),
         0,
       ),
@@ -101,10 +123,13 @@ const TransactionsReservations = () => {
       ...previous,
       [name]: value,
     }));
+
+    setFeedback(null);
   };
 
   const addRecord = (event) => {
     event.preventDefault();
+    setFeedback(null);
 
     if (
       !form.date ||
@@ -115,7 +140,10 @@ const TransactionsReservations = () => {
       form.companyIncome === "" ||
       form.curatorEarnings === ""
     ) {
-      window.alert("Please complete all required fields.");
+      setFeedback({
+        type: "error",
+        message: "Please complete all required fields.",
+      });
       return;
     }
 
@@ -132,9 +160,11 @@ const TransactionsReservations = () => {
       curatorEarnings < 0 ||
       companyIncome + curatorEarnings > grossAmount
     ) {
-      window.alert(
-        "Enter valid amounts. Company income and curator earnings cannot exceed the transaction total.",
-      );
+      setFeedback({
+        type: "error",
+        message:
+          "Enter valid amounts. Company income and curator earnings cannot exceed the transaction total.",
+      });
       return;
     }
 
@@ -147,6 +177,9 @@ const TransactionsReservations = () => {
       grossAmount,
       companyIncome,
       curatorEarnings,
+      status: "Pending",
+      paymentStatus: "Pending",
+      paymentVerification: "Unverified",
       createdAt: new Date().toISOString(),
       source: "finance",
     };
@@ -158,18 +191,42 @@ const TransactionsReservations = () => {
       setForm(emptyForm);
       setShowForm(false);
 
-      window.alert("Transaction record saved successfully.");
+      setFeedback({
+        type: "success",
+        message: "Financial record saved successfully.",
+      });
     } catch (error) {
-      window.alert(error.message || "Could not save the transaction.");
+      setFeedback({
+        type: "error",
+        message: error.message || "Could not save the transaction.",
+      });
     }
   };
 
   const handleRecordUpdate = (record, changes) => {
+    setFeedback(null);
+
     try {
-      updateTransaction(record.id, changes);
+      const safeChanges = { ...changes };
+
+      // A payment status selection is not proof of payment.
+      // The record remains unverified until an evidence-based backend exists.
+      if (Object.prototype.hasOwnProperty.call(safeChanges, "paymentStatus")) {
+        safeChanges.paymentVerification = "Unverified";
+      }
+
+      updateTransaction(record.id, safeChanges);
       setRecords(readTransactions());
+
+      setFeedback({
+        type: "success",
+        message: `Record ${record.reference} updated. Any payment status change remains unverified.`,
+      });
     } catch (error) {
-      window.alert(error.message || "Could not update this record.");
+      setFeedback({
+        type: "error",
+        message: error.message || "Could not update this record.",
+      });
     }
   };
 
@@ -180,19 +237,38 @@ const TransactionsReservations = () => {
           <span>BUSINESS FINANCIAL RECORDS</span>
           <h2>Transactions & Reservations</h2>
           <p>
-            Manage property transactions, accommodation reservations, company
-            earnings and curator commissions.
+            Manage property sales, accommodation reservations, company earnings
+            and curator commissions.
           </p>
         </div>
 
         <button
           type="button"
           className="transactions-primary-button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            setShowForm((previous) => !previous);
+            setFeedback(null);
+          }}
         >
           {showForm ? "Close Form" : "+ Add Transaction"}
         </button>
       </div>
+
+      {storageError && (
+        <div className="transactions-feedback error" role="alert">
+          The transaction register could not be refreshed. Please check the
+          browser storage before making further changes.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`transactions-feedback ${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          {feedback.message}
+        </div>
+      )}
 
       <div className="transactions-stat-grid">
         <div className="transactions-stat-card">
@@ -216,13 +292,23 @@ const TransactionsReservations = () => {
         <div className="transactions-stat-card">
           <span>Company Income</span>
           <h3>{formatCurrency(totals.companyIncome)}</h3>
-          <small>Completed records with received payments</small>
+          <small>Completed records marked Received</small>
         </div>
 
         <div className="transactions-stat-card">
           <span>Curator Earnings</span>
-          <h3>{formatCurrency(totals.curatorEarnings)}</h3>
-          <small>Recorded curator earnings</small>
+          <h3>{formatCurrency(totals.recordedCuratorEarnings)}</h3>
+          <small>All recorded curator earnings</small>
+        </div>
+      </div>
+
+      <div className="transactions-stat-grid">
+        <div className="transactions-stat-card">
+          <span>Completed Curator Earnings</span>
+          <h3>{formatCurrency(totals.payableCuratorEarnings)}</h3>
+          <small>
+            Completed records marked Received; not payout confirmation
+          </small>
         </div>
       </div>
 
@@ -232,8 +318,8 @@ const TransactionsReservations = () => {
             <span>NEW FINANCIAL RECORD</span>
             <h3>Add Transaction or Reservation</h3>
             <p>
-              Record a financial transaction and separate company income from
-              curator earnings.
+              Record the transaction total separately from company income and
+              curator earnings. New records start as pending and unverified.
             </p>
           </div>
 
@@ -266,7 +352,6 @@ const TransactionsReservations = () => {
               <select name="type" value={form.type} onChange={updateForm}>
                 <option>Stay Reservation</option>
                 <option>Property Sale</option>
-                <option>Land Sale</option>
               </select>
             </label>
 
@@ -300,6 +385,7 @@ const TransactionsReservations = () => {
                 type="number"
                 name="grossAmount"
                 min="1"
+                step="0.01"
                 value={form.grossAmount}
                 onChange={updateForm}
                 required
@@ -312,6 +398,7 @@ const TransactionsReservations = () => {
                 type="number"
                 name="companyIncome"
                 min="0"
+                step="0.01"
                 value={form.companyIncome}
                 onChange={updateForm}
                 required
@@ -324,31 +411,11 @@ const TransactionsReservations = () => {
                 type="number"
                 name="curatorEarnings"
                 min="0"
+                step="0.01"
                 value={form.curatorEarnings}
                 onChange={updateForm}
                 required
               />
-            </label>
-
-            <label>
-              Transaction Status
-              <select name="status" value={form.status} onChange={updateForm}>
-                <option>Pending</option>
-                <option>Completed</option>
-              </select>
-            </label>
-
-            <label>
-              Payment Status
-              <select
-                name="paymentStatus"
-                value={form.paymentStatus}
-                onChange={updateForm}
-              >
-                <option>Pending</option>
-                <option>Partially Paid</option>
-                <option>Received</option>
-              </select>
             </label>
           </div>
 
@@ -363,6 +430,7 @@ const TransactionsReservations = () => {
               onClick={() => {
                 setShowForm(false);
                 setForm(emptyForm);
+                setFeedback(null);
               }}
             >
               Cancel
@@ -385,25 +453,38 @@ const TransactionsReservations = () => {
             placeholder="Search reference, listing, customer or curator..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search transactions"
           />
 
           <select
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
+            aria-label="Filter by transaction type"
           >
             <option value="All">All transaction types</option>
             <option value="Property Sale">Property Sales</option>
             <option value="Stay Reservation">Stay Reservations</option>
-            <option value="Land Sale">Land Sales</option>
           </select>
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by transaction status"
           >
             <option value="All">All statuses</option>
             <option value="Completed">Completed</option>
             <option value="Pending">Pending</option>
+          </select>
+
+          <select
+            value={paymentFilter}
+            onChange={(event) => setPaymentFilter(event.target.value)}
+            aria-label="Filter by payment status"
+          >
+            <option value="All">All payment statuses</option>
+            <option value="Pending">Payment Pending</option>
+            <option value="Partially Paid">Partially Paid</option>
+            <option value="Received">Marked Received</option>
           </select>
         </div>
 
@@ -422,6 +503,7 @@ const TransactionsReservations = () => {
                 <th>Curator Earnings</th>
                 <th>Status</th>
                 <th>Payment</th>
+                <th>Verification</th>
               </tr>
             </thead>
 
@@ -439,9 +521,9 @@ const TransactionsReservations = () => {
                       <small>{record.listingLocation || "—"}</small>
                     </td>
 
-                    <td>{record.date}</td>
-                    <td>{record.type}</td>
-                    <td>{record.customer}</td>
+                    <td>{record.date || "—"}</td>
+                    <td>{record.type || "—"}</td>
+                    <td>{record.customer || "—"}</td>
                     <td>{record.curator || "Not assigned"}</td>
                     <td>{formatCurrency(record.grossAmount)}</td>
                     <td>{formatCurrency(record.companyIncome)}</td>
@@ -477,11 +559,17 @@ const TransactionsReservations = () => {
                         <option>Received</option>
                       </select>
                     </td>
+
+                    <td>
+                      <span className="transactions-status pending">
+                        {record.paymentVerification || "Unverified"}
+                      </span>
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="11" className="transactions-empty">
+                  <td colSpan="12" className="transactions-empty">
                     No matching financial records found.
                   </td>
                 </tr>
@@ -489,26 +577,32 @@ const TransactionsReservations = () => {
             </tbody>
           </table>
         </div>
+
+        <div className="transactions-empty-state">
+          Payment labels are record entries only. They do not independently
+          confirm receipt of funds or curator payouts.
+        </div>
       </div>
 
       <div className="transactions-governance">
         <strong>Financial governance</strong>
         <p>
           Property selling prices and customer reservation totals are not
-          automatically company income. Only the company's verified earned
-          commission or service fee should be recorded as company income.
-          Curator earnings must remain separately identifiable. Payment status
-          should only be changed after Finance verifies the payment.
+          automatically company income. Only the company's earned commission or
+          service fee should be recorded as company income. Curator earnings
+          must remain separately identifiable. A payment marked Received in this
+          frontend is not independently verified. Payment evidence and approval
+          controls will require the secure backend.
         </p>
       </div>
 
       <div className="transactions-demo-notice">
         <strong>Shared frontend records</strong>
         <p>
-          Finance and Property & Accommodation now use the same browser-based
-          transaction register. Updates made here are reflected in the other
-          department's workspace. This is a frontend demonstration using local
-          browser storage, not yet a secure multi-user backend.
+          Finance and Property & Accommodation use the same browser-based
+          transaction register. Updates are shared through browser storage and
+          browser events. This is a frontend demonstration, not yet a secure
+          multi-user backend or a verified financial ledger.
         </p>
       </div>
     </div>

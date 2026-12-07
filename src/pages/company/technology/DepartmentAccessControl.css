@@ -401,3 +401,150 @@
     transition: none !important;
   }
 }
+
+/* DEPARTMENT ACCESS CONTROL — FINAL REFINEMENTS */
+
+.department-access-page,
+.department-access-page * {
+  box-sizing: border-box;
+}
+
+.department-access-page,
+.department-access-header,
+.department-access-card,
+.department-access-section-heading,
+.department-access-profile,
+.department-access-policy {
+  min-width: 0;
+}
+
+.department-access-page h1,
+.department-access-page h2,
+.department-access-page h3,
+.department-access-page p,
+.department-access-page strong,
+.department-access-page small {
+  overflow-wrap: anywhere;
+}
+
+/* Six responsive statistic cards */
+.department-access-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Four employee filters */
+.department-access-filters {
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+}
+
+.department-access-table-wrapper {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.department-access-email {
+  display: block;
+  margin-top: 5px;
+  color: #938b7c;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+/* Account status variations */
+.department-account-active {
+  background: #edf5ec;
+  color: #52794e;
+}
+
+.department-account-pending-setup {
+  background: #f8f0df;
+  color: #92733d;
+}
+
+.department-account-suspended {
+  background: #f8e9e7;
+  color: #a34f45;
+}
+
+.department-account-deactivated,
+.department-account-no-it-account,
+.department-account-unknown {
+  background: #f1f0ed;
+  color: #777267;
+}
+
+.department-access-data-error {
+  padding: 14px 16px;
+  border: 1px solid #e8c9c3;
+  border-left: 3px solid #a34f45;
+  border-radius: 8px;
+  background: #fbf3f1;
+  color: #85483f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.department-access-page input:focus-visible,
+.department-access-page select:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+.department-access-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.department-access-table th {
+  position: relative;
+}
+
+.department-access-policy,
+.department-access-backend-note {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .department-access-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .department-access-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .department-access-stats,
+  .department-access-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .department-access-header {
+    align-items: stretch;
+  }
+
+  .department-access-status {
+    align-self: flex-start;
+  }
+
+  .department-access-profile-top {
+    align-items: flex-start;
+  }
+
+  .department-access-policy {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .department-access-page *,
+  .department-access-page *::before,
+  .department-access-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

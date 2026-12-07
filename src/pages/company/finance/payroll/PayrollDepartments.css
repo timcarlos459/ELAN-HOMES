@@ -46,18 +46,6 @@
   line-height: 1.8;
 }
 
-.payroll-departments-demo {
-  flex-shrink: 0;
-  padding: 9px 12px;
-  border: 1px solid #e8ddc8;
-  border-radius: 4px;
-  background: #f5f0e6;
-  color: #806638;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
 /* PERIOD FILTER */
 
 .payroll-department-period {
@@ -183,6 +171,11 @@
 .payroll-department-card.selected {
   border-color: #b99a62;
   box-shadow: 0 0 0 1px #b99a62;
+}
+
+.payroll-department-card:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
 }
 
 .payroll-department-card-top {
@@ -425,11 +418,14 @@
   color: #a65e47;
 }
 
+/* EMPTY STATE */
+
 .payroll-department-empty {
   padding: 30px !important;
   color: #999 !important;
   text-align: center;
   white-space: normal !important;
+  line-height: 1.8;
 }
 
 /* GOVERNANCE */
@@ -545,6 +541,8 @@
     padding: 18px;
   }
 }
+
+/* REDUCED MOTION */
 
 @media (prefers-reduced-motion: reduce) {
   .payroll-departments *,

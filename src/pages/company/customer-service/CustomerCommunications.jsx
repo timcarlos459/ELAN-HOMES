@@ -1,16 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   readSharedRecords,
   updateSharedRecord,
   subscribeToSharedRecords,
 } from "../../../data/departmentSharedRecordsStore";
+
 import "./CustomerCommunications.css";
 
 const DEPARTMENT = "Customer Service";
 
+const safeText = (value, fallback = "") =>
+  typeof value === "string" ? value : fallback;
+
+const getStatus = (record) =>
+  safeText(record?.status, "Shared").trim() || "Shared";
+
 const isCommunicationRecord = (record) => {
-  const type = String(record.recordType || "").toLowerCase();
-  const title = String(record.title || "").toLowerCase();
+  const type = safeText(record?.recordType).toLowerCase();
+  const title = safeText(record?.title).toLowerCase();
 
   return (
     type.includes("communication") ||
@@ -37,18 +44,35 @@ const formatDate = (value) => {
 };
 
 function CustomerCommunications() {
-  const [records, setRecords] = useState(() => readSharedRecords(DEPARTMENT));
+  const [records, setRecords] = useState(() => {
+    try {
+      return readSharedRecords(DEPARTMENT) || [];
+    } catch {
+      return [];
+    }
+  });
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+
+  const closeButtonRef = useRef(null);
 
   useEffect(() => {
     const refreshRecords = () => {
-      setRecords(readSharedRecords(DEPARTMENT));
+      try {
+        setRecords(readSharedRecords(DEPARTMENT) || []);
+      } catch {
+        setRecords([]);
+      }
     };
 
-    return subscribeToSharedRecords(refreshRecords);
+    const unsubscribe = subscribeToSharedRecords(refreshRecords);
+
+    return typeof unsubscribe === "function" ? unsubscribe : undefined;
   }, []);
 
   const communications = useMemo(
@@ -57,10 +81,13 @@ function CustomerCommunications() {
   );
 
   const filteredRecords = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return communications.filter((record) => {
+      const status = getStatus(record);
+
       const matchesFilter =
-        filter === "All" ||
-        String(record.status || "").toLowerCase() === filter.toLowerCase();
+        filter === "All" || status.toLowerCase() === filter.toLowerCase();
 
       const searchText = [
         record.title,
@@ -69,50 +96,122 @@ function CustomerCommunications() {
         record.reference,
         record.relatedReference,
         record.fromDepartment,
+        record.status,
       ]
+        .map((value) => safeText(value))
         .join(" ")
         .toLowerCase();
 
-      return matchesFilter && searchText.includes(search.toLowerCase());
+      return matchesFilter && searchText.includes(query);
     });
   }, [communications, filter, search]);
 
-  const openReview = (record) => {
-    setSelectedRecord(record);
-    setReviewNote(record.reviewNote || "");
-  };
+  const getCount = (status) =>
+    communications.filter(
+      (record) => getStatus(record).toLowerCase() === status.toLowerCase(),
+    ).length;
 
-  const saveReview = () => {
-    if (!selectedRecord) return;
-
-    updateSharedRecord(selectedRecord.id, {
-      reviewNote: reviewNote.trim(),
-      reviewedAt: new Date().toISOString(),
-      updatedBy: DEPARTMENT,
-    });
-
+  const closeReview = () => {
     setSelectedRecord(null);
     setReviewNote("");
   };
 
-  const getCount = (status) =>
-    communications.filter(
-      (record) =>
-        String(record.status || "").toLowerCase() === status.toLowerCase(),
-    ).length;
+  useEffect(() => {
+    if (!selectedRecord) return;
+
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeReview();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedRecord]);
+
+  const openReview = (record) => {
+    setFeedback("");
+    setSelectedRecord(record);
+    setReviewNote(safeText(record.reviewNote));
+  };
+
+  const saveReview = () => {
+    if (!selectedRecord?.id) {
+      setFeedbackType("error");
+      setFeedback("This communication has no valid record ID.");
+      return;
+    }
+
+    try {
+      const matchingRecords = records.filter(
+        (record) => String(record.id) === String(selectedRecord.id),
+      );
+
+      if (matchingRecords.length !== 1) {
+        setFeedbackType("error");
+        setFeedback(
+          "The communication could not be uniquely identified. Refresh the records and try again.",
+        );
+        return;
+      }
+
+      if (!isCommunicationRecord(matchingRecords[0])) {
+        setFeedbackType("error");
+        setFeedback("This record is no longer classified as a communication.");
+        return;
+      }
+
+      updateSharedRecord(selectedRecord.id, {
+        reviewNote: reviewNote.trim(),
+        reviewedAt: new Date().toISOString(),
+        updatedBy: DEPARTMENT,
+      });
+
+      setFeedbackType("success");
+      setFeedback("Communication review saved successfully.");
+
+      closeReview();
+
+      try {
+        setRecords(readSharedRecords(DEPARTMENT) || []);
+      } catch {
+        // The shared-record subscription can refresh the list later.
+      }
+    } catch {
+      setFeedbackType("error");
+      setFeedback("Unable to save the communication review. Please try again.");
+    }
+  };
 
   return (
     <section className="comm-workspace">
       <div className="comm-heading">
         <div>
           <span className="comm-eyebrow">CUSTOMER SERVICE DEPARTMENT</span>
+
           <h2>Customer Communications</h2>
+
           <p>
             Review communication records explicitly shared with Customer Service
             by authorised departments.
           </p>
         </div>
       </div>
+
+      {feedback && (
+        <div
+          className={`comm-feedback ${feedbackType}`}
+          role="status"
+          aria-live="polite"
+        >
+          {feedback}
+        </div>
+      )}
 
       <div className="comm-stats">
         <div className="comm-stat-card">
@@ -139,12 +238,14 @@ function CustomerCommunications() {
       <div className="comm-toolbar">
         <input
           type="search"
+          aria-label="Search communications"
           placeholder="Search communications..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter communications by status"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
@@ -166,87 +267,106 @@ function CustomerCommunications() {
             </p>
           </div>
         ) : (
-          filteredRecords.map((record) => (
-            <article className="comm-card" key={record.id}>
-              <div className="comm-card-top">
-                <div>
-                  <span className="comm-reference">
-                    {record.reference || "Communication Record"}
-                  </span>
-                  <h3>{record.title}</h3>
+          filteredRecords.map((record) => {
+            const status = getStatus(record);
+            const statusClass = status
+              .toLowerCase()
+              .trim()
+              .replace(/\s+/g, "-");
+
+            return (
+              <article className="comm-card" key={record.id}>
+                <div className="comm-card-top">
+                  <div>
+                    <span className="comm-reference">
+                      {safeText(record.reference, "Communication Record")}
+                    </span>
+
+                    <h3>{safeText(record.title, "Customer Communication")}</h3>
+                  </div>
+
+                  <span className={`comm-status ${statusClass}`}>{status}</span>
                 </div>
 
-                <span
-                  className={`comm-status ${String(record.status || "Shared")
-                    .toLowerCase()
-                    .replace(/\s+/g, "-")}`}
-                >
-                  {record.status || "Shared"}
-                </span>
-              </div>
+                <p className="comm-description">
+                  {safeText(record.description, "No description provided.")}
+                </p>
 
-              <p className="comm-description">
-                {record.description || "No description provided."}
-              </p>
+                <div className="comm-details">
+                  <div>
+                    <span>Record Type</span>
+                    <strong>
+                      {safeText(record.recordType, "Communication")}
+                    </strong>
+                  </div>
 
-              <div className="comm-details">
-                <div>
-                  <span>Record Type</span>
-                  <strong>{record.recordType || "Communication"}</strong>
+                  <div>
+                    <span>Shared By</span>
+                    <strong>
+                      {safeText(record.fromDepartment, "Company Department")}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Related Reference</span>
+                    <strong>
+                      {safeText(record.relatedReference, "Not provided")}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Date Shared</span>
+                    <strong>{formatDate(record.createdAt)}</strong>
+                  </div>
                 </div>
 
-                <div>
-                  <span>Shared By</span>
-                  <strong>{record.fromDepartment}</strong>
-                </div>
+                {record.reviewNote && (
+                  <div className="comm-review-note">
+                    <strong>Latest Review Note</strong>
+                    <p>{safeText(record.reviewNote)}</p>
+                  </div>
+                )}
 
-                <div>
-                  <span>Related Reference</span>
-                  <strong>{record.relatedReference || "Not provided"}</strong>
+                <div className="comm-card-actions">
+                  <button type="button" onClick={() => openReview(record)}>
+                    Review Communication
+                  </button>
                 </div>
-
-                <div>
-                  <span>Date Shared</span>
-                  <strong>{formatDate(record.createdAt)}</strong>
-                </div>
-              </div>
-
-              {record.reviewNote && (
-                <div className="comm-review-note">
-                  <strong>Latest Review Note</strong>
-                  <p>{record.reviewNote}</p>
-                </div>
-              )}
-
-              <div className="comm-card-actions">
-                <button type="button" onClick={() => openReview(record)}>
-                  Review Communication
-                </button>
-              </div>
-            </article>
-          ))
+              </article>
+            );
+          })
         )}
       </div>
 
       {selectedRecord && (
         <div
           className="comm-modal-backdrop"
-          onClick={() => setSelectedRecord(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeReview();
+            }
+          }}
         >
           <div
             className="comm-modal"
-            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="comm-modal-title"
           >
             <div className="comm-modal-heading">
               <div>
                 <span className="comm-eyebrow">COMMUNICATION REVIEW</span>
-                <h3>{selectedRecord.title}</h3>
+
+                <h3 id="comm-modal-title">
+                  {safeText(selectedRecord.title, "Customer Communication")}
+                </h3>
               </div>
 
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => setSelectedRecord(null)}
-                aria-label="Close review"
+                onClick={closeReview}
+                aria-label="Close communication review"
               >
                 ×
               </button>
@@ -266,7 +386,7 @@ function CustomerCommunications() {
               <button
                 type="button"
                 className="comm-cancel"
-                onClick={() => setSelectedRecord(null)}
+                onClick={closeReview}
               >
                 Cancel
               </button>
@@ -278,6 +398,12 @@ function CustomerCommunications() {
           </div>
         </div>
       )}
+
+      <p className="comm-data-note">
+        Communication records are currently managed through the shared
+        department records prototype. Backend permissions and permanent audit
+        history will be implemented during backend development.
+      </p>
     </section>
   );
 }

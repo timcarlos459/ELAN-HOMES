@@ -503,3 +503,98 @@
     transition-duration: 0.01ms !important;
   }
 }
+/* ACCESS CHANGE REQUESTS — FINAL REFINEMENTS */
+
+.access-change-page,
+.access-change-page * {
+  box-sizing: border-box;
+}
+
+.access-change-page,
+.access-change-heading,
+.access-change-notice,
+.access-change-form,
+.access-change-card,
+.access-change-workflow,
+.access-change-policy {
+  min-width: 0;
+}
+
+.access-change-page h2,
+.access-change-page h3,
+.access-change-page h4,
+.access-change-page p,
+.access-change-page strong,
+.access-change-page li {
+  overflow-wrap: anywhere;
+}
+
+.access-change-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.access-change-page button:focus-visible,
+.access-change-page input:focus-visible,
+.access-change-page select:focus-visible,
+.access-change-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.access-change-tabs {
+  overscroll-behavior-x: contain;
+}
+
+.access-change-list {
+  min-width: 0;
+}
+
+.access-change-card {
+  overflow-wrap: anywhere;
+}
+
+.access-change-status {
+  overflow-wrap: anywhere;
+}
+
+.access-change-form-grid textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  .access-change-heading > button {
+    width: 100%;
+  }
+
+  .access-change-stats {
+    gap: 10px;
+  }
+
+  .access-change-stats article {
+    min-width: 0;
+    padding: 15px;
+  }
+
+  .access-change-card {
+    padding: 16px;
+  }
+
+  .access-change-actions button {
+    flex: 1 1 100%;
+  }
+
+  .access-change-filter-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .access-change-page *,
+  .access-change-page *::before,
+  .access-change-page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

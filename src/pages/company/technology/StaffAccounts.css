@@ -685,3 +685,44 @@
     width: 100%;
   }
 }
+/* FINAL STAFF ACCOUNTS REFINEMENTS */
+
+.staff-accounts,
+.staff-accounts * {
+  box-sizing: border-box;
+}
+
+.staff-accounts,
+.staff-accounts-header,
+.staff-form,
+.staff-table-wrapper {
+  min-width: 0;
+}
+
+.staff-accounts button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.staff-accounts button:focus-visible,
+.staff-accounts input:focus-visible,
+.staff-accounts select:focus-visible,
+.staff-accounts textarea:focus-visible {
+  outline: 2px solid var(--staff-gold);
+  outline-offset: 3px;
+}
+
+.staff-table-wrapper {
+  overscroll-behavior-x: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-accounts *,
+  .staff-accounts *::before,
+  .staff-accounts *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

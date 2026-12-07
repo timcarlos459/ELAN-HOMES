@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./LegalRequests.css";
 
 const STORAGE_KEY = "elanLegalRequests";
+const UPDATE_EVENT = "elanLegalRequestsUpdated";
 
 const departments = [
   "Property & Accommodation",
@@ -69,105 +70,143 @@ const emptyForm = {
   notes: "",
 };
 
-const sampleRequests = [
-  {
-    id: "LREQ-001",
-    ...emptyForm,
-    title: "Review of property management agreement",
-    requestType: "Contract Review",
-    department: "Property & Accommodation",
-    requestedBy: "Department Officer",
-    requesterEmail: "",
-    reference: "PA-CON-001",
-    priority: "High",
-    submissionDate: new Date().toISOString().slice(0, 10),
-    dueDate: "",
-    description:
-      "Request for legal review of a proposed property management agreement before it is considered for approval.",
-    supportingDocuments:
-      "Agreement draft to be attached when secure document storage is available.",
-    assignedOfficer: "Legal & Compliance",
-    status: "Under Review",
-    approvalDecision: "Pending",
-    approvalNotes: "",
-    outcome: "",
-    notes: "Sample record. No actual contract has been reviewed.",
-    history: [
-      {
-        action: "Legal request submitted",
-        date: new Date().toISOString(),
-      },
-      {
-        action: "Request moved to Under Review",
-        date: new Date().toISOString(),
-      },
-    ],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "LREQ-002",
-    ...emptyForm,
-    title: "Review of customer privacy procedure",
-    requestType: "Data Protection Review",
-    department: "Customers & Reservations",
-    requestedBy: "Department Officer",
-    reference: "CR-PRIV-001",
-    priority: "Normal",
-    description:
-      "Request for review of proposed procedures for handling customer information and reservation records.",
-    assignedOfficer: "Legal & Compliance",
-    status: "Submitted",
-    approvalDecision: "Pending",
-    notes: "Sample record for development.",
-    history: [
-      {
-        action: "Legal request submitted",
-        date: new Date().toISOString(),
-      },
-    ],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
+function createId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
 
-function readRequests() {
+  return `LREQ-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function isLegacySample(request) {
+  return (
+    (request.id === "LREQ-001" &&
+      request.title === "Review of property management agreement") ||
+    (request.id === "LREQ-002" &&
+      request.title === "Review of customer privacy procedure")
+  );
+}
+
+function normaliseRequest(request) {
+  if (!request || typeof request !== "object" || Array.isArray(request)) {
+    return null;
+  }
+
+  const id = String(request.id || "").trim();
+  const title = String(request.title || "").trim();
+
+  if (!id || !title) return null;
+
+  const history = Array.isArray(request.history)
+    ? request.history
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry === "object" &&
+            typeof entry.action === "string",
+        )
+        .map((entry) => ({
+          action: entry.action,
+          date: entry.date || "",
+        }))
+    : [];
+
+  return {
+    ...emptyForm,
+    ...request,
+    id,
+    title,
+    requestType: requestTypes.includes(request.requestType)
+      ? request.requestType
+      : "Other",
+    department: departments.includes(request.department)
+      ? request.department
+      : "Legal & Compliance",
+    requestedBy: String(request.requestedBy || ""),
+    requesterEmail: String(request.requesterEmail || ""),
+    reference: String(request.reference || ""),
+    priority: priorities.includes(request.priority)
+      ? request.priority
+      : "Normal",
+    submissionDate: String(request.submissionDate || ""),
+    dueDate: String(request.dueDate || ""),
+    description: String(request.description || ""),
+    supportingDocuments: String(request.supportingDocuments || ""),
+    assignedOfficer: String(request.assignedOfficer || ""),
+    status: statuses.includes(request.status) ? request.status : "Submitted",
+    approvalDecision: approvalDecisions.includes(request.approvalDecision)
+      ? request.approvalDecision
+      : "Pending",
+    approvalNotes: String(request.approvalNotes || ""),
+    outcome: String(request.outcome || ""),
+    notes: String(request.notes || ""),
+    history,
+    createdAt: request.createdAt || "",
+    updatedAt: request.updatedAt || "",
+  };
+}
+
+function readRequestStore() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
 
     if (stored === null) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleRequests));
-      return sampleRequests;
+      return { requests: [], error: false };
     }
 
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : [];
+
+    if (!Array.isArray(parsed)) {
+      return { requests: [], error: true };
+    }
+
+    const requests = parsed
+      .map(normaliseRequest)
+      .filter(Boolean)
+      .filter((request) => !isLegacySample(request));
+
+    return { requests, error: false };
   } catch {
-    return [];
+    return { requests: [], error: true };
   }
-}
-
-function createRequestId(requests) {
-  const highest = requests.reduce((max, request) => {
-    const number = Number(request.id?.replace("LREQ-", "")) || 0;
-    return Math.max(max, number);
-  }, 0);
-
-  return `LREQ-${String(highest + 1).padStart(3, "0")}`;
 }
 
 function formatDate(date) {
   if (!date) return "Not set";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+  const parsed = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) return "Not set";
+
+  return parsed.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 }
 
+function formatDateTime(date) {
+  if (!date) return "Date not recorded";
+
+  const parsed = new Date(date);
+
+  if (Number.isNaN(parsed.getTime())) return "Date not recorded";
+
+  return parsed.toLocaleString("en-GB");
+}
+
+function statusClass(status) {
+  return String(status || "submitted")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+}
+
 export default function LegalRequests() {
-  const [requests, setRequests] = useState(readRequests);
+  const [initialData] = useState(() => readRequestStore());
+
+  const [requests, setRequests] = useState(initialData.requests);
+  const [storageError, setStorageError] = useState(initialData.error);
+
   const [search, setSearch] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("All");
   const [filterType, setFilterType] = useState("All");
@@ -179,9 +218,74 @@ export default function LegalRequests() {
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
+  const [feedback, setFeedback] = useState(null);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
-  }, [requests]);
+    if (storageError) return;
+
+    function handleStorageChange(event) {
+      if (event.key && event.key !== STORAGE_KEY) return;
+
+      const result = readRequestStore();
+
+      if (result.error) {
+        setStorageError(true);
+        return;
+      }
+
+      setRequests(result.requests);
+      setStorageError(false);
+
+      setSelectedRequest((previous) => {
+        if (!previous) return null;
+
+        return (
+          result.requests.find((request) => request.id === previous.id) || null
+        );
+      });
+    }
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(UPDATE_EVENT, handleStorageChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(UPDATE_EVENT, handleStorageChange);
+    };
+  }, [storageError]);
+
+  useEffect(() => {
+    if (storageError) return;
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+    } catch {
+      Promise.resolve().then(() => setStorageError(true));
+    }
+  }, [requests, storageError]);
+
+  useEffect(() => {
+    if (!showForm && !selectedRequest) return;
+
+    function handleEscape(event) {
+      if (event.key !== "Escape") return;
+
+      if (showForm) {
+        setShowForm(false);
+        setEditingId(null);
+        setForm(emptyForm);
+      } else {
+        setSelectedRequest(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedRequest]);
 
   const stats = useMemo(
     () => ({
@@ -209,13 +313,14 @@ export default function LegalRequests() {
   );
 
   const filteredRequests = useMemo(() => {
-    return requests.filter((request) => {
-      const query = search.toLowerCase();
+    const query = search.trim().toLowerCase();
 
+    return requests.filter((request) => {
       const matchesSearch = [
         request.id,
         request.title,
         request.requestedBy,
+        request.requesterEmail,
         request.reference,
         request.department,
         request.assignedOfficer,
@@ -242,6 +347,34 @@ export default function LegalRequests() {
     filterPriority,
   ]);
 
+  function saveRecords(nextRequests, message) {
+    if (storageError) {
+      setFeedback({
+        type: "error",
+        message:
+          "The request register could not be read safely. No changes have been saved.",
+      });
+      return false;
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRequests));
+
+      setRequests(nextRequests);
+      setFeedback({ type: "success", message });
+
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+      return true;
+    } catch {
+      setFeedback({
+        type: "error",
+        message:
+          "Unable to save the legal request. Check browser storage and try again.",
+      });
+      return false;
+    }
+  }
+
   function updateField(event) {
     const { name, value } = event.target;
     setForm((previous) => ({ ...previous, [name]: value }));
@@ -253,6 +386,8 @@ export default function LegalRequests() {
       ...emptyForm,
       submissionDate: new Date().toISOString().slice(0, 10),
     });
+    setSelectedRequest(null);
+    setFeedback(null);
     setShowForm(true);
   }
 
@@ -260,6 +395,7 @@ export default function LegalRequests() {
     setEditingId(request.id);
     setForm({ ...emptyForm, ...request });
     setSelectedRequest(null);
+    setFeedback(null);
     setShowForm(true);
   }
 
@@ -272,12 +408,29 @@ export default function LegalRequests() {
   function saveRequest(event) {
     event.preventDefault();
 
+    const title = form.title.trim();
+    const requestedBy = form.requestedBy.trim();
+    const description = form.description.trim();
+
+    if (!title || !requestedBy || !description) {
+      setFeedback({
+        type: "error",
+        message: "Complete the title, requester and request description.",
+      });
+      return;
+    }
+
     if (
-      !form.title.trim() ||
-      !form.requestedBy.trim() ||
-      !form.description.trim()
+      !departments.includes(form.department) ||
+      !requestTypes.includes(form.requestType) ||
+      !priorities.includes(form.priority) ||
+      !statuses.includes(form.status) ||
+      !approvalDecisions.includes(form.approvalDecision)
     ) {
-      alert("Please complete the title, requester and request description.");
+      setFeedback({
+        type: "error",
+        message: "One or more selected request details are invalid.",
+      });
       return;
     }
 
@@ -286,39 +439,85 @@ export default function LegalRequests() {
       form.submissionDate &&
       form.dueDate < form.submissionDate
     ) {
-      alert("The due date cannot be earlier than the submission date.");
+      setFeedback({
+        type: "error",
+        message: "The due date cannot be earlier than the submission date.",
+      });
+      return;
+    }
+
+    const requesterEmail = form.requesterEmail.trim();
+
+    if (requesterEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail)) {
+      setFeedback({
+        type: "error",
+        message: "Enter a valid requester email address.",
+      });
+      return;
+    }
+
+    if (
+      form.reference.trim() &&
+      requests.some(
+        (request) =>
+          request.reference.trim().toLowerCase() ===
+            form.reference.trim().toLowerCase() && request.id !== editingId,
+      )
+    ) {
+      setFeedback({
+        type: "error",
+        message: "A request with this department reference already exists.",
+      });
       return;
     }
 
     const now = new Date().toISOString();
 
+    let nextRequests;
+
     if (editingId) {
-      setRequests((previous) =>
-        previous.map((request) =>
-          request.id === editingId
-            ? {
-                ...request,
-                ...form,
-                title: form.title.trim(),
-                requestedBy: form.requestedBy.trim(),
-                updatedAt: now,
-                history: [
-                  ...(request.history || []),
-                  {
-                    action: "Request details updated",
-                    date: now,
-                  },
-                ],
-              }
-            : request,
-        ),
+      const existingRequest = requests.find(
+        (request) => request.id === editingId,
+      );
+
+      if (!existingRequest) {
+        setFeedback({
+          type: "error",
+          message: "This request could not be found. Refresh and try again.",
+        });
+        return;
+      }
+
+      const updatedRequest = {
+        ...existingRequest,
+        ...form,
+        title,
+        requestedBy,
+        requesterEmail,
+        description,
+        reference: form.reference.trim(),
+        updatedAt: now,
+        history: [
+          ...existingRequest.history,
+          {
+            action: "Request details updated",
+            date: now,
+          },
+        ],
+      };
+
+      nextRequests = requests.map((request) =>
+        request.id === editingId ? updatedRequest : request,
       );
     } else {
       const newRequest = {
         ...form,
-        id: createRequestId(requests),
-        title: form.title.trim(),
-        requestedBy: form.requestedBy.trim(),
+        id: createId(),
+        title,
+        requestedBy,
+        requesterEmail,
+        description,
+        reference: form.reference.trim(),
         createdAt: now,
         updatedAt: now,
         history: [
@@ -329,67 +528,102 @@ export default function LegalRequests() {
         ],
       };
 
-      setRequests((previous) => [newRequest, ...previous]);
+      nextRequests = [newRequest, ...requests];
     }
 
-    closeForm();
+    const success = saveRecords(
+      nextRequests,
+      editingId
+        ? "Legal request updated successfully."
+        : "Legal request submitted successfully.",
+    );
+
+    if (success) closeForm();
   }
 
   function updateRequest(request, updates, action) {
+    const existingRequest = requests.find((item) => item.id === request.id);
+
+    if (!existingRequest) {
+      setFeedback({
+        type: "error",
+        message: "This request could not be found.",
+      });
+      return false;
+    }
+
     const now = new Date().toISOString();
 
-    setRequests((previous) =>
-      previous.map((item) =>
-        item.id === request.id
-          ? {
-              ...item,
-              ...updates,
-              updatedAt: now,
-              history: [
-                ...(item.history || []),
-                {
-                  action,
-                  date: now,
-                },
-              ],
-            }
-          : item,
-      ),
+    const updatedRequest = {
+      ...existingRequest,
+      ...updates,
+      updatedAt: now,
+      history: [
+        ...existingRequest.history,
+        {
+          action,
+          date: now,
+        },
+      ],
+    };
+
+    const nextRequests = requests.map((item) =>
+      item.id === request.id ? updatedRequest : item,
     );
 
-    setSelectedRequest((previous) =>
-      previous?.id === request.id
-        ? { ...previous, ...updates, updatedAt: now }
-        : previous,
-    );
+    const success = saveRecords(nextRequests, "Request updated successfully.");
+
+    if (success) {
+      setSelectedRequest(updatedRequest);
+    }
+
+    return success;
   }
 
   function updateStatus(request, status) {
+    if (!statuses.includes(status)) return;
+
     updateRequest(request, { status }, `Request status changed to ${status}`);
   }
 
   function updateApproval(request, approvalDecision, approvalNotes) {
+    if (!approvalDecisions.includes(approvalDecision)) return;
+
+    const notes = approvalNotes.trim();
+
     if (
-      ["Rejected", "Approved"].includes(approvalDecision) &&
-      !approvalNotes.trim()
+      ["Approved", "Rejected", "More Information Required"].includes(
+        approvalDecision,
+      ) &&
+      !notes
     ) {
-      alert("Please enter an approval note or decision reason.");
+      setFeedback({
+        type: "error",
+        message: "Enter a note explaining this approval decision.",
+      });
       return;
     }
 
     let nextStatus = request.status;
 
-    if (approvalDecision === "Approved") nextStatus = "Approved";
-    if (approvalDecision === "Rejected") nextStatus = "Rejected";
-    if (approvalDecision === "More Information Required") {
+    if (approvalDecision === "Approved") {
+      nextStatus = "Approved";
+    } else if (approvalDecision === "Rejected") {
+      nextStatus = "Rejected";
+    } else if (approvalDecision === "More Information Required") {
       nextStatus = "Awaiting Information";
+    } else if (
+      approvalDecision === "Pending" &&
+      ["Approved", "Rejected"].includes(request.status)
+    ) {
+      nextStatus = "Pending Approval";
     }
 
     updateRequest(
       request,
       {
         approvalDecision,
-        approvalNotes,
+        approvalNotes: notes,
         status: nextStatus,
       },
       `Approval decision updated: ${approvalDecision}`,
@@ -403,11 +637,14 @@ export default function LegalRequests() {
 
     if (!confirmed) return;
 
-    setRequests((previous) =>
-      previous.filter((item) => item.id !== request.id),
+    const nextRequests = requests.filter((item) => item.id !== request.id);
+
+    const success = saveRecords(
+      nextRequests,
+      "Legal request removed from the register.",
     );
 
-    setSelectedRequest(null);
+    if (success) setSelectedRequest(null);
   }
 
   return (
@@ -422,10 +659,38 @@ export default function LegalRequests() {
           </p>
         </div>
 
-        <button className="lr-primary-btn" onClick={openNewForm}>
+        <button
+          className="lr-primary-btn"
+          onClick={openNewForm}
+          disabled={storageError}
+        >
           + Submit Legal Request
         </button>
       </div>
+
+      {storageError && (
+        <div className="lr-message error" role="alert">
+          The legal request register could not be read or saved safely. Existing
+          records have been protected from automatic replacement. Check browser
+          storage before making changes.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`lr-message ${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="lr-notice">
         <strong>Request and approval controls</strong>
@@ -502,48 +767,61 @@ export default function LegalRequests() {
       <div className="lr-toolbar">
         <input
           type="search"
+          aria-label="Search legal requests"
           placeholder="Search requests, references, requesters..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter by department"
           value={filterDepartment}
           onChange={(event) => setFilterDepartment(event.target.value)}
         >
           <option value="All">All Departments</option>
           {departments.map((department) => (
-            <option key={department}>{department}</option>
+            <option key={department} value={department}>
+              {department}
+            </option>
           ))}
         </select>
 
         <select
+          aria-label="Filter by request type"
           value={filterType}
           onChange={(event) => setFilterType(event.target.value)}
         >
           <option value="All">All Request Types</option>
           {requestTypes.map((type) => (
-            <option key={type}>{type}</option>
+            <option key={type} value={type}>
+              {type}
+            </option>
           ))}
         </select>
 
         <select
+          aria-label="Filter by status"
           value={filterStatus}
           onChange={(event) => setFilterStatus(event.target.value)}
         >
           <option value="All">All Statuses</option>
           {statuses.map((status) => (
-            <option key={status}>{status}</option>
+            <option key={status} value={status}>
+              {status}
+            </option>
           ))}
         </select>
 
         <select
+          aria-label="Filter by priority"
           value={filterPriority}
           onChange={(event) => setFilterPriority(event.target.value)}
         >
           <option value="All">All Priorities</option>
           {priorities.map((priority) => (
-            <option key={priority}>{priority}</option>
+            <option key={priority} value={priority}>
+              {priority}
+            </option>
           ))}
         </select>
       </div>
@@ -591,12 +869,19 @@ export default function LegalRequests() {
                   </td>
                   <td>{formatDate(request.dueDate)}</td>
                   <td>
-                    <span className="lr-status">{request.status}</span>
+                    <span
+                      className={`lr-status lr-status-${statusClass(request.status)}`}
+                    >
+                      {request.status}
+                    </span>
                   </td>
                   <td>
                     <button
                       className="lr-view-btn"
-                      onClick={() => setSelectedRequest(request)}
+                      onClick={() => {
+                        setSelectedRequest(request);
+                        setFeedback(null);
+                      }}
                     >
                       View
                     </button>
@@ -607,7 +892,9 @@ export default function LegalRequests() {
               {filteredRequests.length === 0 && (
                 <tr>
                   <td colSpan="9" className="lr-empty">
-                    No legal requests match your search or filters.
+                    {requests.length === 0
+                      ? "No legal requests have been submitted yet."
+                      : "No legal requests match your search or filters."}
                   </td>
                 </tr>
               )}
@@ -617,17 +904,32 @@ export default function LegalRequests() {
       </div>
 
       {showForm && (
-        <div className="lr-overlay">
-          <div className="lr-modal lr-form-modal">
+        <div
+          className="lr-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <div
+            className="lr-modal lr-form-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lr-form-title"
+          >
             <div className="lr-modal-header">
               <div>
                 <span className="lr-eyebrow">LEGAL REQUEST REGISTER</span>
-                <h2>
+                <h2 id="lr-form-title">
                   {editingId ? "Edit Legal Request" : "Submit Legal Request"}
                 </h2>
               </div>
 
-              <button className="lr-close" onClick={closeForm}>
+              <button
+                type="button"
+                className="lr-close"
+                onClick={closeForm}
+                aria-label="Close legal request form"
+              >
                 ×
               </button>
             </div>
@@ -641,6 +943,7 @@ export default function LegalRequests() {
                     value={form.title}
                     onChange={updateField}
                     placeholder="Enter request title"
+                    maxLength={160}
                     required
                   />
                 </label>
@@ -653,7 +956,9 @@ export default function LegalRequests() {
                     onChange={updateField}
                   >
                     {requestTypes.map((type) => (
-                      <option key={type}>{type}</option>
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -666,7 +971,9 @@ export default function LegalRequests() {
                     onChange={updateField}
                   >
                     {departments.map((department) => (
-                      <option key={department}>{department}</option>
+                      <option key={department} value={department}>
+                        {department}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -678,6 +985,7 @@ export default function LegalRequests() {
                     value={form.requestedBy}
                     onChange={updateField}
                     placeholder="Enter requester name or role"
+                    maxLength={120}
                     required
                   />
                 </label>
@@ -690,6 +998,7 @@ export default function LegalRequests() {
                     value={form.requesterEmail}
                     onChange={updateField}
                     placeholder="Enter company email"
+                    maxLength={160}
                   />
                 </label>
 
@@ -700,6 +1009,7 @@ export default function LegalRequests() {
                     value={form.reference}
                     onChange={updateField}
                     placeholder="Optional reference"
+                    maxLength={100}
                   />
                 </label>
 
@@ -711,7 +1021,9 @@ export default function LegalRequests() {
                     onChange={updateField}
                   >
                     {priorities.map((priority) => (
-                      <option key={priority}>{priority}</option>
+                      <option key={priority} value={priority}>
+                        {priority}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -743,6 +1055,7 @@ export default function LegalRequests() {
                     value={form.description}
                     onChange={updateField}
                     rows="4"
+                    maxLength={4000}
                     placeholder="Explain the legal assistance or review required"
                     required
                   />
@@ -755,6 +1068,7 @@ export default function LegalRequests() {
                     value={form.supportingDocuments}
                     onChange={updateField}
                     rows="2"
+                    maxLength={2000}
                     placeholder="Enter document references only. Secure file uploads will require backend storage."
                   />
                 </label>
@@ -765,6 +1079,7 @@ export default function LegalRequests() {
                     name="assignedOfficer"
                     value={form.assignedOfficer}
                     onChange={updateField}
+                    maxLength={120}
                     placeholder="Officer or team"
                   />
                 </label>
@@ -777,7 +1092,9 @@ export default function LegalRequests() {
                     onChange={updateField}
                   >
                     {statuses.map((status) => (
-                      <option key={status}>{status}</option>
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -790,7 +1107,9 @@ export default function LegalRequests() {
                     onChange={updateField}
                   >
                     {approvalDecisions.map((decision) => (
-                      <option key={decision}>{decision}</option>
+                      <option key={decision} value={decision}>
+                        {decision}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -802,6 +1121,7 @@ export default function LegalRequests() {
                     value={form.approvalNotes}
                     onChange={updateField}
                     rows="2"
+                    maxLength={2000}
                     placeholder="Record the decision or reason for further information"
                   />
                 </label>
@@ -813,6 +1133,7 @@ export default function LegalRequests() {
                     value={form.outcome}
                     onChange={updateField}
                     rows="3"
+                    maxLength={4000}
                     placeholder="Record the outcome when the request has been handled"
                   />
                 </label>
@@ -824,6 +1145,7 @@ export default function LegalRequests() {
                     value={form.notes}
                     onChange={updateField}
                     rows="2"
+                    maxLength={2000}
                     placeholder="Additional internal notes"
                   />
                 </label>
@@ -838,7 +1160,11 @@ export default function LegalRequests() {
                   Cancel
                 </button>
 
-                <button type="submit" className="lr-primary-btn">
+                <button
+                  type="submit"
+                  className="lr-primary-btn"
+                  disabled={storageError}
+                >
                   {editingId ? "Save Changes" : "Submit Request"}
                 </button>
               </div>
@@ -848,17 +1174,31 @@ export default function LegalRequests() {
       )}
 
       {selectedRequest && (
-        <div className="lr-overlay">
-          <div className="lr-modal">
+        <div
+          className="lr-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedRequest(null);
+            }
+          }}
+        >
+          <div
+            className="lr-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lr-detail-title"
+          >
             <div className="lr-modal-header">
               <div>
                 <span className="lr-eyebrow">{selectedRequest.id}</span>
-                <h2>{selectedRequest.title}</h2>
+                <h2 id="lr-detail-title">{selectedRequest.title}</h2>
               </div>
 
               <button
+                type="button"
                 className="lr-close"
                 onClick={() => setSelectedRequest(null)}
+                aria-label="Close request details"
               >
                 ×
               </button>
@@ -945,12 +1285,15 @@ export default function LegalRequests() {
                 Update Status
                 <select
                   value={selectedRequest.status}
+                  disabled={storageError}
                   onChange={(event) =>
                     updateStatus(selectedRequest, event.target.value)
                   }
                 >
                   {statuses.map((status) => (
-                    <option key={status}>{status}</option>
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -961,6 +1304,7 @@ export default function LegalRequests() {
                 Decision
                 <select
                   value={selectedRequest.approvalDecision}
+                  disabled={storageError}
                   onChange={(event) =>
                     setSelectedRequest((previous) => ({
                       ...previous,
@@ -969,7 +1313,9 @@ export default function LegalRequests() {
                   }
                 >
                   {approvalDecisions.map((decision) => (
-                    <option key={decision}>{decision}</option>
+                    <option key={decision} value={decision}>
+                      {decision}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -978,6 +1324,8 @@ export default function LegalRequests() {
                 Decision Notes
                 <textarea
                   rows="3"
+                  maxLength={2000}
+                  disabled={storageError}
                   value={selectedRequest.approvalNotes || ""}
                   onChange={(event) =>
                     setSelectedRequest((previous) => ({
@@ -990,7 +1338,9 @@ export default function LegalRequests() {
               </label>
 
               <button
+                type="button"
                 className="lr-primary-btn"
+                disabled={storageError}
                 onClick={() =>
                   updateApproval(
                     selectedRequest,
@@ -1008,9 +1358,12 @@ export default function LegalRequests() {
 
               {selectedRequest.history?.length ? (
                 [...selectedRequest.history].reverse().map((entry, index) => (
-                  <div className="lr-history-item" key={index}>
+                  <div
+                    className="lr-history-item"
+                    key={`${entry.date}-${index}`}
+                  >
                     <strong>{entry.action}</strong>
-                    <span>{new Date(entry.date).toLocaleString()}</span>
+                    <span>{formatDateTime(entry.date)}</span>
                   </div>
                 ))
               ) : (
@@ -1020,20 +1373,25 @@ export default function LegalRequests() {
 
             <div className="lr-detail-actions">
               <button
+                type="button"
                 className="lr-danger-btn"
                 onClick={() => deleteRequest(selectedRequest)}
+                disabled={storageError}
               >
                 Remove Request
               </button>
 
               <button
+                type="button"
                 className="lr-secondary-btn"
                 onClick={() => openEditForm(selectedRequest)}
+                disabled={storageError}
               >
                 Edit Request
               </button>
 
               <button
+                type="button"
                 className="lr-primary-btn"
                 onClick={() => setSelectedRequest(null)}
               >

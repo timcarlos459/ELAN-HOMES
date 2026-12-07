@@ -504,3 +504,75 @@
     width: 100%;
   }
 }
+
+.we-workspace,
+.we-workspace * {
+  box-sizing: border-box;
+}
+
+.we-workspace {
+  min-width: 0;
+}
+
+.we-expense-card,
+.we-report-card,
+.we-breakdown-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.we-feedback {
+  padding: 13px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.we-success {
+  background: #edf5ed;
+  color: #386b40;
+}
+
+.we-error {
+  background: #fbefed;
+  border-color: #e8c9c4;
+  color: #98483f;
+}
+
+.we-workspace button:disabled,
+.we-workspace input:disabled,
+.we-workspace select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.we-workspace button:focus-visible,
+.we-workspace input:focus-visible,
+.we-workspace select:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .we-report-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .we-breakdown-row {
+    gap: 10px;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .we-workspace *,
+  .we-workspace *::before,
+  .we-workspace *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
   color: #eee9df;
 }
 
@@ -37,6 +38,7 @@
 }
 
 .csf-stat {
+  min-width: 0;
   padding: 20px;
   border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 9px;
@@ -54,6 +56,19 @@
   color: #b99a62;
   font-size: 25px;
   font-weight: 500;
+}
+
+/* FEEDBACK */
+
+.csf-feedback {
+  margin: 0;
+  padding: 12px 15px;
+  border: 1px solid rgba(185, 154, 98, 0.3);
+  border-radius: 6px;
+  background: rgba(185, 154, 98, 0.07);
+  color: #d6c49e;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 /* SEARCH AND FILTER */
@@ -97,9 +112,11 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .csf-card {
+  min-width: 0;
   padding: 22px;
   border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 9px;
@@ -124,6 +141,7 @@
   color: #eee9df;
   font-size: 17px;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .csf-status {
@@ -145,11 +163,17 @@
   color: #d7b56f;
 }
 
+.csf-status.cancelled {
+  border-color: rgba(150, 150, 150, 0.35);
+  color: #aaa69d;
+}
+
 .csf-description {
   margin: 16px 0;
   color: #aaa69d;
   font-size: 13px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 .csf-details {
@@ -203,6 +227,7 @@
   color: #aaa69d;
   font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .csf-card-actions {
@@ -269,13 +294,17 @@
   justify-content: center;
   align-items: center;
   padding: 20px;
+  overflow-y: auto;
   background: rgba(0, 0, 0, 0.75);
 }
 
 .csf-modal {
+  box-sizing: border-box;
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 40px);
   padding: 25px;
+  overflow-y: auto;
   border: 1px solid rgba(185, 154, 98, 0.35);
   border-radius: 10px;
   background: #1b1a17;
@@ -295,9 +324,11 @@
   color: #eee9df;
   font-size: 19px;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .csf-modal-heading > button {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: #b99a62;
@@ -324,6 +355,7 @@
   color: #eee9df;
   font: inherit;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .csf-modal-actions {
@@ -342,6 +374,28 @@
   color: #c9c2b5;
   font-size: 11px;
   cursor: pointer;
+}
+
+/* DATA NOTE */
+
+.csf-data-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 2px solid rgba(185, 154, 98, 0.55);
+  background: rgba(185, 154, 98, 0.045);
+  color: #918c82;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* ACCESSIBILITY */
+
+.csf-workspace button:focus-visible,
+.csf-workspace input:focus-visible,
+.csf-workspace select:focus-visible,
+.csf-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
 }
 
 /* RESPONSIVE */
@@ -384,10 +438,34 @@
 
   .csf-toolbar input,
   .csf-toolbar select {
+    box-sizing: border-box;
     width: 100%;
+    min-width: 0;
+  }
+
+  .csf-modal-backdrop {
+    align-items: flex-start;
+    padding: 12px;
   }
 
   .csf-modal {
+    max-height: calc(100vh - 24px);
     padding: 18px;
+    margin: auto 0;
+  }
+
+  .csf-modal-actions {
+    justify-content: stretch;
+  }
+
+  .csf-modal-actions button {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csf-card-actions button,
+  .csf-complete-button {
+    transition: none;
   }
 }

@@ -19,6 +19,17 @@ const DEPARTMENTS = [
   "Legal & Compliance",
 ];
 
+const RECORD_TYPES = [
+  "Property Information",
+  "Stay Reservation",
+  "Viewing Request",
+  "Curator Information",
+  "Transaction Information",
+  "Availability Update",
+  "Department Request",
+  "Other",
+];
+
 const EMPTY_FORM = {
   recipient: "",
   recordType: "Property Information",
@@ -28,10 +39,13 @@ const EMPTY_FORM = {
   sharedData: "",
 };
 
+const readDepartmentRecords = () => {
+  const result = readSharedRecords(DEPARTMENT);
+  return Array.isArray(result) ? result : [];
+};
+
 function DepartmentCoordination() {
-  const [records, setRecords] = useState(
-    () => readSharedRecords(DEPARTMENT) || [],
-  );
+  const [records, setRecords] = useState(readDepartmentRecords);
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -41,7 +55,7 @@ function DepartmentCoordination() {
 
   useEffect(() => {
     const unsubscribe = subscribeToSharedRecords(() => {
-      setRecords(readSharedRecords(DEPARTMENT) || []);
+      setRecords(readDepartmentRecords());
     });
 
     return () => {
@@ -49,14 +63,49 @@ function DepartmentCoordination() {
     };
   }, []);
 
+  // Close open modals using Escape.
+  useEffect(() => {
+    if (!showForm && !selectedRecord) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setSelectedRecord(null);
+        setMessage("");
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showForm, selectedRecord]);
+
+  const incomingRecords = records.filter(
+    (record) =>
+      Array.isArray(record.sharedWith) &&
+      record.sharedWith.includes(DEPARTMENT),
+  );
+
+  const outgoingRecords = records.filter(
+    (record) => record.fromDepartment === DEPARTMENT,
+  );
+
   const visibleRecords = records.filter((record) => {
+    if (!record || typeof record !== "object") return false;
+
     const outgoing = record.fromDepartment === DEPARTMENT;
-    const incoming = record.sharedWith?.includes(DEPARTMENT);
+    const incoming =
+      Array.isArray(record.sharedWith) &&
+      record.sharedWith.includes(DEPARTMENT);
 
     if (activeTab === "incoming" && !incoming) return false;
     if (activeTab === "outgoing" && !outgoing) return false;
 
-    const query = search.toLowerCase();
+    const query = search.trim().toLowerCase();
+
+    if (!query) return true;
 
     return [
       record.title,
@@ -64,7 +113,7 @@ function DepartmentCoordination() {
       record.recordType,
       record.fromDepartment,
       record.description,
-      ...(record.sharedWith || []),
+      ...(Array.isArray(record.sharedWith) ? record.sharedWith : []),
     ].some((value) =>
       String(value || "")
         .toLowerCase()
@@ -74,18 +123,39 @@ function DepartmentCoordination() {
 
   const updateForm = (event) => {
     const { name, value } = event.target;
+
     setForm((previous) => ({
       ...previous,
       [name]: value,
     }));
   };
 
+  const closeForm = () => {
+    setShowForm(false);
+    setForm(EMPTY_FORM);
+    setMessage("");
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     setMessage("");
 
-    if (!form.recipient || !form.title.trim() || !form.description.trim()) {
+    const recipient = form.recipient.trim();
+    const title = form.title.trim();
+    const description = form.description.trim();
+
+    if (!recipient || !title || !description) {
       setMessage("Please complete all required fields.");
+      return;
+    }
+
+    if (!DEPARTMENTS.includes(recipient)) {
+      setMessage("Please select a valid recipient department.");
+      return;
+    }
+
+    if (!RECORD_TYPES.includes(form.recordType)) {
+      setMessage("Please select a valid record type.");
       return;
     }
 
@@ -94,6 +164,15 @@ function DepartmentCoordination() {
     if (form.sharedData.trim()) {
       try {
         sharedData = JSON.parse(form.sharedData);
+
+        if (
+          sharedData === null ||
+          typeof sharedData !== "object" ||
+          Array.isArray(sharedData)
+        ) {
+          setMessage("Selected information must be a valid JSON object.");
+          return;
+        }
       } catch {
         setMessage("Selected information must be valid JSON.");
         return;
@@ -103,21 +182,27 @@ function DepartmentCoordination() {
     try {
       createSharedRecord({
         fromDepartment: DEPARTMENT,
-        sharedWith: [form.recipient],
+        sharedWith: [recipient],
         recordType: form.recordType,
-        title: form.title.trim(),
-        description: form.description.trim(),
+        title,
+        description,
         relatedReference: form.relatedReference.trim(),
         sharedData,
       });
 
+      setRecords(readDepartmentRecords());
       setForm(EMPTY_FORM);
       setShowForm(false);
       setMessage("Record shared successfully.");
-      setRecords(readSharedRecords(DEPARTMENT) || []);
     } catch (error) {
       setMessage(error.message || "Unable to share this record.");
     }
+  };
+
+  const openShareForm = () => {
+    setMessage("");
+    setForm(EMPTY_FORM);
+    setShowForm(true);
   };
 
   return (
@@ -132,13 +217,7 @@ function DepartmentCoordination() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMessage("");
-            setShowForm(true);
-          }}
-        >
+        <button type="button" onClick={openShareForm}>
           + Share a Record
         </button>
       </div>
@@ -157,24 +236,15 @@ function DepartmentCoordination() {
           <span>Total Records</span>
           <strong>{records.length}</strong>
         </div>
+
         <div>
           <span>Incoming</span>
-          <strong>
-            {
-              records.filter((record) =>
-                record.sharedWith?.includes(DEPARTMENT),
-              ).length
-            }
-          </strong>
+          <strong>{incomingRecords.length}</strong>
         </div>
+
         <div>
           <span>Outgoing</span>
-          <strong>
-            {
-              records.filter((record) => record.fromDepartment === DEPARTMENT)
-                .length
-            }
-          </strong>
+          <strong>{outgoingRecords.length}</strong>
         </div>
       </div>
 
@@ -185,6 +255,7 @@ function DepartmentCoordination() {
               type="button"
               key={tab}
               className={activeTab === tab ? "active" : ""}
+              aria-pressed={activeTab === tab}
               onClick={() => setActiveTab(tab)}
             >
               {tab === "all"
@@ -198,13 +269,18 @@ function DepartmentCoordination() {
 
         <input
           type="search"
+          aria-label="Search shared records"
           placeholder="Search shared records..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
 
-      {message && <p className="pa-coordination-message">{message}</p>}
+      {message && !showForm && (
+        <p className="pa-coordination-message" role="status">
+          {message}
+        </p>
+      )}
 
       <div className="pa-coordination-table-wrap">
         <table className="pa-coordination-table">
@@ -225,10 +301,14 @@ function DepartmentCoordination() {
               visibleRecords.map((record) => (
                 <tr key={record.id}>
                   <td>{record.reference || "—"}</td>
-                  <td>{record.title}</td>
-                  <td>{record.recordType}</td>
-                  <td>{record.fromDepartment}</td>
-                  <td>{record.sharedWith?.join(", ") || "—"}</td>
+                  <td>{record.title || "—"}</td>
+                  <td>{record.recordType || "—"}</td>
+                  <td>{record.fromDepartment || "—"}</td>
+                  <td>
+                    {Array.isArray(record.sharedWith)
+                      ? record.sharedWith.join(", ") || "—"
+                      : "—"}
+                  </td>
                   <td>
                     <span className="pa-coordination-status">
                       {record.status || "Shared"}
@@ -258,16 +338,28 @@ function DepartmentCoordination() {
 
       {showForm && (
         <div className="pa-coordination-overlay">
-          <form className="pa-coordination-modal" onSubmit={handleSubmit}>
+          <form
+            className="pa-coordination-modal"
+            onSubmit={handleSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pa-share-heading"
+          >
             <div className="pa-coordination-modal-heading">
-              <h3>Share a Department Record</h3>
-              <button type="button" onClick={() => setShowForm(false)}>
+              <h3 id="pa-share-heading">Share a Department Record</h3>
+
+              <button
+                type="button"
+                aria-label="Close sharing form"
+                onClick={closeForm}
+              >
                 ×
               </button>
             </div>
 
-            <label>Recipient Department *</label>
+            <label htmlFor="pa-recipient">Recipient Department *</label>
             <select
+              id="pa-recipient"
               name="recipient"
               value={form.recipient}
               onChange={updateForm}
@@ -281,49 +373,57 @@ function DepartmentCoordination() {
               ))}
             </select>
 
-            <label>Record Type *</label>
+            <label htmlFor="pa-record-type">Record Type *</label>
             <select
+              id="pa-record-type"
               name="recordType"
               value={form.recordType}
               onChange={updateForm}
+              required
             >
-              <option>Property Information</option>
-              <option>Stay Reservation</option>
-              <option>Viewing Request</option>
-              <option>Curator Information</option>
-              <option>Transaction Information</option>
-              <option>Availability Update</option>
-              <option>Department Request</option>
-              <option>Other</option>
+              {RECORD_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
             </select>
 
-            <label>Title *</label>
+            <label htmlFor="pa-record-title">Title *</label>
             <input
+              id="pa-record-title"
               name="title"
               value={form.title}
               onChange={updateForm}
+              maxLength={150}
               required
             />
 
-            <label>Description *</label>
+            <label htmlFor="pa-record-description">Description *</label>
             <textarea
+              id="pa-record-description"
               name="description"
               value={form.description}
               onChange={updateForm}
               rows="4"
+              maxLength={3000}
               required
             />
 
-            <label>Related Reference</label>
+            <label htmlFor="pa-related-reference">Related Reference</label>
             <input
+              id="pa-related-reference"
               name="relatedReference"
               value={form.relatedReference}
               onChange={updateForm}
+              maxLength={100}
               placeholder="Optional property, reservation or transaction reference"
             />
 
-            <label>Selected Information (JSON, optional)</label>
+            <label htmlFor="pa-shared-data">
+              Selected Information (JSON, optional)
+            </label>
             <textarea
+              id="pa-shared-data"
               name="sharedData"
               value={form.sharedData}
               onChange={updateForm}
@@ -331,7 +431,11 @@ function DepartmentCoordination() {
               placeholder='{"propertyReference":"PROP-001"}'
             />
 
-            {message && <p className="pa-coordination-message">{message}</p>}
+            {message && (
+              <p className="pa-coordination-message" role="alert">
+                {message}
+              </p>
+            )}
 
             <button type="submit">Share Record</button>
           </form>
@@ -340,50 +444,78 @@ function DepartmentCoordination() {
 
       {selectedRecord && (
         <div className="pa-coordination-overlay">
-          <div className="pa-coordination-modal">
+          <div
+            className="pa-coordination-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pa-record-details-heading"
+          >
             <div className="pa-coordination-modal-heading">
-              <h3>Shared Record Details</h3>
-              <button type="button" onClick={() => setSelectedRecord(null)}>
+              <h3 id="pa-record-details-heading">Shared Record Details</h3>
+
+              <button
+                type="button"
+                aria-label="Close record details"
+                onClick={() => setSelectedRecord(null)}
+              >
                 ×
               </button>
             </div>
 
             <p>
-              <strong>Reference:</strong> {selectedRecord.reference}
+              <strong>Reference:</strong> {selectedRecord.reference || "—"}
             </p>
+
             <p>
-              <strong>Title:</strong> {selectedRecord.title}
+              <strong>Title:</strong> {selectedRecord.title || "—"}
             </p>
+
             <p>
-              <strong>Record Type:</strong> {selectedRecord.recordType}
+              <strong>Record Type:</strong> {selectedRecord.recordType || "—"}
             </p>
+
             <p>
-              <strong>From:</strong> {selectedRecord.fromDepartment}
+              <strong>From:</strong> {selectedRecord.fromDepartment || "—"}
             </p>
+
             <p>
               <strong>Shared With:</strong>{" "}
-              {selectedRecord.sharedWith?.join(", ")}
+              {Array.isArray(selectedRecord.sharedWith)
+                ? selectedRecord.sharedWith.join(", ") || "—"
+                : "—"}
             </p>
+
             <p>
-              <strong>Description:</strong> {selectedRecord.description}
+              <strong>Description:</strong> {selectedRecord.description || "—"}
             </p>
+
             <p>
               <strong>Related Reference:</strong>{" "}
               {selectedRecord.relatedReference || "—"}
             </p>
 
             <h4>Selected Information</h4>
+
             <pre>
               {JSON.stringify(selectedRecord.sharedData || {}, null, 2)}
             </pre>
 
             <h4>Record History</h4>
-            {(selectedRecord.history || []).map((item, index) => (
-              <p key={`${item.date}-${index}`}>
-                {item.action} — {item.department} —{" "}
-                {item.date ? new Date(item.date).toLocaleString() : ""}
-              </p>
-            ))}
+
+            {Array.isArray(selectedRecord.history) &&
+            selectedRecord.history.length > 0 ? (
+              selectedRecord.history.map((item, index) => (
+                <p key={`${item.date || "history"}-${index}`}>
+                  {item.action || "Update"} — {item.department || "Department"}{" "}
+                  —{" "}
+                  {item.date
+                    ? new Date(item.date).toLocaleString()
+                    : "Date unavailable"}
+                </p>
+              ))
+            ) : (
+              <p>No record history available.</p>
+            )}
           </div>
         </div>
       )}

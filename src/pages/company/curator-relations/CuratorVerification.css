@@ -532,3 +532,51 @@
     width: 100%;
   }
 }
+
+/* ACCESSIBILITY AND RESPONSIVE MODAL IMPROVEMENTS */
+
+.cv-workspace {
+  min-width: 0;
+}
+
+.cv-table-wrap {
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cv-modal-overlay {
+  overscroll-behavior: contain;
+}
+
+.cv-modal {
+  max-height: min(90vh, 900px);
+  max-height: min(90dvh, 900px);
+  overscroll-behavior: contain;
+}
+
+.cv-modal textarea {
+  box-sizing: border-box;
+  color: #333;
+  line-height: 1.6;
+}
+
+.cv-modal button:focus-visible,
+.cv-review-button:focus-visible,
+.cv-toolbar input:focus-visible,
+.cv-toolbar select:focus-visible,
+.cv-modal textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.cv-modal-heading h2,
+.cv-previous-note p {
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-review-button {
+    transition: none;
+  }
+}

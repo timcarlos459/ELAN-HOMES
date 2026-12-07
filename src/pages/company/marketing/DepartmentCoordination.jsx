@@ -31,6 +31,14 @@ const RECORD_TYPES = [
   "General Coordination",
 ];
 
+const emptyForm = {
+  recipient: "",
+  recordType: "Marketing Campaign",
+  title: "",
+  relatedReference: "",
+  description: "",
+};
+
 const formatDate = (value) => {
   if (!value) return "Date unavailable";
 
@@ -49,30 +57,67 @@ const formatDate = (value) => {
   });
 };
 
+function safeReadRecords() {
+  try {
+    const result = readSharedRecords(DEPARTMENT_NAME);
+
+    if (!Array.isArray(result)) {
+      return { records: [], error: true };
+    }
+
+    const validRecords = result.filter(
+      (record) =>
+        record &&
+        typeof record === "object" &&
+        record.id != null &&
+        typeof record.fromDepartment === "string" &&
+        Array.isArray(record.sharedWith),
+    );
+
+    return {
+      records: validRecords,
+      error: false,
+    };
+  } catch {
+    return {
+      records: [],
+      error: true,
+    };
+  }
+}
+
 export default function DepartmentCoordination() {
-  const [records, setRecords] = useState(() =>
-    readSharedRecords(DEPARTMENT_NAME),
-  );
+  const [initialData] = useState(() => safeReadRecords());
 
-  const [formData, setFormData] = useState({
-    recipient: "",
-    recordType: "Marketing Campaign",
-    title: "",
-    relatedReference: "",
-    description: "",
-  });
+  const [records, setRecords] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
 
+  const [formData, setFormData] = useState(emptyForm);
   const [filter, setFilter] = useState("all");
   const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
     const refreshRecords = () => {
-      setRecords(readSharedRecords(DEPARTMENT_NAME));
+      const result = safeReadRecords();
+
+      setRecords(result.records);
+      setStorageError(result.error);
     };
 
-    const unsubscribe = subscribeToSharedRecords(refreshRecords);
+    let unsubscribe;
 
-    return unsubscribe;
+    try {
+      unsubscribe = subscribeToSharedRecords(refreshRecords);
+    } catch {
+      Promise.resolve().then(() => setStorageError(true));
+    }
+
+    return () => {
+      if (typeof unsubscribe === "function") {
+        unsubscribe();
+      }
+    };
   }, []);
 
   const outgoingRecords = records.filter(
@@ -82,7 +127,6 @@ export default function DepartmentCoordination() {
   const incomingRecords = records.filter(
     (record) =>
       record.fromDepartment !== DEPARTMENT_NAME &&
-      Array.isArray(record.sharedWith) &&
       record.sharedWith.includes(DEPARTMENT_NAME),
   );
 
@@ -98,53 +142,119 @@ export default function DepartmentCoordination() {
       ...previous,
       [field]: value,
     }));
+
+    setFeedback(null);
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    if (!formData.recipient) {
-      alert("Please select a receiving department.");
+    if (storageError) {
+      setFeedback({
+        type: "error",
+        message:
+          "Shared records could not be read. Please resolve the storage issue before sharing information.",
+      });
       return;
     }
 
-    if (!formData.title.trim() || !formData.description.trim()) {
-      alert("Please complete the record title and description.");
+    const recipient = formData.recipient;
+    const recordType = formData.recordType;
+    const title = formData.title.trim();
+    const relatedReference = formData.relatedReference.trim();
+    const description = formData.description.trim();
+
+    if (!DEPARTMENTS.includes(recipient)) {
+      setFeedback({
+        type: "error",
+        message: "Please select a valid receiving department.",
+      });
+      return;
+    }
+
+    if (!RECORD_TYPES.includes(recordType)) {
+      setFeedback({
+        type: "error",
+        message: "Please select a valid record type.",
+      });
+      return;
+    }
+
+    if (!title || !description) {
+      setFeedback({
+        type: "error",
+        message: "Please complete the record title and description.",
+      });
+      return;
+    }
+
+    if (title.length > 150) {
+      setFeedback({
+        type: "error",
+        message: "The record title must not exceed 150 characters.",
+      });
+      return;
+    }
+
+    if (relatedReference.length > 120) {
+      setFeedback({
+        type: "error",
+        message: "The related reference must not exceed 120 characters.",
+      });
+      return;
+    }
+
+    if (description.length > 3000) {
+      setFeedback({
+        type: "error",
+        message: "The description must not exceed 3,000 characters.",
+      });
       return;
     }
 
     setSubmitting(true);
+    setFeedback(null);
 
     try {
       createSharedRecord({
         fromDepartment: DEPARTMENT_NAME,
-        sharedWith: [formData.recipient],
-        recordType: formData.recordType,
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        relatedReference: formData.relatedReference.trim(),
+        sharedWith: [recipient],
+        recordType,
+        title,
+        description,
+        relatedReference,
         sharedData: {
           originatingDepartment: DEPARTMENT_NAME,
-          intendedRecipient: formData.recipient,
+          intendedRecipient: recipient,
         },
       });
 
-      setFormData({
-        recipient: "",
-        recordType: "Marketing Campaign",
-        title: "",
-        relatedReference: "",
-        description: "",
+      const result = safeReadRecords();
+
+      if (result.error) {
+        setStorageError(true);
+        setFeedback({
+          type: "error",
+          message:
+            "The communication was submitted, but the updated records could not be reloaded. Please refresh before making another submission.",
+        });
+        return;
+      }
+
+      setRecords(result.records);
+      setFormData(emptyForm);
+
+      setFeedback({
+        type: "success",
+        message: `Information shared with ${recipient} successfully.`,
       });
-
-      setRecords(readSharedRecords(DEPARTMENT_NAME));
-
-      alert("Information shared successfully.");
     } catch (error) {
-      alert(
-        error.message ||
+      setFeedback({
+        type: "error",
+        message:
+          error?.message ||
           "The information could not be shared. Please try again.",
-      );
+      });
     } finally {
       setSubmitting(false);
     }
@@ -166,12 +276,28 @@ export default function DepartmentCoordination() {
       <div className="mcoord-notice">
         <strong>Controlled internal information sharing</strong>
         <p>
-          Marketing can only access records deliberately shared with this
-          department or created by Marketing for another department. Sharing a
-          record does not grant access to the receiving department's private
-          records.
+          Marketing can access records deliberately shared with this department
+          or created by Marketing for another department. Sharing a record does
+          not grant access to the receiving department's private records. Only
+          include information authorised for the selected recipient.
         </p>
       </div>
+
+      {storageError && (
+        <div className="mcoord-feedback mcoord-error" role="alert">
+          Shared records could not be read from browser storage. Existing
+          information has been protected from being overwritten.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`mcoord-feedback mcoord-${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          {feedback.message}
+        </div>
+      )}
 
       <div className="mcoord-stats">
         <article>
@@ -203,6 +329,7 @@ export default function DepartmentCoordination() {
               value={formData.recipient}
               onChange={(event) => updateField("recipient", event.target.value)}
               required
+              disabled={submitting || storageError}
             >
               <option value="">Select department</option>
 
@@ -221,6 +348,7 @@ export default function DepartmentCoordination() {
               onChange={(event) =>
                 updateField("recordType", event.target.value)
               }
+              disabled={submitting || storageError}
             >
               {RECORD_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -237,7 +365,9 @@ export default function DepartmentCoordination() {
               value={formData.title}
               onChange={(event) => updateField("title", event.target.value)}
               placeholder="Enter a clear communication title"
+              maxLength={150}
               required
+              disabled={submitting || storageError}
             />
           </label>
 
@@ -250,25 +380,29 @@ export default function DepartmentCoordination() {
                 updateField("relatedReference", event.target.value)
               }
               placeholder="Campaign ID, property reference or request number"
+              maxLength={120}
+              disabled={submitting || storageError}
             />
           </label>
 
           <label className="mcoord-full-width">
             Information to Share *
             <textarea
-              rows="5"
+              rows={5}
               value={formData.description}
               onChange={(event) =>
                 updateField("description", event.target.value)
               }
               placeholder="Describe the information or action required. Include only information authorised for sharing."
+              maxLength={3000}
               required
+              disabled={submitting || storageError}
             />
           </label>
         </div>
 
         <div className="mcoord-form-actions">
-          <button type="submit" disabled={submitting}>
+          <button type="submit" disabled={submitting || storageError}>
             {submitting ? "SHARING..." : "SHARE WITH DEPARTMENT"}
           </button>
         </div>
@@ -280,10 +414,11 @@ export default function DepartmentCoordination() {
           <h2>Department Communications</h2>
         </div>
 
-        <div className="mcoord-filters">
+        <div className="mcoord-filters" aria-label="Filter communications">
           <button
             type="button"
             className={filter === "all" ? "active" : ""}
+            aria-pressed={filter === "all"}
             onClick={() => setFilter("all")}
           >
             All Records
@@ -292,6 +427,7 @@ export default function DepartmentCoordination() {
           <button
             type="button"
             className={filter === "incoming" ? "active" : ""}
+            aria-pressed={filter === "incoming"}
             onClick={() => setFilter("incoming")}
           >
             Received
@@ -300,6 +436,7 @@ export default function DepartmentCoordination() {
           <button
             type="button"
             className={filter === "outgoing" ? "active" : ""}
+            aria-pressed={filter === "outgoing"}
             onClick={() => setFilter("outgoing")}
           >
             Shared by Marketing
@@ -323,7 +460,7 @@ export default function DepartmentCoordination() {
                         {record.recordType || "Department Communication"}
                       </span>
 
-                      <h3>{record.title}</h3>
+                      <h3>{record.title || "Untitled communication"}</h3>
                     </div>
 
                     <span
@@ -344,7 +481,7 @@ export default function DepartmentCoordination() {
                     <div>
                       <span>Shared With</span>
                       <strong>
-                        {Array.isArray(record.sharedWith)
+                        {record.sharedWith.length > 0
                           ? record.sharedWith.join(", ")
                           : "Not specified"}
                       </strong>
@@ -365,7 +502,9 @@ export default function DepartmentCoordination() {
                     </div>
                   </div>
 
-                  <p className="mcoord-description">{record.description}</p>
+                  <p className="mcoord-description">
+                    {record.description || "No description provided."}
+                  </p>
 
                   <div className="mcoord-record-footer">
                     <span>Record status: {record.status || "Shared"}</span>

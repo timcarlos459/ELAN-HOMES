@@ -7,6 +7,7 @@
   flex-direction: column;
   gap: 24px;
   width: 100%;
+  min-width: 0;
 }
 
 .ca-heading > div > span,
@@ -41,6 +42,7 @@
 }
 
 .ca-stats article {
+  min-width: 0;
   padding: 20px;
   border: 1px solid #e9e4da;
   border-radius: 9px;
@@ -117,16 +119,20 @@
   font-size: 12px;
 }
 
-.ca-toolbar input:focus,
-.ca-toolbar select:focus {
+.ca-toolbar input:focus-visible,
+.ca-toolbar select:focus-visible {
   border-color: #b99a62;
+  outline: 2px solid rgba(185, 154, 98, 0.25);
+  outline-offset: 2px;
 }
 
 /* TABLE */
 
 .ca-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ca-table {
@@ -208,6 +214,7 @@
 /* REVIEW BUTTON */
 
 .ca-review-button {
+  min-height: 36px;
   padding: 8px 12px;
   border: 1px solid #b99a62;
   border-radius: 5px;
@@ -216,12 +223,21 @@
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .ca-review-button:hover {
   background: #b99a62;
   color: #111;
+}
+
+.ca-review-button:focus-visible,
+.ca-modal-heading > button:focus-visible,
+.ca-modal-actions button:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
 }
 
 /* EMPTY STATE */
@@ -274,8 +290,9 @@
 .ca-review-modal {
   width: 100%;
   max-width: 580px;
-  max-height: 90vh;
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 27px;
   border-radius: 10px;
   background: #fff;
@@ -307,8 +324,9 @@
 }
 
 .ca-modal-heading > button {
-  width: 32px;
-  height: 32px;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 50%;
   background: #f2efe9;
@@ -355,6 +373,7 @@
 }
 
 .ca-review-modal textarea {
+  display: block;
   width: 100%;
   min-height: 105px;
   padding: 12px;
@@ -366,14 +385,17 @@
   font-size: 12px;
 }
 
-.ca-review-modal textarea:focus {
+.ca-review-modal textarea:focus-visible {
   border-color: #b99a62;
+  outline: 2px solid rgba(185, 154, 98, 0.2);
+  outline-offset: 2px;
 }
 
 .ca-feedback {
   margin: 10px 0 0;
   color: #a04c4c;
   font-size: 11px;
+  line-height: 1.6;
 }
 
 /* DECISION BUTTONS */
@@ -405,6 +427,11 @@
   border: 1px solid #b99a62;
   background: #b99a62;
   color: #111;
+}
+
+.ca-modal-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .ca-modal-notice {
@@ -464,5 +491,13 @@
 
   .ca-modal-actions button {
     width: 100%;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .ca-review-button {
+    transition: none;
   }
 }

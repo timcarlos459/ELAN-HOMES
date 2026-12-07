@@ -2,13 +2,21 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+  min-width: 0;
   color: #29251f;
+}
+
+.crb-workspace *,
+.crb-workspace *::before,
+.crb-workspace *::after {
+  box-sizing: border-box;
 }
 
 .crb-heading h2 {
   margin: 0 0 8px;
   font-size: 25px;
   color: #29251f;
+  overflow-wrap: anywhere;
 }
 
 .crb-heading p {
@@ -47,6 +55,7 @@
 }
 
 .crb-stat-card {
+  min-width: 0;
   padding: 20px;
   background: #fff;
   border: 1px solid #eae5dc;
@@ -69,6 +78,7 @@
 }
 
 .crb-panel {
+  min-width: 0;
   padding: 22px;
   background: #fff;
   border: 1px solid #eae5dc;
@@ -88,9 +98,11 @@
   margin: 0;
   color: #302b24;
   font-size: 17px;
+  overflow-wrap: anywhere;
 }
 
 .crb-panel-heading > span {
+  flex-shrink: 0;
   color: #a48650;
   font-size: 15px;
   font-weight: 700;
@@ -130,6 +142,7 @@
   color: #81796d;
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .crb-form {
@@ -142,6 +155,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   color: #514b41;
   font-size: 13px;
   font-weight: 600;
@@ -150,8 +164,9 @@
 .crb-form input,
 .crb-form select,
 .crb-form textarea {
+  display: block;
   width: 100%;
-  box-sizing: border-box;
+  min-width: 0;
   padding: 12px 13px;
   border: 1px solid #ded8ce;
   border-radius: 7px;
@@ -165,6 +180,7 @@
 .crb-form textarea {
   resize: vertical;
   min-height: 110px;
+  line-height: 1.6;
 }
 
 .crb-form input:focus,
@@ -172,6 +188,14 @@
 .crb-form textarea:focus {
   border-color: #b99a62;
   box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
+}
+
+.crb-form input:disabled,
+.crb-form select:disabled,
+.crb-form textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  background: #f7f5f1;
 }
 
 .crb-full-width {
@@ -185,6 +209,7 @@
 }
 
 .crb-primary-btn {
+  min-height: 43px;
   padding: 12px 20px;
   border: 1px solid #b99a62;
   border-radius: 7px;
@@ -193,12 +218,20 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease;
 }
 
-.crb-primary-btn:hover {
+.crb-primary-btn:hover:not(:disabled) {
   background: #a48650;
   border-color: #a48650;
+}
+
+.crb-primary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .crb-success,
@@ -208,6 +241,7 @@
   border-radius: 7px;
   font-size: 13px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .crb-success {
@@ -224,7 +258,10 @@
 
 .crb-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .crb-table {
@@ -251,6 +288,7 @@
 
 .crb-table td {
   color: #514b41;
+  overflow-wrap: anywhere;
 }
 
 .crb-status {
@@ -279,13 +317,32 @@
   color: #956b25;
 }
 
+/* Keyboard accessibility */
+.crb-workspace button:focus-visible,
+.crb-workspace input:focus-visible,
+.crb-workspace select:focus-visible,
+.crb-workspace textarea:focus-visible {
+  outline: 2px solid #a48650;
+  outline-offset: 3px;
+}
+
+/* Tablet */
 @media (max-width: 1050px) {
   .crb-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+/* Mobile */
 @media (max-width: 650px) {
+  .crb-workspace {
+    gap: 17px;
+  }
+
+  .crb-heading h2 {
+    font-size: 22px;
+  }
+
   .crb-form {
     grid-template-columns: 1fr;
   }
@@ -298,12 +355,20 @@
     padding: 17px;
   }
 
+  .crb-notice {
+    padding: 15px;
+  }
+
   .crb-form-actions {
     justify-content: stretch;
   }
 
   .crb-primary-btn {
     width: 100%;
+  }
+
+  .crb-panel-heading {
+    align-items: flex-start;
   }
 }
 
@@ -312,7 +377,27 @@
     grid-template-columns: 1fr;
   }
 
+  .crb-stat-card {
+    padding: 17px;
+  }
+
   .crb-progress-labels {
     flex-direction: column;
+  }
+
+  .crb-panel {
+    padding: 14px;
+  }
+
+  .crb-panel-heading {
+    flex-wrap: wrap;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .crb-progress-fill,
+  .crb-primary-btn {
+    transition: none;
   }
 }

@@ -52,6 +52,7 @@ const getCustomerName = (record) =>
   record?.customerName ||
   record?.name ||
   record?.fullName ||
+  record?.customer?.fullName ||
   record?.customer?.name ||
   "Customer name unavailable";
 
@@ -74,11 +75,28 @@ const getRequestTime = (record) =>
   record?.viewingTime ||
   "";
 
-const getViewingStatus = (record) =>
-  record?.viewingStatus ||
-  record?.viewingDetails?.status ||
-  record?.status ||
-  "pending";
+// VIEWING STATUS IS SEPARATE FROM GENERAL ENQUIRY STATUS
+const getViewingStatus = (record) => {
+  const viewingStatus = record?.viewingStatus || record?.viewingDetails?.status;
+
+  if (viewingStatus) {
+    return String(viewingStatus).toLowerCase();
+  }
+
+  // Support older records that stored viewing decisions
+  // in the general status field.
+  const legacyStatus = String(record?.status || "").toLowerCase();
+
+  if (
+    ["confirmed", "viewing_confirmed", "rescheduled", "declined"].includes(
+      legacyStatus,
+    )
+  ) {
+    return legacyStatus;
+  }
+
+  return "pending";
+};
 
 const formatStatus = (status) =>
   String(status || "pending")
@@ -99,6 +117,17 @@ const formatDate = (date) => {
   });
 };
 
+// USE THE USER'S LOCAL CALENDAR DATE
+const getLocalDateString = () => {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
 const formatMoney = (amount, currency = "KES") => {
   if (amount === null || amount === undefined || amount === "") {
     return "Not yet determined";
@@ -106,7 +135,9 @@ const formatMoney = (amount, currency = "KES") => {
 
   const numericAmount = Number(amount);
 
-  if (!Number.isFinite(numericAmount)) return String(amount);
+  if (!Number.isFinite(numericAmount)) {
+    return String(amount);
+  }
 
   try {
     return new Intl.NumberFormat("en-KE", {
@@ -121,25 +152,32 @@ const formatMoney = (amount, currency = "KES") => {
 
 function ViewingRequests() {
   const [enquiries, setEnquiries] = useState(() => readEnquiries());
+
   const [activeFilter, setActiveFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
+
   const [editingId, setEditingId] = useState(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [departmentNotes, setDepartmentNotes] = useState("");
-  const [message, setMessage] = useState("");
 
+  const [message, setMessage] = useState("");
+  const [processingId, setProcessingId] = useState("");
+
+  // REFRESH REQUESTS WHEN OTHER WORKSPACES UPDATE THEM
   useEffect(() => {
     const refreshRequests = () => {
       setEnquiries(readEnquiries());
     };
 
     window.addEventListener("elanEnquiriesUpdated", refreshRequests);
+
     window.addEventListener("storage", refreshRequests);
 
     return () => {
       window.removeEventListener("elanEnquiriesUpdated", refreshRequests);
+
       window.removeEventListener("storage", refreshRequests);
     };
   }, []);
@@ -149,6 +187,7 @@ function ViewingRequests() {
     [enquiries],
   );
 
+  // FILTER REQUESTS
   const filteredRequests = useMemo(() => {
     return viewingRequests.filter((record) => {
       const requestType = getRequestTypeValue(record);
@@ -158,7 +197,7 @@ function ViewingRequests() {
         (activeFilter === "property" && requestType === "property_viewing") ||
         (activeFilter === "land" && requestType === "land_viewing");
 
-      const currentStatus = String(getViewingStatus(record)).toLowerCase();
+      const currentStatus = getViewingStatus(record);
 
       const statusMatches =
         statusFilter === "all" || currentStatus === statusFilter;
@@ -187,89 +226,151 @@ function ViewingRequests() {
     });
   }, [viewingRequests, activeFilter, statusFilter, searchTerm]);
 
-  const pendingCount = viewingRequests.filter((record) => {
-    const status = String(getViewingStatus(record)).toLowerCase();
-
-    return ["pending", "requested", "awaiting_review"].includes(status);
-  }).length;
-
-  const confirmedCount = viewingRequests.filter((record) => {
-    const status = String(getViewingStatus(record)).toLowerCase();
-
-    return ["confirmed", "viewing_confirmed"].includes(status);
-  }).length;
-
-  const rescheduledCount = viewingRequests.filter(
-    (record) =>
-      String(getViewingStatus(record)).toLowerCase() === "rescheduled",
+  // REQUEST STATISTICS
+  const pendingCount = viewingRequests.filter((record) =>
+    [
+      "pending",
+      "requested",
+      "awaiting_review",
+      "awaiting_confirmation",
+    ].includes(getViewingStatus(record)),
   ).length;
 
+  const confirmedCount = viewingRequests.filter((record) =>
+    ["confirmed", "viewing_confirmed"].includes(getViewingStatus(record)),
+  ).length;
+
+  const rescheduledCount = viewingRequests.filter(
+    (record) => getViewingStatus(record) === "rescheduled",
+  ).length;
+
+  const declinedCount = viewingRequests.filter(
+    (record) => getViewingStatus(record) === "declined",
+  ).length;
+
+  // UPDATE VIEWING FIELDS WITHOUT CHANGING ENQUIRY STATUS
   const updateRequest = (id, changes) => {
-    const currentRecords = readEnquiries();
+    try {
+      const currentRecords = readEnquiries();
 
-    const updatedRecords = currentRecords.map((record) =>
-      String(record.id) === String(id)
-        ? {
-            ...record,
-            ...changes,
-            updatedAt: new Date().toISOString(),
-          }
-        : record,
-    );
+      const recordExists = currentRecords.some(
+        (record) => String(record.id) === String(id),
+      );
 
-    saveEnquiries(updatedRecords);
-    setEnquiries(updatedRecords);
+      if (!recordExists) {
+        throw new Error(
+          "The viewing request could not be found. Refresh the page and try again.",
+        );
+      }
+
+      const updatedRecords = currentRecords.map((record) =>
+        String(record.id) === String(id)
+          ? {
+              ...record,
+              ...changes,
+              updatedAt: new Date().toISOString(),
+            }
+          : record,
+      );
+
+      saveEnquiries(updatedRecords);
+      setEnquiries(updatedRecords);
+
+      return true;
+    } catch (error) {
+      console.error("Could not update viewing request:", error);
+
+      setMessage(error.message || "Could not update the viewing request.");
+
+      return false;
+    }
   };
 
+  // CONFIRM VIEWING
   const handleConfirm = (record) => {
+    const id = String(record.id);
+
+    if (!id || id === "undefined") {
+      setMessage("This viewing request has no valid ID.");
+      return;
+    }
+
+    if (!getRequestDate(record) || !getRequestTime(record)) {
+      setMessage(
+        "A viewing date and time must be available before confirming.",
+      );
+      return;
+    }
+
+    setProcessingId(id);
+    setMessage("");
+
     const confirmedAt = new Date().toISOString();
 
-    updateRequest(record.id, {
-      status: "confirmed",
+    const updated = updateRequest(record.id, {
       viewingStatus: "confirmed",
+
       viewingDetails: {
         ...record.viewingDetails,
         preferredDate: getRequestDate(record),
         preferredTime: getRequestTime(record),
         status: "confirmed",
       },
+
       decisionAt: confirmedAt,
       reviewedAt: confirmedAt,
       reviewedBy: "Property & Accommodation Department",
       departmentNote: departmentNotes.trim(),
     });
 
-    setDepartmentNotes("");
-    setMessage("Viewing request confirmed.");
+    if (updated) {
+      setDepartmentNotes("");
+      setMessage("Viewing request confirmed.");
+    }
+
+    setProcessingId("");
   };
 
+  // DECLINE VIEWING
   const handleDecline = (record) => {
-    const declinedAt = new Date().toISOString();
-
     const reason = window.prompt(
       "Enter a reason for declining this viewing request (optional):",
     );
 
     if (reason === null) return;
 
-    updateRequest(record.id, {
-      status: "declined",
+    const id = String(record.id);
+
+    setProcessingId(id);
+    setMessage("");
+
+    const declinedAt = new Date().toISOString();
+
+    const updated = updateRequest(record.id, {
       viewingStatus: "declined",
+
       viewingDetails: {
         ...record.viewingDetails,
         preferredDate: getRequestDate(record),
         preferredTime: getRequestTime(record),
         status: "declined",
       },
+
       decisionAt: declinedAt,
       reviewedAt: declinedAt,
       reviewedBy: "Property & Accommodation Department",
       departmentNote: reason.trim(),
     });
 
-    setMessage("Viewing request declined.");
+    if (updated) {
+      setDepartmentNotes("");
+      setMessage("Viewing request declined.");
+    }
+
+    setProcessingId("");
   };
 
+  // OPEN RESCHEDULE FORM
   const openReschedule = (record) => {
     setEditingId(record.id);
     setRescheduleDate(getRequestDate(record));
@@ -278,38 +379,55 @@ function ViewingRequests() {
     setMessage("");
   };
 
+  // RESCHEDULE VIEWING
   const handleReschedule = (record) => {
     if (!rescheduleDate || !rescheduleTime) {
       setMessage("Please select a new viewing date and time.");
       return;
     }
 
+    if (rescheduleDate < getLocalDateString()) {
+      setMessage("The viewing date cannot be in the past.");
+      return;
+    }
+
+    const id = String(record.id);
+
+    setProcessingId(id);
+    setMessage("");
+
     const rescheduledAt = new Date().toISOString();
 
-    updateRequest(record.id, {
+    const updated = updateRequest(record.id, {
       preferredDate: rescheduleDate,
       preferredTime: rescheduleTime,
       viewingDate: rescheduleDate,
       viewingTime: rescheduleTime,
-      status: "rescheduled",
+
       viewingStatus: "rescheduled",
+
       viewingDetails: {
         ...record.viewingDetails,
         preferredDate: rescheduleDate,
         preferredTime: rescheduleTime,
         status: "rescheduled",
       },
+
       decisionAt: rescheduledAt,
       reviewedAt: rescheduledAt,
       reviewedBy: "Property & Accommodation Department",
       departmentNote: departmentNotes.trim(),
     });
 
-    setEditingId(null);
-    setRescheduleDate("");
-    setRescheduleTime("");
-    setDepartmentNotes("");
-    setMessage("Viewing request rescheduled.");
+    if (updated) {
+      setEditingId(null);
+      setRescheduleDate("");
+      setRescheduleTime("");
+      setDepartmentNotes("");
+      setMessage("Viewing request rescheduled.");
+    }
+
+    setProcessingId("");
   };
 
   const closeReschedule = () => {
@@ -319,24 +437,34 @@ function ViewingRequests() {
     setDepartmentNotes("");
   };
 
+  // PAYMENT INFORMATION IS READ-ONLY IN THIS WORKSPACE
   const getPaymentStatus = (record) => {
-    if (record.paid === true || record.paymentStatus === "paid") {
+    if (
+      record.paid === true ||
+      String(record.paymentStatus || "").toLowerCase() === "paid"
+    ) {
       return "Paid";
     }
 
-    if (record.paymentStatus === "pending") {
+    const status = String(record.paymentStatus || "").toLowerCase();
+
+    if (status === "pending" || status === "unpaid") {
       return "Payment Pending";
     }
 
-    if (record.paymentStatus === "failed") {
+    if (status === "failed") {
       return "Payment Failed";
     }
 
-    if (record.paymentStatus === "not_due") {
+    if (status === "not_due") {
       return "Not Yet Due";
     }
 
-    return formatStatus(record.paymentStatus || "Not Recorded");
+    if (status === "awaiting_payment") {
+      return "Awaiting Payment";
+    }
+
+    return formatStatus(status || "Not Recorded");
   };
 
   return (
@@ -372,6 +500,7 @@ function ViewingRequests() {
         </div>
       )}
 
+      {/* VIEWING STATISTICS */}
       <div className="vr-stat-grid">
         <div className="vr-stat-card">
           <span>Total Requests</span>
@@ -392,8 +521,14 @@ function ViewingRequests() {
           <span>Rescheduled</span>
           <strong>{rescheduledCount}</strong>
         </div>
+
+        <div className="vr-stat-card">
+          <span>Declined</span>
+          <strong>{declinedCount}</strong>
+        </div>
       </div>
 
+      {/* FILTERS */}
       <div className="vr-toolbar">
         <div className="vr-tabs">
           <button
@@ -433,9 +568,10 @@ function ViewingRequests() {
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
-            <option value="all">All statuses</option>
+            <option value="all">All viewing statuses</option>
             <option value="pending">Pending</option>
             <option value="requested">Requested</option>
+            <option value="awaiting_review">Awaiting Review</option>
             <option value="confirmed">Confirmed</option>
             <option value="rescheduled">Rescheduled</option>
             <option value="declined">Declined</option>
@@ -462,9 +598,13 @@ function ViewingRequests() {
       ) : (
         <div className="vr-request-list">
           {filteredRequests.map((record) => {
-            const status = String(getViewingStatus(record)).toLowerCase();
+            const status = getViewingStatus(record);
 
             const isEditing = String(editingId) === String(record.id);
+
+            const isProcessing = processingId === String(record.id);
+
+            const canManage = !["declined"].includes(status);
 
             return (
               <article className="vr-request-card" key={record.id}>
@@ -490,6 +630,7 @@ function ViewingRequests() {
                   </span>
                 </div>
 
+                {/* CUSTOMER AND VIEWING DETAILS */}
                 <div className="vr-card-details">
                   <div>
                     <span>Customer</span>
@@ -530,6 +671,7 @@ function ViewingRequests() {
                   </div>
                 </div>
 
+                {/* FINANCE INFORMATION */}
                 <div className="vr-finance-details">
                   <div>
                     <span>Viewing Fee</span>
@@ -570,6 +712,7 @@ function ViewingRequests() {
                   </div>
                 )}
 
+                {/* RESCHEDULE FORM */}
                 {isEditing ? (
                   <div className="vr-reschedule-form">
                     <h4>Reschedule Viewing</h4>
@@ -583,7 +726,7 @@ function ViewingRequests() {
                           onChange={(event) =>
                             setRescheduleDate(event.target.value)
                           }
-                          min={new Date().toISOString().split("T")[0]}
+                          min={getLocalDateString()}
                         />
                       </label>
 
@@ -615,15 +758,17 @@ function ViewingRequests() {
                       <button
                         type="button"
                         className="vr-primary-button"
+                        disabled={isProcessing}
                         onClick={() => handleReschedule(record)}
                       >
-                        Save New Schedule
+                        {isProcessing ? "Saving..." : "Save New Schedule"}
                       </button>
 
                       <button
                         type="button"
                         className="vr-secondary-button"
                         onClick={closeReschedule}
+                        disabled={isProcessing}
                       >
                         Cancel
                       </button>
@@ -636,22 +781,26 @@ function ViewingRequests() {
                     </div>
 
                     <div className="vr-actions">
-                      {!["confirmed", "viewing_confirmed"].includes(status) &&
-                        status !== "declined" && (
+                      {canManage &&
+                        !["confirmed", "viewing_confirmed"].includes(
+                          status,
+                        ) && (
                           <button
                             type="button"
                             className="vr-primary-button"
+                            disabled={isProcessing}
                             onClick={() => handleConfirm(record)}
                           >
-                            Confirm Viewing
+                            {isProcessing ? "Updating..." : "Confirm Viewing"}
                           </button>
                         )}
 
-                      {status !== "declined" && (
+                      {canManage && (
                         <>
                           <button
                             type="button"
                             className="vr-secondary-button"
+                            disabled={isProcessing}
                             onClick={() => openReschedule(record)}
                           >
                             Reschedule
@@ -660,6 +809,7 @@ function ViewingRequests() {
                           <button
                             type="button"
                             className="vr-danger-button"
+                            disabled={isProcessing}
                             onClick={() => handleDecline(record)}
                           >
                             Decline
@@ -679,6 +829,12 @@ function ViewingRequests() {
         <strong>Finance record protection:</strong> Confirming, rescheduling or
         declining a viewing does not mark an invoice as paid or change its
         payment status. Finance remains responsible for payment reconciliation.
+        <br />
+        <br />
+        <strong>Scheduling note:</strong> This frontend workspace records
+        appointment decisions but does not yet verify conflicts against other
+        viewing appointments. Authoritative availability checks and appointment
+        coordination will be connected through the backend.
       </div>
     </div>
   );

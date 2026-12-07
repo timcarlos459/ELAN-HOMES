@@ -39,52 +39,79 @@ function HumanResources() {
   useEffect(() => {
     const handleNavigate = (event) => {
       const section = event.detail?.section;
-      const validSections = sections.map((item) => item.id);
 
-      if (validSections.includes(section)) {
+      if (sections.some((item) => item.id === section)) {
         setActiveSection(section);
+        setSidebarOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
         setSidebarOpen(false);
       }
     };
 
     window.addEventListener("elanHumanResourcesNavigate", handleNavigate);
 
+    window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       window.removeEventListener("elanHumanResourcesNavigate", handleNavigate);
+
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
   const activeItem =
     sections.find((section) => section.id === activeSection) || sections[0];
 
+  const handleSectionChange = (sectionId) => {
+    setActiveSection(sectionId);
+    setSidebarOpen(false);
+  };
+
   const renderSection = () => {
     switch (activeSection) {
       case "overview":
         return <Overview />;
+
       case "employees":
         return <EmployeeDirectory />;
+
       case "recruitment":
         return <Recruitment />;
+
       case "onboarding":
         return <EmployeeOnboarding />;
+
       case "attendance":
         return <AttendanceLeave />;
+
       case "performance":
         return <PerformanceDevelopment />;
+
       case "relations":
         return <EmployeeRelations />;
+
       case "training":
         return <TrainingDevelopment />;
+
       case "records":
         return <StaffRecords />;
+
       case "exit":
         return <EmployeeExit />;
+
       case "coordination":
         return <DepartmentCoordination />;
+
       case "budget":
         return <DepartmentBudget />;
+
       case "expenditure":
         return <WeeklyExpenditure />;
+
       default:
         return <Overview />;
     }
@@ -97,11 +124,16 @@ function HumanResources() {
           type="button"
           className="hr-sidebar-overlay"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
+          aria-label="Close navigation menu"
+          tabIndex={-1}
         />
       )}
 
-      <aside className={`hr-sidebar ${sidebarOpen ? "hr-sidebar-open" : ""}`}>
+      <aside
+        id="hr-sidebar"
+        className={`hr-sidebar ${sidebarOpen ? "hr-sidebar-open" : ""}`}
+        aria-label="Human Resources department navigation"
+      >
         <div className="hr-brand">
           <span className="hr-brand-name">ÉLAN</span>
           <span className="hr-brand-subtitle">H O M E S</span>
@@ -112,27 +144,32 @@ function HumanResources() {
           <h2>Human Resources</h2>
         </div>
 
-        <nav className="hr-navigation">
-          {sections.map((section) => (
-            <button
-              type="button"
-              key={section.id}
-              className={`hr-nav-item ${
-                activeSection === section.id ? "active" : ""
-              }`}
-              onClick={() => {
-                setActiveSection(section.id);
-                setSidebarOpen(false);
-              }}
-            >
-              <span className="hr-nav-icon">{section.icon}</span>
-              <span>{section.label}</span>
-            </button>
-          ))}
+        <nav className="hr-navigation" aria-label="HR workspace sections">
+          {sections.map((section) => {
+            const isActive = activeSection === section.id;
+
+            return (
+              <button
+                type="button"
+                key={section.id}
+                className={`hr-nav-item ${isActive ? "active" : ""}`}
+                onClick={() => handleSectionChange(section.id)}
+                aria-current={isActive ? "page" : undefined}
+                aria-controls="hr-active-content"
+              >
+                <span className="hr-nav-icon" aria-hidden="true">
+                  {section.icon}
+                </span>
+
+                <span>{section.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="hr-sidebar-footer">
           <Link to="/company/dashboard">← Company Dashboard</Link>
+
           <small>ÉLAN HOMES · Human Resources</small>
         </div>
       </aside>
@@ -143,26 +180,38 @@ function HumanResources() {
             type="button"
             className="hr-menu-toggle"
             onClick={() => setSidebarOpen((previous) => !previous)}
-            aria-label="Toggle department navigation"
+            aria-label={
+              sidebarOpen
+                ? "Close department navigation"
+                : "Open department navigation"
+            }
+            aria-expanded={sidebarOpen}
+            aria-controls="hr-sidebar"
           >
             ☰
           </button>
 
-          <div className="hr-breadcrumb">
+          <div className="hr-breadcrumb" aria-label="Breadcrumb">
             <span>Company</span>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>Human Resources</strong>
-            <span>/</span>
-            <strong>{activeItem.label}</strong>
+            <span aria-hidden="true">/</span>
+            <strong aria-current="page">{activeItem.label}</strong>
           </div>
 
           <div className="hr-user-label">
-            <span className="hr-user-indicator" />
+            <span className="hr-user-indicator" aria-hidden="true" />
             <span>Department Workspace</span>
           </div>
         </header>
 
-        <section className="hr-content">{renderSection()}</section>
+        <section
+          className="hr-content"
+          id="hr-active-content"
+          aria-label={`${activeItem.label} workspace`}
+        >
+          {renderSection()}
+        </section>
       </main>
     </div>
   );

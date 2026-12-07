@@ -512,3 +512,25 @@
     padding: 15px;
   }
 }
+
+/* STORAGE AND VALIDATION FEEDBACK */
+.record-request-error {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid #e8c9c5;
+  border-left: 3px solid #b44c43;
+  border-radius: 5px;
+  background: #fff7f6;
+  color: #98463e;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+.financial-record-requests button:focus-visible,
+.financial-record-requests input:focus-visible,
+.financial-record-requests select:focus-visible,
+.financial-record-requests textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}

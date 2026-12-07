@@ -312,3 +312,50 @@
     grid-template-columns: 1fr;
   }
 }
+/* =========================================
+   ACCESSIBILITY & FINAL REFINEMENTS
+========================================= */
+
+.marketing-overview,
+.marketing-overview * {
+  box-sizing: border-box;
+}
+
+.marketing-overview,
+.marketing-overview-heading,
+.marketing-overview-welcome,
+.marketing-stat-card,
+.marketing-quick-card,
+.marketing-overview-notice {
+  min-width: 0;
+}
+
+.marketing-overview p,
+.marketing-overview h1,
+.marketing-overview h2,
+.marketing-overview h3 {
+  overflow-wrap: anywhere;
+}
+
+/* Better card consistency */
+
+.marketing-stat-card,
+.marketing-quick-card {
+  height: 100%;
+}
+
+.marketing-stat-card > strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing-overview *,
+  .marketing-overview *::before,
+  .marketing-overview *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

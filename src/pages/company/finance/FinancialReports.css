@@ -333,3 +333,30 @@
     text-align: left;
   }
 }
+
+/* STORAGE ERROR MESSAGE */
+.financial-report-message {
+  margin-bottom: 20px;
+  padding: 14px 17px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.financial-report-error {
+  border: 1px solid #e8c9c5;
+  border-left: 3px solid #b44c43;
+  background: #fff7f6;
+  color: #98463e;
+}
+
+/* DISABLED EXPORT BUTTON */
+.financial-reports-heading button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.financial-reports-heading button:disabled:hover {
+  background: #b99a62;
+  border-color: #b99a62;
+}

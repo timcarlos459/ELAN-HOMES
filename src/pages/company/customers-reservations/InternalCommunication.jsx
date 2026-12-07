@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import {
   createSharedRecord,
   readSharedRecords,
   subscribeToSharedRecords,
 } from "../../../data/departmentSharedRecordsStore";
+
 import "./InternalCommunication.css";
 
 const DEPARTMENT = "Customers & Reservations";
@@ -31,6 +33,15 @@ const RECORD_TYPES = [
   "Other",
 ];
 
+const INITIAL_FORM = {
+  recipient: "",
+  recordType: "Customer Information",
+  title: "",
+  description: "",
+  relatedReference: "",
+  sharedData: "",
+};
+
 function formatDate(value) {
   if (!value) return "—";
 
@@ -39,17 +50,55 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function getSharedData(record) {
-  if (!record.sharedData) return {};
+function normalizeText(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
 
-  if (typeof record.sharedData === "object") {
-    return record.sharedData;
+function getSharedData(record) {
+  const value = record?.sharedData;
+
+  if (!value) return {};
+
+  if (typeof value === "object" && !Array.isArray(value)) {
+    return value;
   }
 
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch {
+      return {};
+    }
+  }
+
+  return {};
+}
+
+function getSharedWith(record) {
+  return Array.isArray(record?.sharedWith)
+    ? record.sharedWith.filter((department) => typeof department === "string")
+    : [];
+}
+
+function getRecordKey(record, index) {
+  return record?.id || record?.reference || `communication-record-${index}`;
+}
+
+function readDepartmentRecords() {
   try {
-    return JSON.parse(record.sharedData);
-  } catch {
-    return {};
+    const result = readSharedRecords(DEPARTMENT);
+
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to read shared department records:", error);
+
+    return null;
   }
 }
 
@@ -58,95 +107,152 @@ export default function InternalCommunication() {
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedRecord, setSelectedRecord] = useState(null);
+
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [form, setForm] = useState({
-    recipient: "",
-    recordType: "Customer Information",
-    title: "",
-    description: "",
-    relatedReference: "",
-    sharedData: "",
-  });
+  const [form, setForm] = useState(INITIAL_FORM);
+
+  const modalRef = useRef(null);
+  const modalCloseRef = useRef(null);
+  const shareButtonRef = useRef(null);
+
+  // LOAD AND SUBSCRIBE TO SHARED RECORDS
 
   useEffect(() => {
     const refreshRecords = () => {
-      setRecords(readSharedRecords(DEPARTMENT) || []);
+      const latestRecords = readDepartmentRecords();
+
+      if (latestRecords === null) {
+        setLoadError(
+          "Unable to load shared records. Please refresh the workspace.",
+        );
+        return;
+      }
+
+      setRecords(latestRecords);
+      setLoadError("");
     };
 
     refreshRecords();
 
-    const unsubscribe = subscribeToSharedRecords(refreshRecords);
+    let unsubscribe;
+
+    try {
+      unsubscribe = subscribeToSharedRecords(refreshRecords);
+    } catch (error) {
+      console.error("Unable to subscribe to shared record updates:", error);
+    }
+
     window.addEventListener("storage", refreshRecords);
 
     return () => {
-      if (typeof unsubscribe === "function") unsubscribe();
+      if (typeof unsubscribe === "function") {
+        unsubscribe();
+      }
+
       window.removeEventListener("storage", refreshRecords);
     };
   }, []);
 
+  // FILTER RECORDS
+
   const filteredRecords = useMemo(() => {
+    const query = normalizeText(search);
+
     return records.filter((record) => {
+      const sharedWith = getSharedWith(record);
+
       const incoming =
-        record.sharedWith?.includes(DEPARTMENT) &&
-        record.fromDepartment !== DEPARTMENT;
+        sharedWith.includes(DEPARTMENT) &&
+        record?.fromDepartment !== DEPARTMENT;
 
-      const outgoing = record.fromDepartment === DEPARTMENT;
+      const outgoing = record?.fromDepartment === DEPARTMENT;
 
-      if (activeTab === "incoming" && !incoming) return false;
-      if (activeTab === "outgoing" && !outgoing) return false;
+      if (activeTab === "incoming" && !incoming) {
+        return false;
+      }
+
+      if (activeTab === "outgoing" && !outgoing) {
+        return false;
+      }
 
       const searchText = [
-        record.reference,
-        record.title,
-        record.description,
-        record.recordType,
-        record.fromDepartment,
-        ...(record.sharedWith || []),
-        record.relatedReference,
+        record?.reference,
+        record?.title,
+        record?.description,
+        record?.recordType,
+        record?.fromDepartment,
+        ...sharedWith,
+        record?.relatedReference,
       ]
-        .join(" ")
-        .toLowerCase();
+        .filter(Boolean)
+        .join(" ");
 
-      return searchText.includes(search.toLowerCase());
+      return normalizeText(searchText).includes(query);
     });
   }, [records, activeTab, search]);
 
   const incomingCount = records.filter(
     (record) =>
-      record.sharedWith?.includes(DEPARTMENT) &&
-      record.fromDepartment !== DEPARTMENT,
+      getSharedWith(record).includes(DEPARTMENT) &&
+      record?.fromDepartment !== DEPARTMENT,
   ).length;
 
   const outgoingCount = records.filter(
-    (record) => record.fromDepartment === DEPARTMENT,
+    (record) => record?.fromDepartment === DEPARTMENT,
   ).length;
+
+  // FORM HANDLING
 
   const updateForm = (field, value) => {
     setForm((previous) => ({
       ...previous,
       [field]: value,
     }));
+
+    setMessage("");
+    setMessageType("");
   };
 
   const resetForm = () => {
-    setForm({
-      recipient: "",
-      recordType: "Customer Information",
-      title: "",
-      description: "",
-      relatedReference: "",
-      sharedData: "",
-    });
+    setForm({ ...INITIAL_FORM });
+    setMessage("");
+    setMessageType("");
+  };
+
+  const showFeedback = (text, type = "error") => {
+    setMessage(text);
+    setMessageType(type);
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setMessage("");
 
-    if (!form.recipient || !form.title.trim() || !form.description.trim()) {
-      setMessage("Please complete the recipient, title and description.");
+    if (isSubmitting) return;
+
+    setMessage("");
+    setMessageType("");
+
+    const title = form.title.trim();
+    const description = form.description.trim();
+    const relatedReference = form.relatedReference.trim();
+
+    if (!form.recipient || !title || !description) {
+      showFeedback("Please complete the recipient, title and description.");
+      return;
+    }
+
+    if (!DEPARTMENTS.includes(form.recipient)) {
+      showFeedback("Please select a valid receiving department.");
+      return;
+    }
+
+    if (!RECORD_TYPES.includes(form.recordType)) {
+      showFeedback("Please select a valid record type.");
       return;
     }
 
@@ -156,7 +262,7 @@ export default function InternalCommunication() {
       try {
         sharedData = JSON.parse(form.sharedData);
       } catch {
-        setMessage("Additional information must be valid JSON.");
+        showFeedback("Additional information must be valid JSON.");
         return;
       }
 
@@ -165,42 +271,115 @@ export default function InternalCommunication() {
         typeof sharedData !== "object" ||
         Array.isArray(sharedData)
       ) {
-        setMessage("Additional information must be a JSON object.");
+        showFeedback("Additional information must be a JSON object.");
         return;
       }
     }
+
+    setIsSubmitting(true);
 
     try {
       createSharedRecord({
         fromDepartment: DEPARTMENT,
         sharedWith: [form.recipient],
         recordType: form.recordType,
-        title: form.title.trim(),
-        description: form.description.trim(),
-        relatedReference: form.relatedReference.trim(),
+        title,
+        description,
+        relatedReference,
         sharedData,
       });
 
-      setRecords(readSharedRecords(DEPARTMENT) || []);
-      setMessage("Record shared successfully.");
-      resetForm();
+      const latestRecords = readDepartmentRecords();
+
+      if (latestRecords !== null) {
+        setRecords(latestRecords);
+      }
+
+      setForm({ ...INITIAL_FORM });
       setShowForm(false);
       setActiveTab("outgoing");
+
+      showFeedback("Record shared successfully.", "success");
     } catch (error) {
-      setMessage(
+      console.error("Unable to create shared record:", error);
+
+      showFeedback(
         error?.message || "Unable to share this record. Please try again.",
       );
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  // ACCESSIBLE RECORD DETAILS MODAL
+
+  useEffect(() => {
+    if (!selectedRecord) return;
+
+    const previousFocus = document.activeElement;
+    const shareButton = shareButtonRef.current;
+
+    modalCloseRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedRecord(null);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const focusableElements = modalRef.current?.querySelectorAll(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      );
+
+      if (!focusableElements?.length) return;
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      } else if (shareButton?.isConnected) {
+        shareButton.focus();
+      }
+    };
+  }, [selectedRecord]);
+
+  const openRecord = (record) => {
+    setSelectedRecord(record);
+  };
+
+  const closeRecord = () => {
+    setSelectedRecord(null);
   };
 
   return (
     <div className="cr-communication">
+      {/* HEADER */}
+
       <div className="cr-communication-header">
         <div>
           <span className="cr-communication-eyebrow">
             CUSTOMERS & RESERVATIONS
           </span>
+
           <h2>Internal Communication & Shared Records</h2>
+
           <p>
             Coordinate customer-related information and reservation updates with
             authorised departments.
@@ -208,18 +387,40 @@ export default function InternalCommunication() {
         </div>
 
         <button
+          ref={shareButtonRef}
           type="button"
           className="cr-communication-primary"
           onClick={() => {
             setMessage("");
+            setMessageType("");
             setShowForm((previous) => !previous);
           }}
+          aria-expanded={showForm}
+          aria-controls="cr-communication-share-form"
         >
           {showForm ? "Close Form" : "+ Share a Record"}
         </button>
       </div>
 
-      {message && <div className="cr-communication-message">{message}</div>}
+      {/* FEEDBACK */}
+
+      {message && (
+        <div
+          className={`cr-communication-message ${messageType}`}
+          role="status"
+          aria-live="polite"
+        >
+          {message}
+        </div>
+      )}
+
+      {loadError && (
+        <div className="cr-communication-message error" role="alert">
+          {loadError}
+        </div>
+      )}
+
+      {/* SUMMARY */}
 
       <div className="cr-communication-stats">
         <div>
@@ -238,10 +439,17 @@ export default function InternalCommunication() {
         </div>
       </div>
 
+      {/* CREATE SHARED RECORD */}
+
       {showForm && (
-        <form className="cr-communication-form" onSubmit={handleSubmit}>
+        <form
+          id="cr-communication-share-form"
+          className="cr-communication-form"
+          onSubmit={handleSubmit}
+        >
           <div className="cr-communication-form-heading">
             <h3>Create a Shared Customer Record</h3>
+
             <p>
               Share only the customer information required by the receiving
               department. Avoid unnecessary personal information.
@@ -257,8 +465,10 @@ export default function InternalCommunication() {
                   updateForm("recipient", event.target.value)
                 }
                 required
+                disabled={isSubmitting}
               >
                 <option value="">Select department</option>
+
                 {DEPARTMENTS.map((department) => (
                   <option key={department} value={department}>
                     {department}
@@ -274,6 +484,7 @@ export default function InternalCommunication() {
                 onChange={(event) =>
                   updateForm("recordType", event.target.value)
                 }
+                disabled={isSubmitting}
               >
                 {RECORD_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -290,7 +501,9 @@ export default function InternalCommunication() {
                 value={form.title}
                 onChange={(event) => updateForm("title", event.target.value)}
                 placeholder="Enter a clear record title"
+                maxLength={150}
                 required
+                disabled={isSubmitting}
               />
             </label>
 
@@ -302,8 +515,10 @@ export default function InternalCommunication() {
                   updateForm("description", event.target.value)
                 }
                 placeholder="Describe the information or request"
-                rows="4"
+                rows={4}
+                maxLength={5000}
                 required
+                disabled={isSubmitting}
               />
             </label>
 
@@ -316,6 +531,8 @@ export default function InternalCommunication() {
                   updateForm("relatedReference", event.target.value)
                 }
                 placeholder="Booking, viewing or customer reference"
+                maxLength={100}
+                disabled={isSubmitting}
               />
             </label>
 
@@ -327,22 +544,32 @@ export default function InternalCommunication() {
                   updateForm("sharedData", event.target.value)
                 }
                 placeholder={'{"bookingStatus": "Pending"}'}
-                rows="3"
+                rows={3}
+                disabled={isSubmitting}
               />
             </label>
           </div>
 
           <div className="cr-communication-form-actions">
-            <button type="button" onClick={resetForm}>
+            <button type="button" onClick={resetForm} disabled={isSubmitting}>
               Clear
             </button>
-            <button type="submit">Share Record</button>
+
+            <button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Sharing..." : "Share Record"}
+            </button>
           </div>
         </form>
       )}
 
+      {/* RECORD FILTERS AND SEARCH */}
+
       <div className="cr-communication-toolbar">
-        <div className="cr-communication-tabs">
+        <div
+          className="cr-communication-tabs"
+          role="group"
+          aria-label="Filter shared records"
+        >
           {[
             { id: "all", label: "All Records" },
             { id: "incoming", label: "Incoming" },
@@ -353,6 +580,7 @@ export default function InternalCommunication() {
               key={tab.id}
               className={activeTab === tab.id ? "active" : ""}
               onClick={() => setActiveTab(tab.id)}
+              aria-pressed={activeTab === tab.id}
             >
               {tab.label}
             </button>
@@ -364,8 +592,11 @@ export default function InternalCommunication() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search shared records..."
+          aria-label="Search shared records"
         />
       </div>
+
+      {/* SHARED RECORDS TABLE */}
 
       <div className="cr-communication-table-wrap">
         <table className="cr-communication-table">
@@ -384,24 +615,35 @@ export default function InternalCommunication() {
           <tbody>
             {filteredRecords.length === 0 ? (
               <tr>
-                <td colSpan="7" className="cr-communication-empty">
+                <td
+                  colSpan={7}
+                  className="cr-communication-empty"
+                  role="status"
+                >
                   No shared records found.
                 </td>
               </tr>
             ) : (
-              filteredRecords.map((record) => (
-                <tr key={record.id}>
-                  <td>{record.reference || "—"}</td>
-                  <td>{record.title}</td>
-                  <td>{record.recordType || "—"}</td>
-                  <td>{record.fromDepartment || "—"}</td>
-                  <td>{record.sharedWith?.join(", ") || "—"}</td>
-                  <td>{formatDate(record.createdAt)}</td>
+              filteredRecords.map((record, index) => (
+                <tr key={getRecordKey(record, index)}>
+                  <td>{record?.reference || "—"}</td>
+
+                  <td>{record?.title || "Untitled Record"}</td>
+
+                  <td>{record?.recordType || "—"}</td>
+
+                  <td>{record?.fromDepartment || "—"}</td>
+
+                  <td>{getSharedWith(record).join(", ") || "—"}</td>
+
+                  <td>{formatDate(record?.createdAt)}</td>
+
                   <td>
                     <button
                       type="button"
                       className="cr-communication-view"
-                      onClick={() => setSelectedRecord(record)}
+                      onClick={() => openRecord(record)}
+                      aria-label={`View record ${record?.reference || record?.title || index + 1}`}
                     >
                       View
                     </button>
@@ -413,13 +655,16 @@ export default function InternalCommunication() {
         </table>
       </div>
 
+      {/* RECORD DETAILS MODAL */}
+
       {selectedRecord && (
         <div
           className="cr-communication-modal-overlay"
-          onClick={() => setSelectedRecord(null)}
+          onClick={closeRecord}
           role="presentation"
         >
           <div
+            ref={modalRef}
             className="cr-communication-modal"
             role="dialog"
             aria-modal="true"
@@ -429,14 +674,16 @@ export default function InternalCommunication() {
             <div className="cr-communication-modal-header">
               <div>
                 <span>SHARED RECORD</span>
+
                 <h3 id="cr-communication-modal-title">
-                  {selectedRecord.title}
+                  {selectedRecord.title || "Untitled Record"}
                 </h3>
               </div>
 
               <button
+                ref={modalCloseRef}
                 type="button"
-                onClick={() => setSelectedRecord(null)}
+                onClick={closeRecord}
                 aria-label="Close record details"
               >
                 ×
@@ -447,32 +694,41 @@ export default function InternalCommunication() {
               <p>
                 <strong>Reference:</strong> {selectedRecord.reference || "—"}
               </p>
+
               <p>
                 <strong>Record Type:</strong> {selectedRecord.recordType || "—"}
               </p>
+
               <p>
                 <strong>From:</strong> {selectedRecord.fromDepartment || "—"}
               </p>
+
               <p>
                 <strong>Shared With:</strong>{" "}
-                {selectedRecord.sharedWith?.join(", ") || "—"}
+                {getSharedWith(selectedRecord).join(", ") || "—"}
               </p>
+
               <p>
                 <strong>Related Reference:</strong>{" "}
                 {selectedRecord.relatedReference || "—"}
               </p>
+
               <p>
                 <strong>Date:</strong> {formatDate(selectedRecord.createdAt)}
               </p>
 
               <div className="cr-communication-description">
                 <strong>Description</strong>
-                <p>{selectedRecord.description}</p>
+
+                <p>
+                  {selectedRecord.description || "No description provided."}
+                </p>
               </div>
 
               {Object.keys(getSharedData(selectedRecord)).length > 0 && (
                 <div className="cr-communication-shared-data">
                   <strong>Additional Shared Information</strong>
+
                   <pre>
                     {JSON.stringify(getSharedData(selectedRecord), null, 2)}
                   </pre>
@@ -482,12 +738,16 @@ export default function InternalCommunication() {
               <div className="cr-communication-history">
                 <strong>Record History</strong>
 
-                {selectedRecord.history?.length ? (
+                {Array.isArray(selectedRecord.history) &&
+                selectedRecord.history.length > 0 ? (
                   selectedRecord.history.map((item, index) => (
-                    <div key={`${item.action}-${index}`}>
-                      <span>{item.action}</span>
+                    <div key={`${item?.action || "history"}-${index}`}>
+                      <span>{item?.action || "Record updated"}</span>
+
                       <small>
-                        {item.department} · {formatDate(item.date)}
+                        {item?.department || "Department unavailable"}
+                        {" · "}
+                        {formatDate(item?.date)}
                       </small>
                     </div>
                   ))

@@ -1,38 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./FinancialReports.css";
 
-const initialReports = [
-  {
-    id: 1,
-    period: "November 2026",
-    income: 485000,
-    expenses: 172000,
-    curatorPayments: 95000,
-    payroll: 125000,
-    budget: 250000,
-    category: "Monthly",
-  },
-  {
-    id: 2,
-    period: "October 2026",
-    income: 420000,
-    expenses: 158000,
-    curatorPayments: 82000,
-    payroll: 120000,
-    budget: 240000,
-    category: "Monthly",
-  },
-  {
-    id: 3,
-    period: "September 2026",
-    income: 390000,
-    expenses: 145000,
-    curatorPayments: 76000,
-    payroll: 118000,
-    budget: 230000,
-    category: "Monthly",
-  },
-];
+const STORAGE_KEY = "elanFinanceReports";
+const UPDATE_EVENT = "elanFinanceReportsUpdated";
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
@@ -41,24 +11,60 @@ const formatCurrency = (amount) =>
     maximumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
+const readReports = () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+
+  if (!saved) return [];
+
+  const parsed = JSON.parse(saved);
+
+  if (!Array.isArray(parsed)) {
+    throw new Error("Financial report records are invalid.");
+  }
+
+  return parsed.filter(
+    (report) =>
+      report &&
+      report.id !== undefined &&
+      typeof report.period === "string" &&
+      ["Monthly", "Annual"].includes(report.category) &&
+      ["income", "expenses", "curatorPayments", "payroll", "budget"].every(
+        (field) =>
+          report[field] === undefined ||
+          (Number.isFinite(Number(report[field])) &&
+            Number(report[field]) >= 0),
+      ),
+  );
+};
+
 const FinancialReports = () => {
-  const [reports] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanFinanceReports");
-
-      if (!saved) return initialReports;
-
-      const parsed = JSON.parse(saved);
-
-      return Array.isArray(parsed) ? parsed : initialReports;
-    } catch (error) {
-      console.error("Unable to load financial reports:", error);
-      return initialReports;
-    }
-  });
-
+  const [reports, setReports] = useState([]);
+  const [storageError, setStorageError] = useState(false);
   const [periodFilter, setPeriodFilter] = useState("All");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const loadReports = () => {
+      try {
+        setReports(readReports());
+        setStorageError(false);
+      } catch (error) {
+        console.error("Unable to load financial reports:", error);
+        setReports([]);
+        setStorageError(true);
+      }
+    };
+
+    loadReports();
+
+    window.addEventListener(UPDATE_EVENT, loadReports);
+    window.addEventListener("storage", loadReports);
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, loadReports);
+      window.removeEventListener("storage", loadReports);
+    };
+  }, []);
 
   const filteredReports = useMemo(() => {
     return reports.filter((report) => {
@@ -93,9 +99,12 @@ const FinancialReports = () => {
     );
   }, [filteredReports]);
 
+  const hasReports = filteredReports.length > 0;
   const netResult = totals.income - totals.expenses;
 
   const exportCSV = () => {
+    if (!hasReports || storageError) return;
+
     const headings = [
       "Reporting Period",
       "Company Income",
@@ -105,6 +114,17 @@ const FinancialReports = () => {
       "Department Budget",
       "Net Result",
     ];
+
+    const escapeCSV = (value) => {
+      const safeValue = String(value ?? "");
+
+      // Prevent spreadsheet formula injection.
+      const protectedValue = /^[\s]*[=+\-@]/.test(safeValue)
+        ? `'${safeValue}`
+        : safeValue;
+
+      return `"${protectedValue.replace(/"/g, '""')}"`;
+    };
 
     const rows = filteredReports.map((report) => [
       report.period || "",
@@ -117,11 +137,7 @@ const FinancialReports = () => {
     ]);
 
     const csv = [headings, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
-          .join(","),
-      )
+      .map((row) => row.map(escapeCSV).join(","))
       .join("\n");
 
     const blob = new Blob(["\uFEFF" + csv], {
@@ -133,12 +149,15 @@ const FinancialReports = () => {
 
     link.href = url;
     link.download = "elan-homes-financial-reports.csv";
+
     document.body.appendChild(link);
     link.click();
     link.remove();
 
     URL.revokeObjectURL(url);
   };
+
+  const displayTotal = (value) => (hasReports ? formatCurrency(value) : "—");
 
   return (
     <div className="financial-reports">
@@ -152,18 +171,33 @@ const FinancialReports = () => {
           </p>
         </div>
 
-        <button type="button" onClick={exportCSV}>
+        <button
+          type="button"
+          onClick={exportCSV}
+          disabled={!hasReports || storageError}
+        >
           ↓ Export CSV
         </button>
       </div>
 
       <div className="financial-reports-notice">
-        <strong>Demonstration financial data</strong>
+        <strong>Financial reporting status</strong>
         <p>
-          These figures are sample records for the frontend development stage.
-          They are not verified company accounts or actual financial results.
+          Reports are displayed from records available in this browser. Figures
+          are not independently verified, and this local frontend prototype does
+          not replace official company accounts.
         </p>
       </div>
+
+      {storageError && (
+        <div
+          className="financial-report-message financial-report-error"
+          role="alert"
+        >
+          Financial report records could not be read. Check the saved data
+          before continuing. Existing records have not been overwritten.
+        </div>
+      )}
 
       <div className="financial-report-filters">
         <input
@@ -186,27 +220,27 @@ const FinancialReports = () => {
       <div className="financial-report-summary">
         <div className="financial-report-card">
           <span>Total Company Income</span>
-          <h3>{formatCurrency(totals.income)}</h3>
+          <h3>{displayTotal(totals.income)}</h3>
           <small>For selected reports</small>
         </div>
 
         <div className="financial-report-card">
           <span>Total Expenses</span>
-          <h3>{formatCurrency(totals.expenses)}</h3>
+          <h3>{displayTotal(totals.expenses)}</h3>
           <small>Recorded expenditure</small>
         </div>
 
         <div className="financial-report-card">
           <span>Net Financial Result</span>
           <h3 className={netResult < 0 ? "negative" : "positive"}>
-            {formatCurrency(netResult)}
+            {displayTotal(netResult)}
           </h3>
           <small>Income minus expenses</small>
         </div>
 
         <div className="financial-report-card">
           <span>Curator Payments</span>
-          <h3>{formatCurrency(totals.curatorPayments)}</h3>
+          <h3>{displayTotal(totals.curatorPayments)}</h3>
           <small>Recorded curator payments</small>
         </div>
       </div>
@@ -221,9 +255,11 @@ const FinancialReports = () => {
           <small>{filteredReports.length} reports</small>
         </div>
 
-        {filteredReports.length === 0 ? (
+        {!hasReports ? (
           <div className="financial-report-empty">
-            No reports match your search.
+            {storageError
+              ? "Reports are unavailable until the saved records can be read."
+              : "No financial reports have been recorded yet."}
           </div>
         ) : (
           <div className="financial-report-table-wrap">
@@ -279,23 +315,23 @@ const FinancialReports = () => {
         <div className="financial-report-breakdown">
           <div>
             <span>Staff Payroll</span>
-            <strong>{formatCurrency(totals.payroll)}</strong>
+            <strong>{displayTotal(totals.payroll)}</strong>
           </div>
 
           <div>
             <span>Curator Payments</span>
-            <strong>{formatCurrency(totals.curatorPayments)}</strong>
+            <strong>{displayTotal(totals.curatorPayments)}</strong>
           </div>
 
           <div>
             <span>Department Budgets</span>
-            <strong>{formatCurrency(totals.budget)}</strong>
+            <strong>{displayTotal(totals.budget)}</strong>
           </div>
 
           <div>
             <span>Net Financial Result</span>
             <strong className={netResult < 0 ? "negative" : "positive"}>
-              {formatCurrency(netResult)}
+              {displayTotal(netResult)}
             </strong>
           </div>
         </div>

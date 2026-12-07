@@ -5,6 +5,7 @@ const departments = [
   "Property & Accommodation",
   "Curator Relations",
   "Finance & Accounts",
+  "Customers & Reservations",
   "Customer Service",
   "Marketing",
   "Technology & IT",
@@ -57,7 +58,7 @@ const initialPermissions = [
     approve: true,
     manageAccess: true,
     description:
-      "Exercises company-wide executive authority and holds final approval authority.",
+      "Exercises company-wide executive authority and holds final executive approval authority.",
   },
   {
     role: "Department Head",
@@ -159,7 +160,13 @@ const initialSensitiveRules = [
     itAccess: "Authorised directive only",
   },
   {
-    name: "Confidential customer records",
+    name: "Customer and reservation records",
+    owner: "Customers & Reservations",
+    restriction: "Restricted",
+    itAccess: "Authorised directive only",
+  },
+  {
+    name: "Customer support and complaint records",
     owner: "Customer Service",
     restriction: "Restricted",
     itAccess: "Authorised directive only",
@@ -213,17 +220,11 @@ function RolePermissionMatrix() {
     (item) => item.role === selectedRole,
   );
 
-  const resetPermissions = () => {
-    const confirmed = window.confirm(
-      "Restore the original demonstration permission settings?",
-    );
-
-    if (confirmed) {
-      setPermissions(initialPermissions);
-      setSelectedRole("IT Administrator");
-      setSearch("");
-      setDepartment("All Departments");
-    }
+  const restoreDefaultPermissions = () => {
+    setPermissions(initialPermissions);
+    setSelectedRole("IT Administrator");
+    setSearch("");
+    setDepartment("All Departments");
   };
 
   const handleRoleSelection = (role) => {
@@ -279,11 +280,12 @@ function RolePermissionMatrix() {
       </div>
 
       {/* NAVIGATION */}
-      <div className="role-navigation">
+      <div className="role-navigation" aria-label="Permission sections">
         <button
           type="button"
           className={activeSection === "matrix" ? "active" : ""}
           onClick={() => setActiveSection("matrix")}
+          aria-current={activeSection === "matrix" ? "page" : undefined}
         >
           Permission Matrix
         </button>
@@ -292,6 +294,7 @@ function RolePermissionMatrix() {
           type="button"
           className={activeSection === "details" ? "active" : ""}
           onClick={() => setActiveSection("details")}
+          aria-current={activeSection === "details" ? "page" : undefined}
         >
           Role Details
         </button>
@@ -300,6 +303,7 @@ function RolePermissionMatrix() {
           type="button"
           className={activeSection === "sensitive" ? "active" : ""}
           onClick={() => setActiveSection("sensitive")}
+          aria-current={activeSection === "sensitive" ? "page" : undefined}
         >
           Sensitive Records
         </button>
@@ -308,6 +312,7 @@ function RolePermissionMatrix() {
           type="button"
           className={activeSection === "rules" ? "active" : ""}
           onClick={() => setActiveSection("rules")}
+          aria-current={activeSection === "rules" ? "page" : undefined}
         >
           Access Rules
         </button>
@@ -328,9 +333,9 @@ function RolePermissionMatrix() {
             <button
               type="button"
               className="role-reset-button"
-              onClick={resetPermissions}
+              onClick={restoreDefaultPermissions}
             >
-              Reset Demo Settings
+              Restore Default Permissions
             </button>
           </div>
 
@@ -409,7 +414,7 @@ function RolePermissionMatrix() {
           </div>
 
           <div className="role-notice">
-            <strong>Important:</strong> This is a demonstration permission
+            <strong>Important:</strong> This is the proposed default permission
             matrix. Actual access restrictions must be enforced by the company
             backend. Displaying or hiding a menu item alone does not secure
             company information.
@@ -438,9 +443,10 @@ function RolePermissionMatrix() {
                   key={role}
                   className={selectedRole === role ? "selected" : ""}
                   onClick={() => handleRoleSelection(role)}
+                  aria-pressed={selectedRole === role}
                 >
                   {role}
-                  <span>›</span>
+                  <span aria-hidden="true">›</span>
                 </button>
               ))}
             </div>

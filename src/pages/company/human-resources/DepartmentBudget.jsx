@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   readDepartmentBudgets,
   readBudgetChangeRequests,
@@ -12,29 +12,118 @@ const DEPARTMENT = "Human Resources";
 const formatCurrency = (amount) =>
   `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
 
-const getId = () => `HRB-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+const createId = () => {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+
+  return `HRB-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+};
+
+const normaliseStatus = (value) =>
+  String(value || "Pending")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+
+const formatStatus = (value) =>
+  normaliseStatus(value).replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const safeText = (value, fallback = "—") =>
+  typeof value === "string" && value.trim() ? value.trim() : fallback;
+
+const getRequestId = (request) => request?.id || request?.reference || "";
+
+const getRequestAmount = (request) =>
+  Number(request?.requestedAmount ?? request?.amount ?? 0);
+
+const getRequestHistory = (request) =>
+  Array.isArray(request?.history)
+    ? request.history.filter(
+        (item) => item && typeof item === "object" && !Array.isArray(item),
+      )
+    : [];
+
+function safeReadFinanceData() {
+  try {
+    const savedBudgets = readDepartmentBudgets();
+    const savedRequests = readBudgetChangeRequests();
+
+    if (!Array.isArray(savedBudgets) || !Array.isArray(savedRequests)) {
+      return {
+        budgets: [],
+        requests: [],
+        error: true,
+      };
+    }
+
+    return {
+      budgets: savedBudgets.filter(
+        (item) => item && typeof item === "object" && !Array.isArray(item),
+      ),
+      requests: savedRequests.filter(
+        (item) => item && typeof item === "object" && !Array.isArray(item),
+      ),
+      error: false,
+    };
+  } catch {
+    return {
+      budgets: [],
+      requests: [],
+      error: true,
+    };
+  }
+}
 
 function DepartmentBudget() {
-  const [initialData] = useState(() => ({
-    budgets: readDepartmentBudgets() || [],
-    requests: readBudgetChangeRequests() || [],
-  }));
+  const [initialData] = useState(() => safeReadFinanceData());
 
   const [budgets, setBudgets] = useState(initialData.budgets);
   const [requests, setRequests] = useState(initialData.requests);
+
   const [showForm, setShowForm] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
+
   const [requestAmount, setRequestAmount] = useState("");
   const [reason, setReason] = useState("");
+
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("");
 
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState("success");
+  const [storageError, setStorageError] = useState(initialData.error);
+  const [submitting] = useState(false);
   useEffect(() => {
-    const unsubscribe = subscribeToFinanceUpdates(() => {
-      setBudgets(readDepartmentBudgets() || []);
-      setRequests(readBudgetChangeRequests() || []);
-    });
+    const refreshFinanceData = () => {
+      const latest = safeReadFinanceData();
+
+      if (latest.error) {
+        setStorageError(true);
+        return;
+      }
+
+      setBudgets(latest.budgets);
+      setRequests(latest.requests);
+
+      setSelectedRequest((previous) => {
+        if (!previous) return null;
+
+        const updated = latest.requests.find(
+          (request) => getRequestId(request) === getRequestId(previous),
+        );
+
+        return updated || previous;
+      });
+
+      setStorageError(false);
+    };
+
+    const unsubscribe = subscribeToFinanceUpdates(refreshFinanceData);
 
     return () => {
       if (typeof unsubscribe === "function") {
@@ -42,6 +131,22 @@ function DepartmentBudget() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedRequest) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedRequest(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedRequest]);
 
   const departmentBudget = budgets.find(
     (budget) =>
@@ -62,47 +167,95 @@ function DepartmentBudget() {
       0,
   );
 
-  const remaining = allocation - expenditure;
+  const safeAllocation = Number.isFinite(allocation) ? allocation : 0;
 
-  const departmentRequests = requests
-    .filter(
-      (request) =>
-        request.department === DEPARTMENT ||
-        request.departmentName === DEPARTMENT,
-    )
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  const safeExpenditure = Number.isFinite(expenditure) ? expenditure : 0;
+
+  const remaining = safeAllocation - safeExpenditure;
+
+  const expenditurePercentage =
+    safeAllocation > 0
+      ? Math.min((safeExpenditure / safeAllocation) * 100, 100)
+      : 0;
+
+  const departmentRequests = useMemo(
+    () =>
+      requests
+        .filter(
+          (request) =>
+            request.department === DEPARTMENT ||
+            request.departmentName === DEPARTMENT,
+        )
+        .sort((a, b) => {
+          const dateA = Date.parse(a.createdAt || "") || 0;
+          const dateB = Date.parse(b.createdAt || "") || 0;
+
+          return dateB - dateA;
+        }),
+    [requests],
+  );
 
   const pendingCount = departmentRequests.filter(
-    (request) => request.status === "Pending",
+    (request) => normaliseStatus(request.status) === "pending",
   ).length;
 
   const filteredRequests = departmentRequests.filter((request) => {
-    const matchesFilter = filter === "All" || request.status === filter;
+    const matchesFilter =
+      filter === "All" ||
+      normaliseStatus(request.status) === normaliseStatus(filter);
 
     const searchText = [
       request.reference,
       request.reason,
       request.description,
       request.status,
+      request.requestedAmount,
+      request.amount,
     ]
+      .map((value) => String(value ?? ""))
       .join(" ")
       .toLowerCase();
 
-    return matchesFilter && searchText.includes(search.toLowerCase());
+    return matchesFilter && searchText.includes(search.trim().toLowerCase());
   });
 
-  const handleSubmit = (event) => {
+  function showFeedback(text, type = "success") {
+    setNotice(text);
+    setNoticeType(type);
+  }
+
+  function handleSubmit(event) {
     event.preventDefault();
 
-    const amount = Number(requestAmount);
+    if (submitting) return;
 
-    if (!amount || amount <= 0 || !reason.trim()) {
-      setNotice("Enter a valid amount and explain the reason.");
+    if (storageError) {
+      showFeedback(
+        "Finance records could not be read. Contact IT before submitting a request.",
+        "error",
+      );
       return;
     }
 
+    const amount = Number(requestAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) {
+      showFeedback("Enter a valid positive whole-number amount.", "error");
+      return;
+    }
+
+    if (!reason.trim()) {
+      showFeedback(
+        "Explain why Human Resources needs this budget adjustment.",
+        "error",
+      );
+      return;
+    }
+
+    const now = new Date().toISOString();
+
     const newRequest = {
-      id: getId(),
+      id: createId(),
       reference: `HR-BUD-${Date.now()}`,
       department: DEPARTMENT,
       departmentName: DEPARTMENT,
@@ -113,34 +266,48 @@ function DepartmentBudget() {
       status: "Pending",
       financeComments: "",
       financeDecision: "",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
       history: [
         {
           action: "Budget change request submitted to Finance",
           department: DEPARTMENT,
-          date: new Date().toISOString(),
+          date: now,
         },
       ],
     };
 
     const updatedRequests = [...requests, newRequest];
 
-    saveBudgetChangeRequests(updatedRequests);
+    try {
+      saveBudgetChangeRequests(updatedRequests);
 
-    setRequests(updatedRequests);
-    setRequestAmount("");
-    setReason("");
-    setShowForm(false);
-    setNotice("Budget change request submitted to Finance.");
-  };
+      setRequests(updatedRequests);
+      setRequestAmount("");
+      setReason("");
+      setShowForm(false);
+
+      showFeedback("Budget change request submitted to Finance.");
+    } catch {
+      showFeedback(
+        "The budget request could not be saved. Please try again.",
+        "error",
+      );
+    }
+  }
+
+  function closeRequestModal() {
+    setSelectedRequest(null);
+  }
 
   return (
     <div className="hrb-page">
       <div className="hrb-header">
         <div>
           <span className="hrb-eyebrow">FINANCIAL MANAGEMENT</span>
+
           <h2>Department Budget</h2>
+
           <p>
             View the Human Resources allocation and submit budget change
             requests to Finance &amp; Accounts.
@@ -148,9 +315,10 @@ function DepartmentBudget() {
         </div>
 
         <button
+          type="button"
           className="hrb-primary-btn"
           onClick={() => {
-            setShowForm(!showForm);
+            setShowForm((previous) => !previous);
             setNotice("");
           }}
         >
@@ -158,17 +326,32 @@ function DepartmentBudget() {
         </button>
       </div>
 
-      {notice && <div className="hrb-notice">{notice}</div>}
+      {storageError && (
+        <div className="hrb-notice error" role="alert">
+          Finance records could not be read. Some displayed information may be
+          unavailable. Contact IT before submitting changes.
+        </div>
+      )}
+
+      {notice && (
+        <div
+          className={`hrb-notice ${noticeType}`}
+          role={noticeType === "error" ? "alert" : "status"}
+          aria-live="polite"
+        >
+          {notice}
+        </div>
+      )}
 
       <div className="hrb-stats">
         <div className="hrb-stat-card">
           <span>Approved Allocation</span>
-          <strong>{formatCurrency(allocation)}</strong>
+          <strong>{formatCurrency(safeAllocation)}</strong>
         </div>
 
         <div className="hrb-stat-card">
           <span>Recorded Expenditure</span>
-          <strong>{formatCurrency(expenditure)}</strong>
+          <strong>{formatCurrency(safeExpenditure)}</strong>
         </div>
 
         <div className="hrb-stat-card">
@@ -204,12 +387,12 @@ function DepartmentBudget() {
 
               <div>
                 <span>Allocation</span>
-                <strong>{formatCurrency(allocation)}</strong>
+                <strong>{formatCurrency(safeAllocation)}</strong>
               </div>
 
               <div>
                 <span>Expenditure</span>
-                <strong>{formatCurrency(expenditure)}</strong>
+                <strong>{formatCurrency(safeExpenditure)}</strong>
               </div>
 
               <div>
@@ -218,22 +401,25 @@ function DepartmentBudget() {
               </div>
             </div>
 
-            <div className="hrb-progress-track">
+            <div
+              className="hrb-progress-track"
+              role="progressbar"
+              aria-label="Human Resources budget expenditure"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number(expenditurePercentage.toFixed(1))}
+            >
               <div
                 className="hrb-progress-fill"
                 style={{
-                  width: `${
-                    allocation > 0
-                      ? Math.min((expenditure / allocation) * 100, 100)
-                      : 0
-                  }%`,
+                  width: `${expenditurePercentage}%`,
                 }}
               />
             </div>
 
             <small className="hrb-progress-label">
-              {allocation > 0
-                ? `${((expenditure / allocation) * 100).toFixed(
+              {safeAllocation > 0
+                ? `${((safeExpenditure / safeAllocation) * 100).toFixed(
                     1,
                   )}% of allocation recorded as expenditure`
                 : "No approved allocation recorded yet"}
@@ -267,6 +453,7 @@ function DepartmentBudget() {
                 onChange={(event) => setRequestAmount(event.target.value)}
                 placeholder="Enter requested amount"
                 required
+                disabled={storageError || submitting}
               />
             </label>
 
@@ -278,6 +465,7 @@ function DepartmentBudget() {
                 placeholder="Explain why Human Resources needs this budget adjustment..."
                 rows="4"
                 required
+                disabled={storageError || submitting}
               />
             </label>
 
@@ -290,8 +478,12 @@ function DepartmentBudget() {
                 Cancel
               </button>
 
-              <button type="submit" className="hrb-primary-btn">
-                Submit to Finance
+              <button
+                type="submit"
+                className="hrb-primary-btn"
+                disabled={storageError || submitting}
+              >
+                {submitting ? "Submitting..." : "Submit to Finance"}
               </button>
             </div>
           </form>
@@ -309,12 +501,14 @@ function DepartmentBudget() {
         <div className="hrb-toolbar">
           <input
             type="search"
+            aria-label="Search budget requests"
             placeholder="Search requests..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter budget requests"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
@@ -342,44 +536,47 @@ function DepartmentBudget() {
               </thead>
 
               <tbody>
-                {filteredRequests.map((request) => (
-                  <tr key={request.id || request.reference}>
-                    <td>{request.reference || "—"}</td>
+                {filteredRequests.map((request, index) => {
+                  const status = normaliseStatus(request.status);
 
-                    <td>
-                      {formatCurrency(
-                        request.requestedAmount ?? request.amount,
-                      )}
-                    </td>
+                  return (
+                    <tr key={getRequestId(request) || `request-${index}`}>
+                      <td>{safeText(request.reference)}</td>
 
-                    <td>{request.reason || request.description || "—"}</td>
+                      <td>{formatCurrency(getRequestAmount(request))}</td>
 
-                    <td>
-                      {request.createdAt
-                        ? new Date(request.createdAt).toLocaleDateString()
-                        : "—"}
-                    </td>
+                      <td>{safeText(request.reason || request.description)}</td>
 
-                    <td>
-                      <span
-                        className={`hrb-request-status ${String(
-                          request.status || "Pending",
-                        ).toLowerCase()}`}
-                      >
-                        {request.status || "Pending"}
-                      </span>
-                    </td>
+                      <td>
+                        {request.createdAt &&
+                        !Number.isNaN(Date.parse(request.createdAt))
+                          ? new Date(request.createdAt).toLocaleDateString()
+                          : "—"}
+                      </td>
 
-                    <td>
-                      <button
-                        className="hrb-view-btn"
-                        onClick={() => setSelectedRequest(request)}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td>
+                        <span
+                          className={`hrb-request-status ${status.replace(
+                            /\s+/g,
+                            "-",
+                          )}`}
+                        >
+                          {formatStatus(request.status)}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="hrb-view-btn"
+                          onClick={() => setSelectedRequest(request)}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -389,21 +586,31 @@ function DepartmentBudget() {
       {selectedRequest && (
         <div
           className="hrb-modal-backdrop"
-          onClick={() => setSelectedRequest(null)}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeRequestModal();
+            }
+          }}
         >
           <div
             className="hrb-modal"
-            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrb-modal-title"
           >
             <div className="hrb-modal-heading">
               <div>
                 <span className="hrb-eyebrow">BUDGET REQUEST</span>
-                <h3>{selectedRequest.reference}</h3>
+
+                <h3 id="hrb-modal-title">
+                  {safeText(selectedRequest.reference)}
+                </h3>
               </div>
 
               <button
-                onClick={() => setSelectedRequest(null)}
-                aria-label="Close"
+                type="button"
+                onClick={closeRequestModal}
+                aria-label="Close budget request details"
               >
                 ×
               </button>
@@ -418,21 +625,20 @@ function DepartmentBudget() {
               <div>
                 <span>Requested Amount</span>
                 <strong>
-                  {formatCurrency(
-                    selectedRequest.requestedAmount ?? selectedRequest.amount,
-                  )}
+                  {formatCurrency(getRequestAmount(selectedRequest))}
                 </strong>
               </div>
 
               <div>
                 <span>Status</span>
-                <strong>{selectedRequest.status || "Pending"}</strong>
+                <strong>{formatStatus(selectedRequest.status)}</strong>
               </div>
 
               <div>
                 <span>Submitted</span>
                 <strong>
-                  {selectedRequest.createdAt
+                  {selectedRequest.createdAt &&
+                  !Number.isNaN(Date.parse(selectedRequest.createdAt))
                     ? new Date(selectedRequest.createdAt).toLocaleString()
                     : "—"}
                 </strong>
@@ -442,30 +648,39 @@ function DepartmentBudget() {
             <div className="hrb-detail-section">
               <h4>Reason for Request</h4>
               <p>
-                {selectedRequest.reason ||
-                  selectedRequest.description ||
-                  "No reason provided."}
+                {safeText(
+                  selectedRequest.reason || selectedRequest.description,
+                  "No reason provided.",
+                )}
               </p>
             </div>
 
             <div className="hrb-detail-section">
               <h4>Finance Comments</h4>
               <p>
-                {selectedRequest.financeComments ||
-                  selectedRequest.financeDecision ||
-                  "No Finance feedback recorded yet."}
+                {safeText(
+                  selectedRequest.financeComments ||
+                    selectedRequest.financeDecision,
+                  "No Finance feedback recorded yet.",
+                )}
               </p>
             </div>
 
-            {selectedRequest.history?.length > 0 && (
+            {getRequestHistory(selectedRequest).length > 0 && (
               <div className="hrb-detail-section">
                 <h4>Request History</h4>
 
-                {selectedRequest.history.map((item, index) => (
-                  <div className="hrb-history-item" key={index}>
-                    <strong>{item.action}</strong>
+                {getRequestHistory(selectedRequest).map((item, index) => (
+                  <div
+                    className="hrb-history-item"
+                    key={`${item.date || "history"}-${index}`}
+                  >
+                    <strong>{safeText(item.action, "Request updated")}</strong>
+
                     <span>
-                      {item.date ? new Date(item.date).toLocaleString() : ""}
+                      {item.date && !Number.isNaN(Date.parse(item.date))
+                        ? new Date(item.date).toLocaleString()
+                        : ""}
                     </span>
                   </div>
                 ))}

@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
+  min-width: 0;
   color: #eee9df;
 }
 
@@ -151,6 +152,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .csdb-field label {
@@ -200,23 +202,38 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    opacity 0.2s ease;
 }
 
-.csdb-submit:hover {
+.csdb-submit:hover:not(:disabled) {
   background: #d0b47e;
+}
+
+.csdb-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .csdb-message {
   margin: 0;
-  color: #d4b477;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
+}
+
+.csdb-message-success {
+  color: #91c9a2;
+}
+
+.csdb-message-error {
+  color: #e49a8e;
 }
 
 .csdb-request-count {
   color: #b99a62;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .csdb-request-list {
@@ -226,6 +243,7 @@
 }
 
 .csdb-request-card {
+  min-width: 0;
   padding: 19px;
   border: 1px solid rgba(185, 154, 98, 0.17);
   border-radius: 8px;
@@ -251,6 +269,7 @@
   margin: 8px 0 0;
   color: #eee9df;
   font-size: 19px;
+  overflow-wrap: anywhere;
 }
 
 .csdb-request-status {
@@ -268,6 +287,7 @@
   font-size: 13px;
   line-height: 1.7;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .csdb-request-meta {
@@ -329,6 +349,24 @@
   line-height: 1.7;
 }
 
+.csdb-data-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 2px solid rgba(185, 154, 98, 0.55);
+  background: rgba(185, 154, 98, 0.045);
+  color: #999187;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.csdb-workspace button:focus-visible,
+.csdb-workspace input:focus-visible,
+.csdb-workspace select:focus-visible,
+.csdb-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
 @media (max-width: 760px) {
   .csdb-summary {
     grid-template-columns: 1fr;
@@ -363,5 +401,12 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csdb-progress-fill,
+  .csdb-submit {
+    transition: none;
   }
 }

@@ -21,10 +21,22 @@ const formatMoney = (amount) =>
     maximumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
+const getLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
 const formatDate = (date) => {
   if (!date) return "—";
 
-  return new Date(date).toLocaleDateString("en-KE", {
+  const parsedDate = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return parsedDate.toLocaleDateString("en-KE", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -43,40 +55,72 @@ const getWeekDates = () => {
   end.setDate(start.getDate() + 6);
 
   return {
-    weekStart: start.toISOString().slice(0, 10),
-    weekEnd: end.toISOString().slice(0, 10),
+    weekStart: getLocalDate(start),
+    weekEnd: getLocalDate(end),
   };
 };
 
+const createSecureId = () => {
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error(
+      "Secure record creation is unavailable. Please use a supported browser.",
+    );
+  }
+
+  return globalThis.crypto.randomUUID();
+};
+
 const createExpense = () => ({
-  id: globalThis.crypto?.randomUUID?.() || `EXP-${Date.now()}-${Math.random()}`,
+  id: createSecureId(),
   purpose: "",
   category: "Operations",
-  date: new Date().toISOString().slice(0, 10),
+  date: getLocalDate(),
   amount: "",
   receiptName: "",
 });
 
+const readReports = () => {
+  const result = readWeeklyReports([]);
+  return Array.isArray(result) ? result : [];
+};
+
+const readBudgets = () => {
+  const result = readDepartmentBudgets([]);
+  return Array.isArray(result) ? result : [];
+};
+
+const isValidDate = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00`);
+
+  return !Number.isNaN(date.getTime()) && getLocalDate(date) === value;
+};
+
 export default function WeeklyExpenditure() {
-  const [reports, setReports] = useState(() => readWeeklyReports([]));
-  const [budgets, setBudgets] = useState(() => readDepartmentBudgets([]));
+  const [reports, setReports] = useState(readReports);
+  const [budgets, setBudgets] = useState(readBudgets);
 
   const [week, setWeek] = useState(getWeekDates);
   const [submittedBy, setSubmittedBy] = useState("");
   const [expenses, setExpenses] = useState([createExpense()]);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("error");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const refreshReports = () => setReports(readWeeklyReports([]));
-    const refreshBudgets = () => setBudgets(readDepartmentBudgets([]));
+    const refreshReports = () => setReports(readReports());
+    const refreshBudgets = () => setBudgets(readBudgets());
 
     const unsubscribeReports = subscribeToWeeklyReportUpdates(refreshReports);
 
     const unsubscribeBudgets = subscribeToFinanceUpdates(refreshBudgets);
 
     return () => {
-      unsubscribeReports();
-      unsubscribeBudgets();
+      unsubscribeReports?.();
+      unsubscribeBudgets?.();
     };
   }, []);
 
@@ -89,19 +133,31 @@ export default function WeeklyExpenditure() {
     [budgets],
   );
 
-  const allocatedBudget = approvedBudgets.reduce(
-    (total, budget) => total + (Number(budget.amount) || 0),
-    0,
+  const allocatedBudget = useMemo(
+    () =>
+      approvedBudgets.reduce(
+        (total, budget) => total + (Number(budget.amount) || 0),
+        0,
+      ),
+    [approvedBudgets],
   );
 
-  const recordedSpent = approvedBudgets.reduce(
-    (total, budget) => total + (Number(budget.spent) || 0),
-    0,
+  const recordedSpent = useMemo(
+    () =>
+      approvedBudgets.reduce(
+        (total, budget) => total + (Number(budget.spent) || 0),
+        0,
+      ),
+    [approvedBudgets],
   );
 
-  const weeklyTotal = expenses.reduce(
-    (total, expense) => total + (Number(expense.amount) || 0),
-    0,
+  const weeklyTotal = useMemo(
+    () =>
+      expenses.reduce(
+        (total, expense) => total + (Number(expense.amount) || 0),
+        0,
+      ),
+    [expenses],
   );
 
   const remainingBudget = allocatedBudget - recordedSpent;
@@ -122,10 +178,18 @@ export default function WeeklyExpenditure() {
         expense.id === id ? { ...expense, [field]: value } : expense,
       ),
     );
+
+    setMessage("");
   };
 
   const addExpense = () => {
-    setExpenses((previous) => [...previous, createExpense()]);
+    try {
+      setExpenses((previous) => [...previous, createExpense()]);
+      setMessage("");
+    } catch (error) {
+      setMessageType("error");
+      setMessage(error.message);
+    }
   };
 
   const removeExpense = (id) => {
@@ -134,22 +198,29 @@ export default function WeeklyExpenditure() {
         ? previous.filter((expense) => expense.id !== id)
         : previous,
     );
+
+    setMessage("");
   };
 
   const submitReport = (event) => {
     event.preventDefault();
 
+    if (isSubmitting) return;
+
     if (!submittedBy.trim()) {
+      setMessageType("error");
       setMessage("Enter the name of the person submitting this report.");
       return;
     }
 
-    if (!week.weekStart || !week.weekEnd) {
-      setMessage("Select the reporting week.");
+    if (!isValidDate(week.weekStart) || !isValidDate(week.weekEnd)) {
+      setMessageType("error");
+      setMessage("Select valid reporting week dates.");
       return;
     }
 
     if (week.weekEnd < week.weekStart) {
+      setMessageType("error");
       setMessage("The week ending date cannot be before the starting date.");
       return;
     }
@@ -157,13 +228,18 @@ export default function WeeklyExpenditure() {
     const invalidExpense = expenses.find(
       (expense) =>
         !expense.purpose.trim() ||
-        !expense.date ||
+        !isValidDate(expense.date) ||
+        expense.date < week.weekStart ||
+        expense.date > week.weekEnd ||
         !Number.isFinite(Number(expense.amount)) ||
         Number(expense.amount) <= 0,
     );
 
     if (invalidExpense) {
-      setMessage("Complete every expense description, date and valid amount.");
+      setMessageType("error");
+      setMessage(
+        "Check every expense. Each must have a description, a valid date within the reporting week, and an amount greater than zero.",
+      );
       return;
     }
 
@@ -176,16 +252,27 @@ export default function WeeklyExpenditure() {
     );
 
     if (existingReport) {
+      setMessageType("error");
       setMessage(
         "A report for this department and week has already been submitted. Check its review status below.",
       );
       return;
     }
 
+    let reportId;
+
+    try {
+      reportId = createSecureId();
+    } catch (error) {
+      setMessageType("error");
+      setMessage(error.message);
+      return;
+    }
+
     const submittedAt = new Date().toISOString();
 
     const report = {
-      id: `PA-WEEK-${globalThis.crypto.randomUUID()}`,
+      id: `PA-WEEK-${reportId}`,
       department: DEPARTMENT,
       status: "Submitted",
       submittedBy: submittedBy.trim(),
@@ -194,9 +281,12 @@ export default function WeeklyExpenditure() {
       totalSpent: weeklyTotal,
       allocatedBudget,
       remainingBudget: remainingBudget - weeklyTotal,
+      exceedsBudget: weeklyTotal > remainingBudget,
       submittedAt,
       expenses: expenses.map((expense) => ({
         ...expense,
+        purpose: expense.purpose.trim(),
+        receiptName: expense.receiptName.trim(),
         amount: Number(expense.amount),
       })),
       reviewComment: "",
@@ -206,14 +296,29 @@ export default function WeeklyExpenditure() {
 
     const updatedReports = [...reports, report];
 
-    saveWeeklyReports(updatedReports);
-    setReports(updatedReports);
+    setIsSubmitting(true);
 
-    setMessage(
-      "Weekly expenditure report submitted successfully to Finance & Accounts.",
-    );
+    try {
+      saveWeeklyReports(updatedReports);
 
-    setExpenses([createExpense()]);
+      setReports(updatedReports);
+      setMessageType("success");
+      setMessage(
+        weeklyTotal > remainingBudget
+          ? "Report submitted successfully. Note: reported expenditure exceeds the remaining approved allocation and requires Finance review."
+          : "Weekly expenditure report submitted successfully to Finance & Accounts.",
+      );
+
+      setExpenses([createExpense()]);
+    } catch (error) {
+      setMessageType("error");
+      setMessage(
+        error?.message ||
+          "The weekly report could not be saved. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -254,7 +359,11 @@ export default function WeeklyExpenditure() {
       </div>
 
       {message && (
-        <div className="pa-weekly-message" role="status">
+        <div
+          className={`pa-weekly-message ${messageType}`}
+          role="status"
+          aria-live="polite"
+        >
           {message}
         </div>
       )}
@@ -271,6 +380,7 @@ export default function WeeklyExpenditure() {
                 value={submittedBy}
                 onChange={(event) => setSubmittedBy(event.target.value)}
                 placeholder="Department Head / Authorised Officer"
+                maxLength={150}
                 required
               />
             </label>
@@ -321,6 +431,7 @@ export default function WeeklyExpenditure() {
               type="button"
               className="pa-weekly-add-button"
               onClick={addExpense}
+              disabled={isSubmitting}
             >
               + Add Expense
             </button>
@@ -337,6 +448,7 @@ export default function WeeklyExpenditure() {
                       type="button"
                       className="pa-weekly-remove-button"
                       onClick={() => removeExpense(expense.id)}
+                      disabled={isSubmitting}
                     >
                       Remove
                     </button>
@@ -353,6 +465,7 @@ export default function WeeklyExpenditure() {
                         updateExpense(expense.id, "purpose", event.target.value)
                       }
                       placeholder="Describe the expense"
+                      maxLength={250}
                       required
                     />
                   </label>
@@ -386,6 +499,8 @@ export default function WeeklyExpenditure() {
                     <input
                       type="date"
                       value={expense.date}
+                      min={week.weekStart}
+                      max={week.weekEnd}
                       onChange={(event) =>
                         updateExpense(expense.id, "date", event.target.value)
                       }
@@ -397,8 +512,8 @@ export default function WeeklyExpenditure() {
                     Amount (KSh)
                     <input
                       type="number"
-                      min="1"
-                      step="1"
+                      min="0.01"
+                      step="0.01"
                       value={expense.amount}
                       onChange={(event) =>
                         updateExpense(expense.id, "amount", event.target.value)
@@ -421,6 +536,7 @@ export default function WeeklyExpenditure() {
                         )
                       }
                       placeholder="Enter receipt number or document name"
+                      maxLength={150}
                     />
                   </label>
                 </div>
@@ -436,6 +552,7 @@ export default function WeeklyExpenditure() {
 
         <div className="pa-content-card pa-weekly-submission-note">
           <h3>Submission and Review</h3>
+
           <p>
             Once submitted, this report will appear in Finance & Accounts under
             Weekly Expenditure Reports. Finance can mark it as reviewed or
@@ -448,8 +565,12 @@ export default function WeeklyExpenditure() {
             expenditure through its financial controls.
           </p>
 
-          <button type="submit" className="pa-weekly-submit-button">
-            Submit Weekly Report to Finance
+          <button
+            type="submit"
+            className="pa-weekly-submit-button"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Submitting..." : "Submit Weekly Report to Finance"}
           </button>
         </div>
       </form>
@@ -461,29 +582,34 @@ export default function WeeklyExpenditure() {
           <p>No weekly reports have been submitted yet.</p>
         ) : (
           <div className="pa-weekly-history">
-            {departmentReports.map((report) => (
-              <article key={report.id}>
-                <div>
-                  <strong>
-                    {formatDate(report.weekStart)} –{" "}
-                    {formatDate(report.weekEnd)}
-                  </strong>
-                  <span>{formatMoney(report.totalSpent)}</span>
-                  <small>Submitted by {report.submittedBy || "—"}</small>
-                  {report.reviewComment && (
-                    <small>Finance comment: {report.reviewComment}</small>
-                  )}
-                </div>
+            {departmentReports.map((report) => {
+              const status = String(report.status || "Submitted");
 
-                <span
-                  className={`pa-weekly-status ${report.status
-                    .toLowerCase()
-                    .replaceAll(" ", "-")}`}
-                >
-                  {report.status}
-                </span>
-              </article>
-            ))}
+              const statusClass = status.toLowerCase().replace(/\s+/g, "-");
+
+              return (
+                <article key={report.id}>
+                  <div>
+                    <strong>
+                      {formatDate(report.weekStart)} –{" "}
+                      {formatDate(report.weekEnd)}
+                    </strong>
+
+                    <span>{formatMoney(report.totalSpent)}</span>
+
+                    <small>Submitted by {report.submittedBy || "—"}</small>
+
+                    {report.reviewComment && (
+                      <small>Finance comment: {report.reviewComment}</small>
+                    )}
+                  </div>
+
+                  <span className={`pa-weekly-status ${statusClass}`}>
+                    {status}
+                  </span>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

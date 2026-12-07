@@ -167,10 +167,9 @@
 
 .finance-audit-filters {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(150px, 190px) minmax(
-      140px,
-      170px
-    ) auto;
+  grid-template-columns:
+    minmax(180px, 1fr) minmax(150px, 190px) minmax(140px, 170px)
+    auto;
   gap: 11px;
   margin-bottom: 23px;
 }
@@ -459,4 +458,23 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+.finance-audit-error {
+  border-color: #e8c9c5;
+  border-left-color: #b44c43;
+  background: #fbf0ee;
+}
+
+.finance-audit-error strong {
+  color: #a63e36;
+}
+
+.finance-audit-error p {
+  color: #875c56;
+}
+
+.finance-audit button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 26px;
+  min-width: 0;
   color: #eee9df;
 }
 
@@ -77,6 +78,7 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+  min-width: 0;
   padding: 23px;
   border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 10px;
@@ -116,6 +118,7 @@
 .cswe-field input,
 .cswe-field select {
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   padding: 12px 13px;
   border: 1px solid rgba(185, 154, 98, 0.25);
@@ -145,7 +148,9 @@
   color: #d4b477;
   font-size: 11px;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .cswe-add-button:hover {
@@ -160,6 +165,7 @@
 }
 
 .cswe-expense-card {
+  min-width: 0;
   padding: 18px;
   border: 1px solid rgba(185, 154, 98, 0.17);
   border-radius: 8px;
@@ -210,6 +216,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   padding: 17px;
   border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 7px;
@@ -229,9 +236,31 @@
 
 .cswe-message {
   margin: 0;
+  padding: 13px 15px;
+  border: 1px solid rgba(185, 154, 98, 0.25);
+  border-radius: 6px;
+  background: rgba(185, 154, 98, 0.06);
   color: #d4b477;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.7;
+}
+
+.cswe-message-success {
+  border-color: rgba(105, 165, 120, 0.4);
+  background: rgba(105, 165, 120, 0.08);
+  color: #a8d2af;
+}
+
+.cswe-message-warning {
+  border-color: rgba(210, 165, 80, 0.4);
+  background: rgba(210, 165, 80, 0.08);
+  color: #e2c17f;
+}
+
+.cswe-message-error {
+  border-color: rgba(190, 100, 100, 0.4);
+  background: rgba(190, 100, 100, 0.08);
+  color: #e0a0a0;
 }
 
 .cswe-submit-button {
@@ -244,7 +273,7 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .cswe-submit-button:hover:not(:disabled) {
@@ -268,6 +297,7 @@
 }
 
 .cswe-report-card {
+  min-width: 0;
   padding: 19px;
   border: 1px solid rgba(185, 154, 98, 0.17);
   border-radius: 8px;
@@ -316,6 +346,7 @@
 .cswe-report-amount strong {
   color: #d4b477;
   font-size: 17px;
+  overflow-wrap: anywhere;
 }
 
 .cswe-report-meta {
@@ -327,6 +358,9 @@
 }
 
 .cswe-review-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 17px;
   padding: 14px;
   border-radius: 6px;
@@ -339,7 +373,7 @@
 }
 
 .cswe-review-comment p {
-  margin: 8px 0;
+  margin: 0;
   color: #bbb3a7;
   font-size: 12px;
   line-height: 1.6;
@@ -368,6 +402,11 @@
   color: #999187;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.cswe-workspace button:focus-visible {
+  outline: 2px solid #d4b477;
+  outline-offset: 3px;
 }
 
 @media (max-width: 760px) {
@@ -410,5 +449,13 @@
   .cswe-report-amount {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cswe-add-button,
+  .cswe-remove-button,
+  .cswe-submit-button {
+    transition: none;
   }
 }

@@ -321,6 +321,8 @@ export default function Receipt() {
               <strong>
                 {receipt.bookingReference ||
                   receipt.enquiryReference ||
+                  receipt.bookingId ||
+                  receipt.enquiryId ||
                   "Not available"}
               </strong>
             </div>
@@ -334,17 +336,13 @@ export default function Receipt() {
             <div>
               <span>Payment Method</span>
 
-              <strong>{receipt.paymentMethod || "M-Pesa"}</strong>
+              <strong>{receipt.paymentSource || "Not available"}</strong>
             </div>
 
             <div>
-              <span>M-Pesa Transaction Code</span>
+              <span>Transaction Reference</span>
 
-              <strong>
-                {receipt.mpesaTransactionCode ||
-                  receipt.transactionCode ||
-                  "Not available"}
-              </strong>
+              <strong>{receipt.transactionReference || "Not available"}</strong>
             </div>
           </section>
 

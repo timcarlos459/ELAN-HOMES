@@ -1196,3 +1196,15 @@
 .finance-sidebar-bottom {
   flex-shrink: 0;
 }
+.finance-sidebar {
+  flex-shrink: 0;
+}
+
+.finance-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.finance-content > * {
+  min-width: 0;
+}

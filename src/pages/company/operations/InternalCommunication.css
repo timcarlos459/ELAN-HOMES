@@ -479,3 +479,166 @@
     padding: 18px;
   }
 }
+/* ACCESSIBILITY AND FOCUS */
+.ic-workspace button:focus-visible,
+.ic-workspace input:focus-visible,
+.ic-workspace select:focus-visible,
+.ic-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* BUTTON REFINEMENTS */
+.ic-primary-button,
+.ic-secondary-button,
+.ic-select-all,
+.ic-tabs button,
+.ic-view-button {
+  transition: 0.2s ease;
+}
+
+.ic-primary-button:active,
+.ic-secondary-button:active,
+.ic-view-button:active {
+  transform: translateY(1px);
+}
+
+/* RECIPIENT SECTION */
+.ic-recipient-option {
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.ic-recipient-option span {
+  overflow-wrap: anywhere;
+}
+
+/* TABLE REFINEMENTS */
+.ic-table-wrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c9b58f #f5f2ec;
+}
+
+.ic-table-wrap::-webkit-scrollbar {
+  height: 7px;
+}
+
+.ic-table-wrap::-webkit-scrollbar-track {
+  background: #f5f2ec;
+}
+
+.ic-table-wrap::-webkit-scrollbar-thumb {
+  background: #c9b58f;
+  border-radius: 10px;
+}
+
+.ic-table {
+  min-width: 850px;
+}
+
+.ic-table tbody tr:hover {
+  background: #fdfbf7;
+}
+
+.ic-table td {
+  overflow-wrap: anywhere;
+}
+
+/* MODAL REFINEMENTS */
+.ic-modal-backdrop {
+  overflow-y: auto;
+}
+
+.ic-modal {
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+
+.ic-modal-header > button:hover {
+  background: #e9e2d5;
+  color: #927747;
+}
+
+/* MESSAGE AND NOTICE */
+.ic-message {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ic-notice {
+  border-radius: 6px;
+}
+
+/* RESPONSIVE REFINEMENTS */
+@media (max-width: 768px) {
+  .ic-heading {
+    gap: 15px;
+  }
+
+  .ic-heading > button {
+    width: 100%;
+  }
+
+  .ic-toolbar {
+    gap: 13px;
+  }
+
+  .ic-tabs {
+    width: 100%;
+  }
+
+  .ic-tabs button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .ic-stats {
+    gap: 10px;
+  }
+
+  .ic-stat-card {
+    padding: 16px;
+  }
+
+  .ic-form,
+  .ic-records-panel {
+    padding: 14px;
+  }
+
+  .ic-recipient-section {
+    padding: 13px;
+  }
+
+  .ic-form-actions {
+    flex-direction: column;
+  }
+
+  .ic-form-actions button {
+    width: 100%;
+  }
+
+  .ic-modal-backdrop {
+    padding: 10px;
+  }
+
+  .ic-modal {
+    max-height: 90vh;
+    padding: 16px;
+  }
+
+  .ic-tabs button {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic-workspace *,
+  .ic-workspace *::before,
+  .ic-workspace *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

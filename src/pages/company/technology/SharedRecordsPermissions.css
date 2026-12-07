@@ -450,3 +450,132 @@
     transition: none !important;
   }
 }
+
+/* SHARED RECORDS PERMISSIONS — FINAL REFINEMENTS */
+
+.shared-records-page,
+.shared-records-page * {
+  box-sizing: border-box;
+}
+
+.shared-records-page,
+.shared-records-header,
+.shared-records-card,
+.shared-records-section-heading,
+.shared-records-form,
+.shared-records-policy-grid article {
+  min-width: 0;
+}
+
+.shared-records-page h1,
+.shared-records-page h2,
+.shared-records-page h3,
+.shared-records-page p,
+.shared-records-page strong {
+  overflow-wrap: anywhere;
+}
+
+/* Feedback messages */
+.shared-records-feedback {
+  padding: 13px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.shared-records-feedback.success {
+  border: 1px solid #d8e7d5;
+  background: #f1f7ef;
+  color: #52794e;
+}
+
+.shared-records-feedback.error {
+  border: 1px solid #e8c9c3;
+  background: #fbf3f1;
+  color: #914c43;
+}
+
+/* Four-column layout for the nine form fields */
+.shared-records-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.shared-records-table-wrapper {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shared-records-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.shared-records-page button:focus-visible,
+.shared-records-page input:focus-visible,
+.shared-records-page select:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.shared-records-form {
+  overflow: visible;
+}
+
+.shared-records-form-actions {
+  align-items: center;
+}
+
+.shared-records-policy-grid article {
+  min-width: 0;
+}
+
+@media (max-width: 950px) {
+  .shared-records-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .shared-records-form-grid,
+  .shared-records-filters,
+  .shared-records-policy-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .shared-records-section-heading {
+    align-items: stretch;
+  }
+
+  .shared-records-actions {
+    width: 100%;
+  }
+
+  .shared-records-actions button {
+    flex: 1;
+  }
+
+  .shared-records-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shared-records-form-actions button {
+    width: 100%;
+  }
+
+  .shared-records-header-status {
+    align-self: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shared-records-page *,
+  .shared-records-page *::before,
+  .shared-records-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

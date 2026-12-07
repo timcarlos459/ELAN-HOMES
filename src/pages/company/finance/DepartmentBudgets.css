@@ -697,3 +697,21 @@
     grid-column: auto;
   }
 }
+/* EMPTY AND FEEDBACK STATES */
+
+.budget-message {
+  overflow-wrap: anywhere;
+}
+
+.budget-table td {
+  overflow-wrap: anywhere;
+}
+
+.department-budgets button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.budget-empty-note {
+  line-height: 1.7;
+}

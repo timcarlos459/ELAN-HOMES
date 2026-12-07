@@ -2,8 +2,9 @@
   display: flex;
   flex-direction: column;
   gap: 25px;
-  color: #292722;
   width: 100%;
+  min-width: 0;
+  color: #e9e5dc;
 }
 
 .live-support-heading {
@@ -26,12 +27,12 @@
 .live-support-heading h1 {
   margin: 0 0 8px;
   font-size: 29px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .live-support-heading p {
   margin: 0;
-  color: #85817a;
+  color: #999;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -40,10 +41,30 @@
   padding: 10px 15px;
   border: 1px solid rgba(185, 154, 98, 0.4);
   border-radius: 6px;
-  color: #a88952;
+  color: #d5bd8c;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.3px;
+}
+
+.live-support-feedback {
+  padding: 13px 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.live-support-feedback-success {
+  border-color: rgba(100, 170, 120, 0.35);
+  background: rgba(65, 150, 105, 0.1);
+  color: #9bc8a9;
+}
+
+.live-support-feedback-error {
+  border-color: rgba(210, 100, 100, 0.35);
+  background: rgba(190, 65, 65, 0.1);
+  color: #e99b9b;
 }
 
 .live-support-stats {
@@ -53,24 +74,25 @@
 }
 
 .live-support-stat {
+  min-width: 0;
   padding: 19px;
-  border: 1px solid #eae6df;
+  border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 9px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.025);
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
 .live-support-stat span {
-  color: #89847c;
+  color: #999;
   font-size: 12px;
 }
 
 .live-support-stat strong {
   color: #b99a62;
   font-size: 27px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .live-support-layout {
@@ -78,14 +100,15 @@
   grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+  min-width: 0;
 }
 
 .live-support-inbox,
 .live-support-main {
   min-width: 0;
-  border: 1px solid #eae6df;
+  border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 10px;
-  background: #fff;
+  background: #191919;
 }
 
 .live-support-inbox {
@@ -97,12 +120,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 19px;
-  border-bottom: 1px solid #eeeae4;
+  border-bottom: 1px solid rgba(185, 154, 98, 0.15);
 }
 
 .live-support-inbox-heading h2 {
   margin: 0;
+  color: #e9e5dc;
   font-size: 15px;
+  font-weight: 500;
 }
 
 .live-support-inbox-heading span {
@@ -111,8 +136,8 @@
   width: 27px;
   height: 27px;
   border-radius: 50%;
-  background: #f5f0e7;
-  color: #a88952;
+  background: rgba(185, 154, 98, 0.12);
+  color: #d5bd8c;
   font-size: 11px;
   font-weight: 700;
 }
@@ -123,12 +148,16 @@
   width: calc(100% - 30px);
   margin: 14px 15px 0;
   padding: 11px 12px;
-  border: 1px solid #e8e3db;
+  border: 1px solid rgba(185, 154, 98, 0.25);
   border-radius: 6px;
   outline: none;
-  background: #fff;
-  color: #292722;
+  background: #111;
+  color: #e9e5dc;
   font-size: 12px;
+}
+
+.live-support-search::placeholder {
+  color: #777;
 }
 
 .live-support-search:focus,
@@ -136,11 +165,13 @@
 .live-support-assignment-row input:focus,
 .live-support-reply-form textarea:focus {
   border-color: #b99a62;
+  box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.1);
 }
 
 .live-support-conversation-list {
   max-height: 650px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   margin-top: 12px;
 }
 
@@ -151,8 +182,9 @@
   width: 100%;
   padding: 16px;
   border: 0;
-  border-top: 1px solid #f0ede8;
-  background: #fff;
+  border-top: 1px solid rgba(185, 154, 98, 0.12);
+  background: transparent;
+  color: #e9e5dc;
   text-align: left;
   cursor: pointer;
   transition: background 0.2s ease;
@@ -160,7 +192,7 @@
 
 .live-support-conversation:hover,
 .live-support-conversation.active {
-  background: #faf7f1;
+  background: rgba(185, 154, 98, 0.07);
 }
 
 .live-support-conversation.active {
@@ -175,28 +207,29 @@
 }
 
 .live-support-conversation-top strong {
-  color: #292722;
+  color: #e9e5dc;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .live-support-status-tag {
   flex-shrink: 0;
   padding: 5px 7px;
   border-radius: 4px;
-  background: #f3efe8;
-  color: #8b744a;
+  background: rgba(185, 154, 98, 0.13);
+  color: #d5bd8c;
   font-size: 9px;
   font-weight: 700;
 }
 
 .live-support-status-tag.in-progress {
-  background: #edf2f8;
-  color: #54718e;
+  background: rgba(65, 125, 180, 0.14);
+  color: #8eb9df;
 }
 
 .live-support-status-tag.closed {
-  background: #edf3ed;
-  color: #547454;
+  background: rgba(65, 150, 105, 0.13);
+  color: #82c69e;
 }
 
 .live-support-reference {
@@ -204,18 +237,19 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.5px;
+  overflow-wrap: anywhere;
 }
 
 .live-support-conversation p {
   margin: 0;
-  color: #85817a;
+  color: #aaa;
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .live-support-conversation small {
-  color: #aaa49a;
+  color: #777;
   font-size: 10px;
 }
 
@@ -226,12 +260,14 @@
 
 .live-support-empty h3 {
   margin: 0 0 9px;
+  color: #e9e5dc;
   font-size: 13px;
+  font-weight: 500;
 }
 
 .live-support-empty p {
   margin: 0;
-  color: #89847c;
+  color: #999;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -254,12 +290,14 @@
 
 .live-support-no-selection h2 {
   margin: 0 0 10px;
+  color: #e9e5dc;
   font-size: 18px;
+  font-weight: 500;
 }
 
 .live-support-no-selection p {
   max-width: 390px;
-  color: #89847c;
+  color: #999;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -271,17 +309,20 @@
   gap: 15px;
   flex-wrap: wrap;
   padding-bottom: 18px;
-  border-bottom: 1px solid #eeeae4;
+  border-bottom: 1px solid rgba(185, 154, 98, 0.15);
 }
 
 .live-support-customer-header h2 {
   margin: 0 0 6px;
+  color: #e9e5dc;
   font-size: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .live-support-customer-header p {
   margin: 0;
-  color: #89847c;
+  color: #999;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -290,6 +331,7 @@
   color: #b99a62;
   font-size: 11px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .live-support-customer-details {
@@ -297,8 +339,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
   padding: 17px;
+  border: 1px solid rgba(185, 154, 98, 0.12);
   border-radius: 8px;
-  background: #faf8f4;
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .live-support-customer-details div {
@@ -309,13 +352,14 @@
 }
 
 .live-support-customer-details span {
-  color: #99938a;
+  color: #999;
   font-size: 10px;
 }
 
 .live-support-customer-details strong {
-  color: #37332d;
+  color: #e9e5dc;
   font-size: 12px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -324,7 +368,7 @@
   grid-template-columns: 1fr;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 1px solid #eeeae4;
+  border-bottom: 1px solid rgba(185, 154, 98, 0.15);
 }
 
 .live-support-management form,
@@ -336,9 +380,9 @@
 
 .live-support-management label,
 .live-support-reply-form label {
-  color: #777168;
+  color: #c4c0b8;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .live-support-assignment-row {
@@ -350,10 +394,16 @@
   flex: 1;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid #e8e3db;
+  border: 1px solid rgba(185, 154, 98, 0.25);
   border-radius: 5px;
   outline: none;
+  background: #111;
+  color: #e9e5dc;
   font-size: 12px;
+}
+
+.live-support-assignment-row input::placeholder {
+  color: #777;
 }
 
 .live-support-assignment-row button,
@@ -362,10 +412,24 @@
   border: 1px solid #b99a62;
   border-radius: 5px;
   background: #b99a62;
-  color: #fff;
+  color: #111;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.live-support-assignment-row button:hover:not(:disabled),
+.live-support-reply-form button:hover:not(:disabled) {
+  background: #d0b47e;
+}
+
+.live-support-assignment-row button:disabled,
+.live-support-reply-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .live-support-status-actions {
@@ -375,9 +439,9 @@
 }
 
 .live-support-status-actions > span {
-  color: #777168;
+  color: #c4c0b8;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .live-support-status-actions > div {
@@ -388,45 +452,57 @@
 
 .live-support-status-actions button {
   padding: 8px 13px;
-  border: 1px solid #ded7ca;
+  border: 1px solid rgba(185, 154, 98, 0.3);
   border-radius: 5px;
-  background: #fff;
-  color: #6f675c;
+  background: transparent;
+  color: #d5bd8c;
   font-size: 10px;
   cursor: pointer;
 }
 
-.live-support-status-actions button:hover {
+.live-support-status-actions button:hover:not(:disabled),
+.live-support-status-actions button[aria-pressed="true"] {
   border-color: #b99a62;
-  color: #a88952;
+  background: rgba(185, 154, 98, 0.12);
+}
+
+.live-support-status-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .live-support-messages {
   display: flex;
   flex-direction: column;
   gap: 13px;
+  min-width: 0;
 }
 
 .live-support-messages-heading h3,
 .live-support-history h3 {
   margin: 0;
+  color: #e9e5dc;
   font-size: 14px;
+  font-weight: 500;
 }
 
 .live-support-message {
   max-width: 85%;
+  min-width: 0;
   padding: 13px 15px;
   border-radius: 8px;
 }
 
 .live-support-message.customer-message {
   align-self: flex-start;
-  background: #f5f2ec;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.045);
 }
 
 .live-support-message.staff-message {
   align-self: flex-end;
-  background: #f5eee1;
+  border: 1px solid rgba(185, 154, 98, 0.16);
+  background: rgba(185, 154, 98, 0.1);
 }
 
 .live-support-message-meta {
@@ -437,58 +513,72 @@
 }
 
 .live-support-message-meta strong {
-  color: #746344;
+  color: #d5bd8c;
   font-size: 10px;
 }
 
 .live-support-message-meta span {
-  color: #aaa49a;
+  color: #888;
   font-size: 9px;
 }
 
 .live-support-message p {
   margin: 0;
-  color: #464139;
+  color: #d4d0c8;
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
+.live-support-empty-message {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed rgba(185, 154, 98, 0.25);
+  border-radius: 6px;
+  color: #999;
+  font-size: 12px;
+  text-align: center;
+}
+
 .live-support-reply-form {
   padding: 17px;
-  border: 1px solid #eeeae4;
+  border: 1px solid rgba(185, 154, 98, 0.2);
   border-radius: 8px;
-  background: #fcfbf9;
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .live-support-reply-form textarea {
   width: 100%;
+  min-height: 100px;
   resize: vertical;
   padding: 12px;
-  border: 1px solid #e8e3db;
+  border: 1px solid rgba(185, 154, 98, 0.25);
   border-radius: 6px;
   outline: none;
+  background: #111;
+  color: #eee;
   font-family: inherit;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.live-support-reply-form textarea::placeholder {
+  color: #777;
 }
 
 .live-support-reply-form button {
   align-self: flex-end;
 }
 
-.live-support-reply-form button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .live-support-closed-notice {
   padding: 13px;
+  border: 1px solid rgba(100, 170, 120, 0.2);
   border-radius: 6px;
-  background: #f0f4ef;
-  color: #587357;
+  background: rgba(65, 150, 105, 0.08);
+  color: #9bc8a9;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .live-support-history {
@@ -496,7 +586,7 @@
   flex-direction: column;
   gap: 12px;
   padding-top: 17px;
-  border-top: 1px solid #eeeae4;
+  border-top: 1px solid rgba(185, 154, 98, 0.15);
 }
 
 .live-support-history > div {
@@ -507,13 +597,40 @@
 }
 
 .live-support-history > div strong {
-  color: #6e675d;
+  color: #d5bd8c;
   font-size: 11px;
+  font-weight: 500;
 }
 
 .live-support-history > div span {
-  color: #aaa49a;
+  color: #888;
   font-size: 10px;
+}
+
+.live-support-history > p {
+  margin: 0;
+  color: #999;
+  font-size: 11px;
+}
+
+.live-support-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.live-support-page button:focus-visible,
+.live-support-page input:focus-visible,
+.live-support-page select:focus-visible,
+.live-support-page textarea:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.5);
+  outline-offset: 3px;
 }
 
 @media (max-width: 1050px) {
@@ -541,6 +658,10 @@
 }
 
 @media (max-width: 480px) {
+  .live-support-page {
+    gap: 18px;
+  }
+
   .live-support-heading h1 {
     font-size: 24px;
   }
@@ -563,5 +684,20 @@
 
   .live-support-history > div {
     flex-direction: column;
+  }
+
+  .live-support-main {
+    padding: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-support-page *,
+  .live-support-page *::before,
+  .live-support-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

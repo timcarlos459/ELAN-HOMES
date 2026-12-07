@@ -9,18 +9,64 @@ import "./DepartmentBudget.css";
 
 const DEPARTMENT_NAME = "Curator Relations";
 
-const formatCurrency = (amount) =>
-  `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
+const REQUEST_TYPES = [
+  "Additional Budget",
+  "Budget Increase",
+  "Budget Reallocation",
+  "Emergency Funding",
+];
+
+const formatCurrency = (amount) => {
+  const value = Number(amount);
+
+  return `KSh ${
+    Number.isFinite(value)
+      ? value.toLocaleString("en-KE", {
+          maximumFractionDigits: 0,
+        })
+      : "0"
+  }`;
+};
+
+const formatDate = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-KE", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+const normalizeStatus = (status) =>
+  String(status || "Pending")
+    .trim()
+    .toLowerCase();
+
+const createRequestId = () => {
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error("Secure request ID generation is unavailable.");
+  }
+
+  return `CUR-BUD-${globalThis.crypto.randomUUID()}`;
+};
 
 function DepartmentBudget() {
-  const [refreshKey, setRefreshKey] = useState(0);
+  // The setter triggers refreshes without an unused state variable.
+  const [, setRefreshKey] = useState(0);
+
   const [requestAmount, setRequestAmount] = useState("");
   const [requestReason, setRequestReason] = useState("");
   const [requestType, setRequestType] = useState("Additional Budget");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  // Subscribe to Finance updates.
+  // Subscribe to shared Finance updates.
   useEffect(() => {
     const unsubscribe = subscribeToFinanceUpdates(() => {
       setRefreshKey((current) => current + 1);
@@ -29,13 +75,14 @@ function DepartmentBudget() {
     return unsubscribe;
   }, []);
 
-  // Read the latest shared Finance data whenever the component renders.
+  // Read the latest shared Finance budget.
   const budgets = readDepartmentBudgets([]).filter(
     (budget) =>
       budget.department === DEPARTMENT_NAME ||
       budget.departmentName === DEPARTMENT_NAME,
   );
 
+  // Read this department's budget requests.
   const requests = readBudgetChangeRequests([]).filter(
     (request) =>
       request.department === DEPARTMENT_NAME ||
@@ -44,78 +91,130 @@ function DepartmentBudget() {
 
   const budget = budgets[0] || {};
 
-  const allocation = Number(
-    budget.allocation ?? budget.allocated ?? budget.budget ?? 0,
+  const allocation = Math.max(
+    0,
+    Number(budget.allocation ?? budget.allocated ?? budget.budget ?? 0) || 0,
   );
 
-  const expenditure = Number(
-    budget.expenditure ?? budget.spent ?? budget.used ?? 0,
+  const expenditure = Math.max(
+    0,
+    Number(budget.expenditure ?? budget.spent ?? budget.used ?? 0) || 0,
   );
 
-  const remaining = Number(budget.remaining ?? allocation - expenditure);
+  const storedRemaining = Number(budget.remaining);
+
+  const remaining =
+    budget.remaining !== undefined && Number.isFinite(storedRemaining)
+      ? storedRemaining
+      : allocation - expenditure;
 
   const utilization =
-    allocation > 0 ? Math.min((expenditure / allocation) * 100, 100) : 0;
+    allocation > 0
+      ? Math.min(Math.max((expenditure / allocation) * 100, 0), 100)
+      : 0;
 
   const pendingRequests = requests.filter(
-    (item) => item.status === "Pending",
+    (item) => normalizeStatus(item.status) === "pending",
   ).length;
+
+  // Sort request history by most recent first.
+  const sortedRequests = requests.slice().sort((a, b) => {
+    const dateA = new Date(a.requestedAt || a.createdAt || 0).getTime();
+
+    const dateB = new Date(b.requestedAt || b.createdAt || 0).getTime();
+
+    return (
+      (Number.isFinite(dateB) ? dateB : 0) -
+      (Number.isFinite(dateA) ? dateA : 0)
+    );
+  });
 
   const handleRequest = (event) => {
     event.preventDefault();
+
+    if (submitting) return;
 
     setError("");
     setSuccess("");
 
     const amount = Number(requestAmount);
+    const reason = requestReason.trim();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Enter a valid budget amount.");
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setError("Enter a valid whole-number budget amount.");
       return;
     }
 
-    if (!requestReason.trim()) {
+    if (!REQUEST_TYPES.includes(requestType)) {
+      setError("Select a valid budget request type.");
+      return;
+    }
+
+    if (!reason) {
       setError("Provide a reason for this budget request.");
       return;
     }
 
-    const allRequests = readBudgetChangeRequests([]);
+    if (reason.length > 1000) {
+      setError("Please keep the reason within 1,000 characters.");
+      return;
+    }
 
-    const now = new Date().toISOString();
+    setSubmitting(true);
 
-    const newRequest = {
-      id: `CUR-BUD-${Date.now()}`,
-      department: DEPARTMENT_NAME,
-      departmentName: DEPARTMENT_NAME,
-      requestType,
-      amount,
-      reason: requestReason.trim(),
-      status: "Pending",
-      requestedAt: now,
-      requestedBy: "Curator Relations Department",
-      history: [
-        {
-          action: "Budget change request submitted",
-          date: now,
-        },
-      ],
-    };
+    try {
+      const allRequests = readBudgetChangeRequests([]);
 
-    saveBudgetChangeRequests([...allRequests, newRequest]);
+      if (!Array.isArray(allRequests)) {
+        throw new Error("Budget request records could not be read.");
+      }
 
-    setRequestAmount("");
-    setRequestReason("");
-    setRequestType("Additional Budget");
-    setSuccess("Your budget request has been submitted to Finance.");
+      const now = new Date().toISOString();
 
-    setRefreshKey((current) => current + 1);
+      const newRequest = {
+        id: createRequestId(),
+        department: DEPARTMENT_NAME,
+        departmentName: DEPARTMENT_NAME,
+        requestType,
+        amount,
+        reason,
+        status: "Pending",
+        requestedAt: now,
+        requestedBy: "Curator Relations Department",
+        history: [
+          {
+            action: "Budget change request submitted",
+            date: now,
+          },
+        ],
+      };
+
+      const result = saveBudgetChangeRequests([...allRequests, newRequest]);
+
+      if (result === false) {
+        throw new Error("The budget request could not be saved.");
+      }
+
+      setRequestAmount("");
+      setRequestReason("");
+      setRequestType("Additional Budget");
+
+      setSuccess("Your budget request has been submitted to Finance.");
+
+      // Refresh the displayed budget requests.
+      setRefreshKey((current) => current + 1);
+    } catch (saveError) {
+      setError(
+        saveError.message ||
+          "Unable to submit the budget request. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="crb-workspace">
-      {/* Keeps the refresh state connected to the rendered component. */}
-      <span hidden>{refreshKey}</span>
-
       <div className="crb-heading">
         <div>
           <h2>Department Budget</h2>
@@ -164,7 +263,14 @@ function DepartmentBudget() {
           <span>{utilization.toFixed(1)}%</span>
         </div>
 
-        <div className="crb-progress-track">
+        <div
+          className="crb-progress-track"
+          role="progressbar"
+          aria-label="Budget utilisation"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Number(utilization.toFixed(1))}
+        >
           <div
             className="crb-progress-fill"
             style={{ width: `${utilization}%` }}
@@ -189,9 +295,17 @@ function DepartmentBudget() {
           <h3>Request Budget Adjustment</h3>
         </div>
 
-        {success && <div className="crb-success">{success}</div>}
+        {success && (
+          <div className="crb-success" role="status" aria-live="polite">
+            {success}
+          </div>
+        )}
 
-        {error && <div className="crb-error">{error}</div>}
+        {error && (
+          <div className="crb-error" role="alert" aria-live="assertive">
+            {error}
+          </div>
+        )}
 
         <form className="crb-form" onSubmit={handleRequest}>
           <label>
@@ -199,11 +313,13 @@ function DepartmentBudget() {
             <select
               value={requestType}
               onChange={(event) => setRequestType(event.target.value)}
+              disabled={submitting}
             >
-              <option value="Additional Budget">Additional Budget</option>
-              <option value="Budget Increase">Budget Increase</option>
-              <option value="Budget Reallocation">Budget Reallocation</option>
-              <option value="Emergency Funding">Emergency Funding</option>
+              {REQUEST_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -216,6 +332,8 @@ function DepartmentBudget() {
               value={requestAmount}
               onChange={(event) => setRequestAmount(event.target.value)}
               placeholder="Enter amount"
+              disabled={submitting}
+              required
             />
           </label>
 
@@ -223,15 +341,22 @@ function DepartmentBudget() {
             Reason for Request
             <textarea
               rows="4"
+              maxLength={1000}
               value={requestReason}
               onChange={(event) => setRequestReason(event.target.value)}
               placeholder="Explain why the department needs this budget adjustment..."
+              disabled={submitting}
+              required
             />
           </label>
 
           <div className="crb-full-width crb-form-actions">
-            <button type="submit" className="crb-primary-btn">
-              Submit Request to Finance
+            <button
+              type="submit"
+              className="crb-primary-btn"
+              disabled={submitting}
+            >
+              {submitting ? "Submitting..." : "Submit Request to Finance"}
             </button>
           </div>
         </form>
@@ -242,7 +367,7 @@ function DepartmentBudget() {
           <h3>Budget Request History</h3>
         </div>
 
-        {requests.length === 0 ? (
+        {sortedRequests.length === 0 ? (
           <div className="crb-empty-note">
             No budget requests have been submitted by this department.
           </div>
@@ -260,36 +385,24 @@ function DepartmentBudget() {
               </thead>
 
               <tbody>
-                {requests
-                  .slice()
-                  .sort(
-                    (a, b) =>
-                      new Date(b.requestedAt || b.createdAt || 0) -
-                      new Date(a.requestedAt || a.createdAt || 0),
-                  )
-                  .map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.id}</td>
+                {sortedRequests.map((item, index) => {
+                  const status = normalizeStatus(item.status);
+                  const statusClass = status.replace(/[^a-z0-9]+/g, "-");
+
+                  return (
+                    <tr key={item.id || `budget-request-${index}`}>
+                      <td>{item.id || "Reference unavailable"}</td>
                       <td>{item.requestType || "Budget Request"}</td>
                       <td>{formatCurrency(item.amount)}</td>
+                      <td>{formatDate(item.requestedAt || item.createdAt)}</td>
                       <td>
-                        {item.requestedAt
-                          ? new Date(item.requestedAt).toLocaleDateString()
-                          : "—"}
-                      </td>
-                      <td>
-                        <span
-                          className={`crb-status ${String(
-                            item.status || "Pending",
-                          )
-                            .toLowerCase()
-                            .replace(/\s+/g, "-")}`}
-                        >
+                        <span className={`crb-status ${statusClass}`}>
                           {item.status || "Pending"}
                         </span>
                       </td>
                     </tr>
-                  ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

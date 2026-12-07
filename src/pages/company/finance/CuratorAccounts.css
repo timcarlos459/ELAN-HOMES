@@ -537,3 +537,34 @@
     transition-duration: 0.01ms !important;
   }
 }
+.curator-account-feedback {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid #d9c9a8;
+  border-radius: 4px;
+  background: #fcfaf5;
+  color: #806638;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.curator-account-feedback.error {
+  border-color: #c98b75;
+  background: #fff8f5;
+  color: #995b45;
+}
+
+.curator-account-feedback.success {
+  border-color: #b9d3bd;
+  background: #f5faf5;
+  color: #47734e;
+}
+.curator-account-table td,
+.curator-payment-table td {
+  overflow-wrap: anywhere;
+}
+
+.curator-account-table-wrapper,
+.curator-payment-table-wrapper {
+  max-width: 100%;
+}

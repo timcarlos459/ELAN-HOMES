@@ -1,4 +1,5 @@
 import "./CustomerFollowUpsWorkspace.css";
+
 import {
   getCustomerName,
   getCustomerEmail,
@@ -11,12 +12,39 @@ import {
 const getFollowUps = (record) =>
   Array.isArray(record?.followUps) ? record.followUps : [];
 
+const normalizeStatus = (status) =>
+  String(status || "Pending")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
 const getFollowUpStatus = (followUp) => followUp.status || "Pending";
 
 const getFollowUpType = (followUp) => followUp.type || "General Follow-Up";
 
 const isCompleted = (followUp) =>
-  ["completed", "closed"].includes(getFollowUpStatus(followUp).toLowerCase());
+  ["completed", "closed", "cancelled"].includes(
+    normalizeStatus(getFollowUpStatus(followUp)),
+  );
+
+const getValidDate = (value) => {
+  if (!value) return null;
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const isOverdue = (followUp, now = new Date()) => {
+  if (isCompleted(followUp)) return false;
+
+  const dueDate = getValidDate(followUp.dueAt);
+
+  return Boolean(dueDate && dueDate < now);
+};
+
+const getStatusClass = (status) =>
+  normalizeStatus(status).replace(/[^a-z0-9]+/g, "-");
 
 function StatCard({ label, value, description }) {
   return (
@@ -29,16 +57,28 @@ function StatCard({ label, value, description }) {
 }
 
 function CustomerFollowUpsWorkspace({ records = [] }) {
+  const now = new Date();
+
   const followUpItems = records.flatMap((record) =>
     getFollowUps(record).map((followUp) => ({
       ...followUp,
       enquiryId: record.id,
-      customerName: followUp.customerName || getCustomerName(record),
-      customerEmail: followUp.customerEmail || getCustomerEmail(record),
-      customerPhone: followUp.customerPhone || getCustomerPhone(record),
-      listingTitle: followUp.listingTitle || getListingTitle(record),
-      listingLocation: followUp.listingLocation || getListingLocation(record),
-      reference: followUp.reference || record.reference || record.id,
+      customerName:
+        followUp.customerName ||
+        getCustomerName(record) ||
+        "Customer not identified",
+      customerEmail:
+        followUp.customerEmail || getCustomerEmail(record) || "Not provided",
+      customerPhone:
+        followUp.customerPhone || getCustomerPhone(record) || "Not provided",
+      listingTitle:
+        followUp.listingTitle || getListingTitle(record) || "Not specified",
+      listingLocation:
+        followUp.listingLocation ||
+        getListingLocation(record) ||
+        "Not specified",
+      reference:
+        followUp.reference || record.reference || record.id || "No reference",
     })),
   );
 
@@ -46,20 +86,16 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
 
   const completedItems = followUpItems.filter(isCompleted);
 
-  const overdueItems = pendingItems.filter((item) => {
-    if (!item.dueAt) return false;
-
-    const dueDate = new Date(item.dueAt);
-
-    return !Number.isNaN(dueDate.getTime()) && dueDate < new Date();
-  });
+  const overdueItems = pendingItems.filter((item) => isOverdue(item, now));
 
   return (
     <section className="cfw-section">
       <div className="cfw-heading">
         <div>
           <span className="cfw-eyebrow">CUSTOMER RELATIONSHIP MANAGEMENT</span>
+
           <h2>Customer Follow-Ups</h2>
+
           <p>
             Keep track of customers who require further contact, reminders,
             reservation updates or assistance.
@@ -95,6 +131,7 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
 
       <div className="cfw-information">
         <strong>Follow-up responsibility</strong>
+
         <p>
           Customers & Reservations coordinates customer communication and
           follow-up activities. Customer Service may receive a selected referral
@@ -108,6 +145,7 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
         {followUpItems.length === 0 ? (
           <div className="cfw-empty">
             <h4>No Follow-Ups Recorded</h4>
+
             <p>
               Follow-up records linked to customer enquiries will appear here.
             </p>
@@ -116,11 +154,7 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
           <div className="cfw-list">
             {followUpItems.map((item, index) => {
               const status = getFollowUpStatus(item);
-              const overdue =
-                !isCompleted(item) &&
-                item.dueAt &&
-                !Number.isNaN(new Date(item.dueAt).getTime()) &&
-                new Date(item.dueAt) < new Date();
+              const overdue = isOverdue(item, now);
 
               return (
                 <article
@@ -130,13 +164,13 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
                   <div className="cfw-card-header">
                     <div>
                       <span className="cfw-reference">{item.reference}</span>
+
                       <h4>{item.title || getFollowUpType(item)}</h4>
                     </div>
 
                     <span
-                      className={`cfw-status status-${status
-                        .toLowerCase()
-                        .replaceAll(" ", "-")}`}
+                      className={`cfw-status status-${getStatusClass(status)}`}
+                      aria-label={`Follow-up status: ${status}`}
                     >
                       {status}
                     </span>
@@ -189,18 +223,23 @@ function CustomerFollowUpsWorkspace({ records = [] }) {
 
                     <div className="cfw-detail">
                       <span>Created</span>
-                      <strong>{formatRequestDate(item.createdAt)}</strong>
+                      <strong>
+                        {item.createdAt
+                          ? formatRequestDate(item.createdAt)
+                          : "Not recorded"}
+                      </strong>
                     </div>
                   </div>
 
                   {overdue && (
-                    <div className="cfw-overdue">
+                    <div className="cfw-overdue" role="status">
                       This follow-up is overdue and requires attention.
                     </div>
                   )}
 
                   <div className="cfw-description">
                     <span>Follow-Up Notes</span>
+
                     <p>
                       {item.description ||
                         item.notes ||

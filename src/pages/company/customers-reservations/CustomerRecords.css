@@ -1,3 +1,10 @@
+/* CUSTOMER RECORDS WORKSPACE */
+
+.cr-workspace,
+.cr-workspace * {
+  box-sizing: border-box;
+}
+
 .cr-workspace {
   width: 100%;
   min-width: 0;
@@ -30,6 +37,7 @@
 
 .cr-heading p,
 .cr-panel-heading p {
+  max-width: 680px;
   margin: 0;
   color: #858174;
   font-size: 13px;
@@ -52,6 +60,7 @@
 .cr-indicator-dot {
   width: 8px;
   height: 8px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #b99a62;
 }
@@ -64,6 +73,7 @@
 }
 
 .cr-stat-card {
+  min-width: 0;
   padding: 22px;
   border: 1px solid #eae5db;
   border-radius: 7px;
@@ -89,10 +99,12 @@
 .cr-stat-card small {
   color: #999283;
   font-size: 11px;
+  line-height: 1.5;
 }
 
 .cr-records-panel,
 .cr-profile-panel {
+  min-width: 0;
   padding: 23px;
   border: 1px solid #e9e4da;
   border-radius: 7px;
@@ -113,9 +125,11 @@
   margin: 0 0 7px;
   color: #302d25;
   font-size: 17px;
+  overflow-wrap: anywhere;
 }
 
 .cr-total-label {
+  flex-shrink: 0;
   padding: 7px 11px;
   border-radius: 4px;
   color: #9a7c46;
@@ -124,6 +138,8 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* SEARCH */
 
 .cr-search-wrapper {
   display: flex;
@@ -137,7 +153,13 @@
   background: #fff;
 }
 
+.cr-search-wrapper:focus-within {
+  border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
+}
+
 .cr-search-icon {
+  flex-shrink: 0;
   color: #b99a62;
   font-size: 22px;
 }
@@ -146,6 +168,7 @@
   flex: 1;
   width: 100%;
   min-width: 0;
+  padding: 12px 0;
   border: none;
   outline: none;
   background: transparent;
@@ -158,6 +181,8 @@
 }
 
 .cr-clear-search {
+  flex-shrink: 0;
+  padding: 7px 4px;
   border: none;
   background: transparent;
   color: #a18450;
@@ -166,9 +191,14 @@
   cursor: pointer;
 }
 
+/* CUSTOMER TABLE */
+
 .cr-table-wrapper {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 
 .cr-table {
@@ -201,6 +231,10 @@
   border-bottom: none;
 }
 
+.cr-table tbody tr:hover {
+  background: #fcfaf6;
+}
+
 .cr-customer-name {
   display: flex;
   align-items: center;
@@ -227,6 +261,7 @@
   margin-bottom: 4px;
   color: #353128;
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .cr-customer-name small,
@@ -243,10 +278,15 @@
   white-space: nowrap;
 }
 
+.cr-contact-details {
+  min-width: 0;
+}
+
 .cr-contact-details span {
   display: block;
   margin-bottom: 5px;
   color: #514d43;
+  overflow-wrap: anywhere;
 }
 
 .cr-status {
@@ -255,6 +295,7 @@
   border-radius: 3px;
   font-size: 9px;
   font-weight: 800;
+  text-transform: capitalize;
 }
 
 .cr-status.active {
@@ -276,13 +317,17 @@
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .cr-view-button:hover {
   background: #b99a62;
   color: #fff;
 }
+
+/* EMPTY STATE */
 
 .cr-empty-state {
   padding: 55px 20px;
@@ -309,6 +354,8 @@
   line-height: 1.8;
 }
 
+/* CUSTOMER PROFILE */
+
 .cr-profile-panel {
   margin-top: 22px;
 }
@@ -327,9 +374,14 @@
   color: #a18450;
   font-size: 11px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .cr-close-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border: 1px solid #e9e2d7;
@@ -338,6 +390,14 @@
   color: #766e60;
   font-size: 22px;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.cr-close-button:hover {
+  background: #f5f0e6;
+  color: #292720;
 }
 
 .cr-profile-grid {
@@ -372,7 +432,10 @@
   color: #777063;
   font-size: 11px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
+
+/* DATA NOTICE */
 
 .cr-data-notice {
   margin-top: 18px;
@@ -383,11 +446,21 @@
   color: #80796d;
   font-size: 11px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 .cr-data-notice strong {
   color: #9c804d;
 }
+
+/* ACCESSIBILITY */
+
+.cr-workspace button:focus-visible {
+  outline: 2px solid #9a783f;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE */
 
 @media (max-width: 1000px) {
   .cr-profile-grid {
@@ -426,5 +499,29 @@
 
   .cr-record-indicator {
     white-space: normal;
+  }
+
+  .cr-search-wrapper {
+    gap: 7px;
+    padding: 0 9px;
+  }
+
+  .cr-search-wrapper input {
+    font-size: 11px;
+  }
+
+  .cr-empty-state {
+    padding: 38px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-workspace *,
+  .cr-workspace *::before,
+  .cr-workspace *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -97,6 +97,11 @@ function CuratorRelations() {
     }
   };
 
+  const handleSectionChange = (sectionId) => {
+    setActiveSection(sectionId);
+    setSidebarOpen(false);
+  };
+
   return (
     <div className="curator-relations-dashboard">
       {sidebarOpen && (
@@ -104,11 +109,15 @@ function CuratorRelations() {
           type="button"
           className="cr-sidebar-overlay"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
+          aria-label="Close department navigation"
+          tabIndex={-1}
         />
       )}
 
-      <aside className={`cr-sidebar ${sidebarOpen ? "cr-sidebar-open" : ""}`}>
+      <aside
+        className={`cr-sidebar ${sidebarOpen ? "cr-sidebar-open" : ""}`}
+        aria-label="Curator Relations navigation"
+      >
         <div className="cr-brand">
           <span className="cr-brand-name">ÉLAN</span>
           <span className="cr-brand-subtitle">H O M E S</span>
@@ -119,7 +128,7 @@ function CuratorRelations() {
           <h2>Curator Relations</h2>
         </div>
 
-        <nav className="cr-navigation">
+        <nav className="cr-navigation" aria-label="Department sections">
           {sections.map((section) => (
             <button
               type="button"
@@ -127,12 +136,13 @@ function CuratorRelations() {
               className={`cr-nav-item ${
                 activeSection === section.id ? "active" : ""
               }`}
-              onClick={() => {
-                setActiveSection(section.id);
-                setSidebarOpen(false);
-              }}
+              onClick={() => handleSectionChange(section.id)}
+              aria-current={activeSection === section.id ? "page" : undefined}
             >
-              <span className="cr-nav-icon">{section.icon}</span>
+              <span className="cr-nav-icon" aria-hidden="true">
+                {section.icon}
+              </span>
+
               <span>{section.label}</span>
             </button>
           ))}
@@ -150,26 +160,37 @@ function CuratorRelations() {
             type="button"
             className="cr-menu-toggle"
             onClick={() => setSidebarOpen((previous) => !previous)}
-            aria-label="Toggle department navigation"
+            aria-label={
+              sidebarOpen
+                ? "Close department navigation"
+                : "Open department navigation"
+            }
+            aria-expanded={sidebarOpen}
+            aria-controls="cr-department-navigation"
           >
             ☰
           </button>
 
-          <div className="cr-breadcrumb">
+          <div className="cr-breadcrumb" aria-label="Breadcrumb">
             <span>Company</span>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>Curator Relations</strong>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>{activeItem.label}</strong>
           </div>
 
           <div className="cr-user-label">
-            <span className="cr-user-indicator" />
+            <span className="cr-user-indicator" aria-hidden="true" />
             <span>Department Workspace</span>
           </div>
         </header>
 
-        <section className="cr-content">{renderSection()}</section>
+        <section
+          className="cr-content"
+          aria-label={`${activeItem.label} workspace`}
+        >
+          {renderSection()}
+        </section>
       </main>
     </div>
   );

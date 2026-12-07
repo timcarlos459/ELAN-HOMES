@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./CuratorSubmissions.css";
 
 import { readProperties, addProperty } from "../../../data/propertyStore";
@@ -9,7 +9,6 @@ const DATABASE_NAME = "ElanHomesCuratorDB";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "listings";
 const RECORD_KEY = "allListings";
-
 const CURATOR_REGISTRY_KEY = "elanCurators";
 
 const openCuratorDatabase = () =>
@@ -56,6 +55,10 @@ const readCuratorSubmissions = async () => {
       request.onerror = () => {
         reject(request.error || new Error("Could not read submissions."));
       };
+
+      transaction.onerror = () => {
+        reject(transaction.error || new Error("Could not read submissions."));
+      };
     });
   } finally {
     database.close();
@@ -90,24 +93,245 @@ const saveCuratorSubmissions = async (submissions) => {
   });
 };
 
-// Record the listing decision against the curator's registry entry.
-// This does not change the curator's account verification status.
-const updateCuratorListingReview = (listing, decision, note) => {
-  const curatorId = listing.curatorId || listing.ownerId;
+const getListingId = (listing) =>
+  String(listing?.id ?? listing?.listingId ?? "").trim();
 
-  if (!curatorId) {
-    return false;
+const getCategory = (listing) => {
+  const explicitCategory = String(
+    listing?.category || listing?.listingType || "",
+  ).toLowerCase();
+
+  if (
+    explicitCategory.includes("stay") ||
+    explicitCategory.includes("bnb") ||
+    explicitCategory.includes("accommodation") ||
+    explicitCategory.includes("short")
+  ) {
+    return "stays";
   }
+
+  if (explicitCategory.includes("land")) {
+    return "land";
+  }
+
+  if (
+    explicitCategory.includes("property") ||
+    explicitCategory.includes("sale") ||
+    explicitCategory.includes("real estate")
+  ) {
+    return "properties";
+  }
+
+  const type = String(listing?.type || "").toLowerCase();
+
+  if (
+    type.includes("stay") ||
+    type.includes("bnb") ||
+    type.includes("accommodation") ||
+    type.includes("short stay")
+  ) {
+    return "stays";
+  }
+
+  if (type.includes("land")) {
+    return "land";
+  }
+
+  // Recognise common accommodation records when the explicit category
+  // field was not included in the curator submission.
+  if (
+    listing?.nightlyRate !== undefined ||
+    listing?.maxGuests !== undefined ||
+    listing?.checkIn !== undefined ||
+    listing?.checkOut !== undefined
+  ) {
+    return "stays";
+  }
+
+  return "properties";
+};
+
+const getReviewStatus = (listing) => {
+  const approval = String(listing?.approvalStatus || "").toLowerCase();
+  const status = String(listing?.status || "").toLowerCase();
+
+  if (approval === "approved" || status === "active") {
+    return "approved";
+  }
+
+  if (
+    approval === "rejected" ||
+    status === "rejected" ||
+    status === "declined"
+  ) {
+    return "rejected";
+  }
+
+  if (
+    approval === "pending" ||
+    status === "pending" ||
+    status === "pending verification" ||
+    status === "submitted"
+  ) {
+    return "pending";
+  }
+
+  return "draft";
+};
+
+const getPhotos = (listing) => {
+  const submittedPhotos =
+    listing?.photos || listing?.images || listing?.gallery || [];
+
+  if (!Array.isArray(submittedPhotos)) return [];
+
+  return [
+    ...new Set(
+      submittedPhotos
+        .map((photo) => {
+          if (typeof photo === "string") return photo;
+
+          return (
+            photo?.url ||
+            photo?.dataUrl ||
+            photo?.previewUrl ||
+            photo?.src ||
+            photo?.image ||
+            ""
+          );
+        })
+        .filter(Boolean),
+    ),
+  ];
+};
+
+const getLocation = (listing) => {
+  if (typeof listing?.location === "string") {
+    return listing.location.trim();
+  }
+
+  if (listing?.location && typeof listing.location === "object") {
+    return [
+      listing.location.name,
+      listing.location.area,
+      listing.location.county,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  return [listing?.area, listing?.town, listing?.county, listing?.region]
+    .filter(Boolean)
+    .join(", ");
+};
+
+const getPrice = (listing) => {
+  const value =
+    listing?.price ?? listing?.askingPrice ?? listing?.nightlyRate ?? 0;
+
+  const parsed = Number(String(value).replace(/[^0-9.]/g, ""));
+
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const getTitle = (listing) =>
+  listing?.title ||
+  listing?.name ||
+  listing?.propertyName ||
+  "Untitled submission";
+
+const getCuratorId = (listing) =>
+  listing?.curatorId || listing?.ownerId || null;
+
+const getCuratorName = (listing) =>
+  listing?.curatorName || listing?.ownerName || null;
+
+const formatPrice = (listing) => {
+  const price = getPrice(listing);
+
+  if (!price) return "Price not provided";
+
+  const suffix = getCategory(listing) === "stays" ? " / night" : "";
+
+  return `KSh ${price.toLocaleString("en-KE")}${suffix}`;
+};
+
+const getLandUse = (listing) => {
+  const value =
+    listing?.landUse ||
+    listing?.landType ||
+    listing?.plotType ||
+    listing?.propertyType ||
+    "";
+
+  if (value) return value;
+
+  const submittedType = String(listing?.type || "").toLowerCase();
+
+  if (submittedType && submittedType !== "land") {
+    return listing.type;
+  }
+
+  return "Residential";
+};
+
+const getLandSize = (listing) =>
+  listing?.landSize ||
+  listing?.plotSize ||
+  listing?.size ||
+  listing?.area ||
+  "";
+
+const validateSubmission = (listing) => {
+  if (!getListingId(listing)) {
+    return "This submission has no listing ID.";
+  }
+
+  if (!getTitle(listing) || getTitle(listing) === "Untitled submission") {
+    return "The listing needs a title before it can be approved.";
+  }
+
+  if (!getLocation(listing)) {
+    return "The listing needs a location before it can be approved.";
+  }
+
+  if (getPrice(listing) <= 0) {
+    return "The listing must have a valid price greater than zero.";
+  }
+
+  if (!getCuratorId(listing)) {
+    return "The curator ID is missing. Confirm the submitting curator before approving.";
+  }
+
+  return "";
+};
+
+// Records the listing decision against the curator's registry entry.
+// It does not change the curator's account verification status.
+const updateCuratorListingReview = (listing, decision, note) => {
+  const curatorId = getCuratorId(listing);
+
+  if (!curatorId) return false;
 
   try {
     const saved = localStorage.getItem(CURATOR_REGISTRY_KEY);
     const curators = saved ? JSON.parse(saved) : [];
 
-    if (!Array.isArray(curators)) {
-      return false;
-    }
+    if (!Array.isArray(curators)) return false;
 
     let matched = false;
+
+    const listingId = getListingId(listing);
+
+    const reviewRecord = {
+      listingId,
+      listingTitle: getTitle(listing),
+      category: getCategory(listing),
+      decision,
+      reviewNote: note,
+      reviewedBy: "Property & Accommodation Department",
+      reviewedAt: new Date().toISOString(),
+    };
 
     const updatedCurators = curators.map((curator) => {
       if (String(curator.curatorId) !== String(curatorId)) {
@@ -119,22 +343,6 @@ const updateCuratorListingReview = (listing, decision, note) => {
       const previousReviews = Array.isArray(curator.listingReviews)
         ? curator.listingReviews
         : [];
-
-      const listingId = String(listing.id ?? listing.listingId ?? "");
-
-      const reviewRecord = {
-        listingId,
-        listingTitle:
-          listing.title ||
-          listing.name ||
-          listing.propertyName ||
-          "Untitled listing",
-        category: getCategory(listing),
-        decision,
-        reviewNote: note,
-        reviewedBy: "Property & Accommodation Department",
-        reviewedAt: new Date().toISOString(),
-      };
 
       const existingIndex = previousReviews.findIndex(
         (review) => String(review.listingId) === listingId,
@@ -156,9 +364,7 @@ const updateCuratorListingReview = (listing, decision, note) => {
       };
     });
 
-    if (!matched) {
-      return false;
-    }
+    if (!matched) return false;
 
     localStorage.setItem(CURATOR_REGISTRY_KEY, JSON.stringify(updatedCurators));
 
@@ -171,119 +377,155 @@ const updateCuratorListingReview = (listing, decision, note) => {
   }
 };
 
-const getListingId = (listing) => String(listing.id ?? listing.listingId ?? "");
+const ensureNotAlreadyPublished = (records, id, category) => {
+  const existing = records.find((record) => String(record.id) === String(id));
 
-const getCategory = (listing) => {
-  const category = String(
-    listing.category || listing.listingType || listing.type || "",
-  ).toLowerCase();
+  if (!existing) return false;
 
-  if (
-    category.includes("stay") ||
-    category.includes("bnb") ||
-    category.includes("accommodation")
-  ) {
-    return "stays";
+  if (String(existing.approvalStatus || "").toLowerCase() !== "approved") {
+    throw new Error(
+      `A ${category} record with this ID already exists but is not approved. Resolve the existing inventory record before approving this submission.`,
+    );
   }
 
-  if (category.includes("land")) {
-    return "land";
-  }
-
-  return "properties";
+  return true;
 };
 
-const getPhotos = (listing) => {
-  const submittedPhotos =
-    listing.photos || listing.images || listing.gallery || [];
-
-  if (!Array.isArray(submittedPhotos)) return [];
-
-  return submittedPhotos
-    .map((photo) => {
-      if (typeof photo === "string") return photo;
-
-      return (
-        photo?.url ||
-        photo?.dataUrl ||
-        photo?.previewUrl ||
-        photo?.src ||
-        photo?.image ||
-        ""
-      );
-    })
-    .filter(Boolean);
-};
-
-const getLocation = (listing) => {
-  if (typeof listing.location === "string") return listing.location;
-
-  if (listing.location && typeof listing.location === "object") {
-    return [
-      listing.location.name,
-      listing.location.area,
-      listing.location.county,
-    ]
-      .filter(Boolean)
-      .join(", ");
-  }
-
-  return [listing.area, listing.town, listing.county, listing.region]
-    .filter(Boolean)
-    .join(", ");
-};
-
-const getPrice = (listing) => {
-  const value =
-    listing.price ?? listing.askingPrice ?? listing.nightlyRate ?? 0;
-
-  const parsed = Number(String(value).replace(/[^0-9.]/g, ""));
-
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const getPendingStatus = (listing) => {
-  const approval = String(listing.approvalStatus || "").toLowerCase();
-  const status = String(listing.status || "").toLowerCase();
-
-  return (
-    approval === "pending" ||
-    status === "pending verification" ||
-    status === "pending"
+const publishProperty = (listing, id, title, location, price, photos) => {
+  const alreadyPublished = ensureNotAlreadyPublished(
+    readProperties(),
+    id,
+    "property",
   );
+
+  if (alreadyPublished) return "already";
+
+  addProperty({
+    id,
+    name: title,
+    location,
+    region: listing.region || "",
+    destination: listing.destination || "",
+    type: listing.propertyType || listing.type || "Property",
+    price,
+    bedrooms: Number(listing.bedrooms) || 0,
+    bathrooms: Number(listing.bathrooms) || 0,
+    area: listing.floorArea || listing.area || "",
+    curatorId: getCuratorId(listing),
+    curatorName: getCuratorName(listing),
+    curatorAssigned: true,
+    image: photos[0] || "",
+    gallery: photos,
+    status: "For Sale",
+    availabilityStatus: "available",
+    approvalStatus: "approved",
+    previewListing: false,
+    description: listing.description || "",
+    amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
+  });
+
+  return "added";
 };
 
-const formatPrice = (listing) => {
-  const price = getPrice(listing);
+const publishStay = (listing, id, title, location, price, photos) => {
+  const alreadyPublished = ensureNotAlreadyPublished(readStays(), id, "stay");
 
-  if (!price) return "Price not provided";
+  if (alreadyPublished) return "already";
 
-  const suffix = getCategory(listing) === "stays" ? " / night" : "";
+  const guestsValue = listing.maxGuests ?? listing.guests;
+  const guests =
+    guestsValue === "" || guestsValue === undefined || guestsValue === null
+      ? null
+      : Number(guestsValue);
 
-  return `KSh ${price.toLocaleString("en-KE")}${suffix}`;
-};
-
-const getLandUse = (listing) => {
-  const value =
-    listing.landUse ||
-    listing.landType ||
-    listing.plotType ||
-    listing.propertyType ||
-    "";
-
-  if (value) return value;
-
-  const submittedType = String(listing.type || "").toLowerCase();
-
-  if (submittedType && submittedType !== "land") {
-    return listing.type;
+  if (guests !== null && (!Number.isInteger(guests) || guests < 1)) {
+    throw new Error("Maximum guest capacity must be a valid whole number.");
   }
 
-  return "Residential";
+  addStay({
+    id,
+    name: title,
+    location,
+    region: listing.region || "",
+    destination: listing.destination || "",
+    type:
+      listing.accommodationType ||
+      listing.stayType ||
+      listing.propertyType ||
+      "Apartment",
+    accommodation:
+      listing.accommodationType || listing.stayType || "Short Stay",
+    price,
+    currency: "KES",
+    priceUnit: "per night",
+    guests,
+    bedrooms: Number(listing.bedrooms) || 0,
+    bathrooms: Number(listing.bathrooms) || 0,
+    image: photos[0] || "",
+    gallery: photos,
+    description: listing.description || "",
+    amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
+    curatorId: getCuratorId(listing),
+    curatorName: getCuratorName(listing),
+    curatorAssigned: true,
+    status: "active",
+    availabilityStatus: "available",
+    approvalStatus: "approved",
+    previewListing: false,
+    createdAt: new Date().toISOString(),
+  });
+
+  return "added";
 };
 
-const getLandSize = (listing) =>
-  listing.landSize || listing.plotSize || listing.size || listing.area || "";
+const publishLandListing = (
+  listing,
+  id,
+  title,
+  location,
+  price,
+  photos,
+  note,
+) => {
+  const alreadyPublished = ensureNotAlreadyPublished(readLand(), id, "land");
+
+  if (alreadyPublished) return "already";
+
+  addLand({
+    id,
+    title,
+    curatorId: getCuratorId(listing),
+    curatorName: getCuratorName(listing),
+    curatorAssigned: true,
+    region: listing.region || listing.county || "",
+    destination: listing.destination || listing.area || "",
+    location,
+    type: getLandUse(listing),
+    landUse: getLandUse(listing),
+    price,
+    size: getLandSize(listing),
+    status: "For Sale",
+    availabilityStatus: "available",
+    approvalStatus: "approved",
+    publicationStatus: "unpublished",
+    blockedViewingDates: Array.isArray(listing.blockedViewingDates)
+      ? listing.blockedViewingDates
+      : [],
+    titleDeed: listing.titleDeed || "Not provided",
+    ownershipDocuments: listing.ownershipDocuments || "Not provided",
+    accessRoad: listing.accessRoad || "Not provided",
+    water: listing.water || "Not provided",
+    electricity: listing.electricity || "Not provided",
+    terrain: listing.terrain || "Not provided",
+    image: photos[0] || listing.image || "",
+    images: photos.length ? photos : listing.image ? [listing.image] : [],
+    description: listing.description || "",
+    reviewNote: note,
+    approvedAt: new Date().toISOString(),
+  });
+
+  return "added";
+};
 
 function CuratorSubmissions() {
   const [submissions, setSubmissions] = useState([]);
@@ -326,9 +568,7 @@ function CuratorSubmissions() {
       }
     };
 
-    const handleRefresh = () => {
-      refresh();
-    };
+    const handleRefresh = () => refresh();
 
     refresh();
 
@@ -342,18 +582,37 @@ function CuratorSubmissions() {
     };
   }, []);
 
-  const pendingSubmissions = submissions.filter(getPendingStatus);
-
-  const reviewedSubmissions = submissions.filter(
-    (listing) => !getPendingStatus(listing),
+  const pendingSubmissions = useMemo(
+    () =>
+      submissions.filter((listing) => getReviewStatus(listing) === "pending"),
+    [submissions],
   );
 
-  const visibleSubmissions =
-    activeFilter === "pending"
-      ? pendingSubmissions
-      : activeFilter === "reviewed"
-        ? reviewedSubmissions
-        : submissions;
+  const draftSubmissions = useMemo(
+    () => submissions.filter((listing) => getReviewStatus(listing) === "draft"),
+    [submissions],
+  );
+
+  const reviewedSubmissions = useMemo(
+    () =>
+      submissions.filter((listing) =>
+        ["approved", "rejected"].includes(getReviewStatus(listing)),
+      ),
+    [submissions],
+  );
+
+  const visibleSubmissions = useMemo(() => {
+    if (activeFilter === "pending") return pendingSubmissions;
+    if (activeFilter === "draft") return draftSubmissions;
+    if (activeFilter === "reviewed") return reviewedSubmissions;
+    return submissions;
+  }, [
+    activeFilter,
+    pendingSubmissions,
+    draftSubmissions,
+    reviewedSubmissions,
+    submissions,
+  ]);
 
   const handleReview = async (listing, decision) => {
     const id = getListingId(listing);
@@ -363,11 +622,32 @@ function CuratorSubmissions() {
       return;
     }
 
+    if (getReviewStatus(listing) !== "pending") {
+      setMessage("Only pending submissions can be reviewed here.");
+      return;
+    }
+
+    if (processingId) return;
+
     const note = (reviewNotes[id] || "").trim();
 
     if (decision === "rejected" && !note) {
       setMessage("Please provide a reason before rejecting this submission.");
       return;
+    }
+
+    if (!["approved", "rejected"].includes(decision)) {
+      setMessage("Invalid review decision.");
+      return;
+    }
+
+    if (decision === "approved") {
+      const validationMessage = validateSubmission(listing);
+
+      if (validationMessage) {
+        setMessage(validationMessage);
+        return;
+      }
     }
 
     setProcessingId(id);
@@ -378,137 +658,59 @@ function CuratorSubmissions() {
       const photos = getPhotos(listing);
       const location = getLocation(listing);
       const price = getPrice(listing);
+      const title = getTitle(listing);
 
-      const title =
-        listing.title ||
-        listing.name ||
-        listing.propertyName ||
-        "Untitled submission";
+      let inventoryResult = "not-applicable";
 
-      const curatorId = listing.curatorId || listing.ownerId || null;
-      const curatorName = listing.curatorName || listing.ownerName || null;
-
-      // APPROVE PROPERTY FOR SALE
-      if (decision === "approved" && category === "properties") {
-        const alreadyExists = readProperties().some(
-          (property) => String(property.id) === id,
-        );
-
-        if (!alreadyExists) {
-          addProperty({
-            id,
-            name: title,
-            location,
-            region: listing.region || "",
-            destination: listing.destination || "",
-            type: listing.propertyType || listing.type || "Property",
-            price,
-            bedrooms: Number(listing.bedrooms) || 0,
-            bathrooms: Number(listing.bathrooms) || 0,
-            area: listing.floorArea || listing.area || "",
-            curatorId,
-            curatorName,
-            curatorAssigned: true,
-            image: photos[0] || "",
-            gallery: photos,
-            status: "For Sale",
-            availabilityStatus: "available",
-            approvalStatus: "approved",
-            previewListing: false,
-            description: listing.description || "",
-            amenities: Array.isArray(listing.amenities)
-              ? listing.amenities
-              : [],
-          });
-        }
-      }
-
-      // APPROVE SHORT-STAY ACCOMMODATION
-      if (decision === "approved" && category === "stays") {
-        const alreadyExists = readStays().some(
-          (stay) => String(stay.id) === id,
-        );
-
-        if (!alreadyExists) {
-          addStay({
-            id,
-            name: title,
-            location,
-            region: listing.region || "",
-            destination: listing.destination || "",
-            type:
-              listing.accommodationType ||
-              listing.stayType ||
-              listing.propertyType ||
-              "Apartment",
-            accommodation:
-              listing.accommodationType || listing.stayType || "Short Stay",
-            price,
-            currency: "KES",
-            priceUnit: "per night",
-            guests: Number(listing.maxGuests || listing.guests) || 1,
-            bedrooms: Number(listing.bedrooms) || 0,
-            bathrooms: Number(listing.bathrooms) || 0,
-            image: photos[0] || "",
-            gallery: photos,
-            description: listing.description || "",
-            amenities: Array.isArray(listing.amenities)
-              ? listing.amenities
-              : [],
-            curatorId,
-            curatorName,
-            curatorAssigned: true,
-            status: "active",
-            availabilityStatus: "available",
-            approvalStatus: "approved",
-            previewListing: false,
-          });
-        }
-      }
-
-      // APPROVE LAND
-      if (decision === "approved" && category === "land") {
-        const alreadyExists = readLand().some((land) => String(land.id) === id);
-
-        if (!alreadyExists) {
-          addLand({
+      if (decision === "approved") {
+        if (category === "properties") {
+          inventoryResult = publishProperty(
+            listing,
             id,
             title,
-            curatorId,
-            curatorName,
-            curatorAssigned: true,
-            region: listing.region || listing.county || "",
-            destination: listing.destination || listing.area || "",
             location,
-            type: getLandUse(listing),
-            landUse: getLandUse(listing),
             price,
-            size: getLandSize(listing),
-            status: "For Sale",
-            availabilityStatus: "available",
-            approvalStatus: "approved",
-            publicationStatus: "unpublished",
-            blockedViewingDates: Array.isArray(listing.blockedViewingDates)
-              ? listing.blockedViewingDates
-              : [],
-            titleDeed: listing.titleDeed || "Not provided",
-            ownershipDocuments: listing.ownershipDocuments || "Not provided",
-            accessRoad: listing.accessRoad || "Not provided",
-            water: listing.water || "Not provided",
-            electricity: listing.electricity || "Not provided",
-            terrain: listing.terrain || "Not provided",
-            image: photos[0] || listing.image || "",
-            images:
-              photos.length > 0 ? photos : listing.image ? [listing.image] : [],
-            description: listing.description || "",
-            reviewNote: note,
-            approvedAt: new Date().toISOString(),
-          });
+            photos,
+          );
+        } else if (category === "stays") {
+          inventoryResult = publishStay(
+            listing,
+            id,
+            title,
+            location,
+            price,
+            photos,
+          );
+        } else if (category === "land") {
+          inventoryResult = publishLandListing(
+            listing,
+            id,
+            title,
+            location,
+            price,
+            photos,
+            note,
+          );
         }
       }
 
-      // SAVE THE LISTING REVIEW DECISION
+      // Re-read the latest records before updating the submission.
       const currentRecords = await readCuratorSubmissions();
+
+      const currentSubmission = currentRecords.find(
+        (record) => getListingId(record) === id,
+      );
+
+      if (
+        !currentSubmission ||
+        getReviewStatus(currentSubmission) !== "pending"
+      ) {
+        throw new Error(
+          "This submission has changed or has already been reviewed. Refresh the review queue.",
+        );
+      }
+
+      const reviewedAt = new Date().toISOString();
 
       const updatedRecords = currentRecords.map((record) =>
         getListingId(record) === id
@@ -518,7 +720,7 @@ function CuratorSubmissions() {
               approvalStatus: decision,
               reviewNote: note,
               reviewComment: note,
-              reviewedAt: new Date().toISOString(),
+              reviewedAt,
               reviewedBy: "Property & Accommodation Department",
               previewListing: false,
             }
@@ -527,8 +729,6 @@ function CuratorSubmissions() {
 
       await saveCuratorSubmissions(updatedRecords);
 
-      // ALSO RECORD THE DECISION IN THE CURATOR REGISTRY.
-      // The curator's account verification status is deliberately preserved.
       const registryUpdated = updateCuratorListingReview(
         listing,
         decision,
@@ -540,15 +740,40 @@ function CuratorSubmissions() {
 
       window.dispatchEvent(new Event("elanCuratorListingsUpdated"));
 
-      setMessage(
-        decision === "approved"
-          ? category === "land"
-            ? `Land submission approved and added to the central land inventory. It is not yet published on the public website.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`
-            : `Submission approved and added to the official inventory.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`
-          : `Submission rejected. The decision and review note have been recorded.${registryUpdated ? " The curator registry was also updated." : " The curator registry entry could not be found."}`,
-      );
+      if (decision === "rejected") {
+        setMessage(
+          `Submission rejected. The decision and review note have been recorded.${
+            registryUpdated
+              ? " The curator registry was also updated."
+              : " The curator registry entry could not be found or updated."
+          }`,
+        );
+      } else {
+        const inventoryMessage =
+          inventoryResult === "already"
+            ? " The matching approved listing was already in the official inventory."
+            : " The listing was added to the official inventory.";
+
+        setMessage(
+          category === "land"
+            ? `Land submission approved.${inventoryMessage} It remains unpublished until the separate land publication process is completed.${
+                registryUpdated
+                  ? " The curator registry was also updated."
+                  : " The curator registry entry could not be found or updated."
+              }`
+            : `Submission approved.${inventoryMessage}${
+                registryUpdated
+                  ? " The curator registry was also updated."
+                  : " The curator registry entry could not be found or updated."
+              }`,
+        );
+      }
     } catch (error) {
-      setMessage(error.message || "The review could not be completed.");
+      console.error("Curator submission review failed:", error);
+      setMessage(
+        error.message ||
+          "The review could not be completed. Refresh and check the inventory before trying again.",
+      );
     } finally {
       setProcessingId("");
     }
@@ -570,8 +795,9 @@ function CuratorSubmissions() {
           type="button"
           className="cs-refresh-button"
           onClick={loadSubmissions}
+          disabled={loading}
         >
-          Refresh submissions
+          {loading ? "Refreshing..." : "Refresh submissions"}
         </button>
       </div>
 
@@ -579,6 +805,11 @@ function CuratorSubmissions() {
         <article className="cs-stat-card">
           <span>Pending Review</span>
           <strong>{pendingSubmissions.length}</strong>
+        </article>
+
+        <article className="cs-stat-card">
+          <span>Drafts</span>
+          <strong>{draftSubmissions.length}</strong>
         </article>
 
         <article className="cs-stat-card">
@@ -609,6 +840,14 @@ function CuratorSubmissions() {
 
           <button
             type="button"
+            className={activeFilter === "draft" ? "active" : ""}
+            onClick={() => setActiveFilter("draft")}
+          >
+            Drafts ({draftSubmissions.length})
+          </button>
+
+          <button
+            type="button"
             className={activeFilter === "reviewed" ? "active" : ""}
             onClick={() => setActiveFilter("reviewed")}
           >
@@ -625,8 +864,17 @@ function CuratorSubmissions() {
         </div>
       </div>
 
-      {message && <div className="cs-message">{message}</div>}
-      {loadError && <div className="cs-error">{loadError}</div>}
+      {message && (
+        <div className="cs-message" role="status">
+          {message}
+        </div>
+      )}
+
+      {loadError && (
+        <div className="cs-error" role="alert">
+          {loadError}
+        </div>
+      )}
 
       {loading ? (
         <div className="cs-empty-state">Loading curator submissions...</div>
@@ -635,7 +883,9 @@ function CuratorSubmissions() {
           <h3>
             {activeFilter === "pending"
               ? "No pending submissions"
-              : "No submissions to display"}
+              : activeFilter === "draft"
+                ? "No draft submissions"
+                : "No submissions to display"}
           </h3>
           <p>
             New curator submissions will appear here when they are saved in the
@@ -648,13 +898,9 @@ function CuratorSubmissions() {
             const id = getListingId(listing);
             const category = getCategory(listing);
             const photos = getPhotos(listing);
-            const isPending = getPendingStatus(listing);
-
-            const title =
-              listing.title ||
-              listing.name ||
-              listing.propertyName ||
-              "Untitled submission";
+            const reviewStatus = getReviewStatus(listing);
+            const isPending = reviewStatus === "pending";
+            const title = getTitle(listing);
 
             return (
               <article className="cs-submission-card" key={id}>
@@ -672,21 +918,14 @@ function CuratorSubmissions() {
                     <p>{getLocation(listing) || "Location not provided"}</p>
                   </div>
 
-                  <span
-                    className={`cs-status ${
-                      isPending
-                        ? "pending"
-                        : String(listing.approvalStatus).toLowerCase() ===
-                            "approved"
-                          ? "approved"
-                          : "rejected"
-                    }`}
-                  >
-                    {isPending
+                  <span className={`cs-status ${reviewStatus}`}>
+                    {reviewStatus === "pending"
                       ? "Pending Review"
-                      : listing.approvalStatus === "approved"
+                      : reviewStatus === "approved"
                         ? "Approved"
-                        : "Rejected"}
+                        : reviewStatus === "rejected"
+                          ? "Rejected"
+                          : "Draft"}
                   </span>
                 </div>
 
@@ -697,6 +936,7 @@ function CuratorSubmissions() {
                         key={`${id}-photo-${index}`}
                         src={photo}
                         alt={`${title} submission ${index + 1}`}
+                        loading="lazy"
                       />
                     ))}
                   </div>
@@ -710,11 +950,7 @@ function CuratorSubmissions() {
 
                   <div>
                     <span>Curator</span>
-                    <strong>
-                      {listing.curatorName ||
-                        listing.ownerName ||
-                        "Not provided"}
-                    </strong>
+                    <strong>{getCuratorName(listing) || "Not provided"}</strong>
                   </div>
 
                   <div>
@@ -776,16 +1012,18 @@ function CuratorSubmissions() {
                       <button
                         type="button"
                         className="cs-reject-button"
-                        disabled={processingId === id}
+                        disabled={Boolean(processingId)}
                         onClick={() => handleReview(listing, "rejected")}
                       >
-                        Reject Submission
+                        {processingId === id
+                          ? "Processing..."
+                          : "Reject Submission"}
                       </button>
 
                       <button
                         type="button"
                         className="cs-approve-button"
-                        disabled={processingId === id}
+                        disabled={Boolean(processingId)}
                         onClick={() => handleReview(listing, "approved")}
                       >
                         {processingId === id
@@ -803,10 +1041,10 @@ function CuratorSubmissions() {
 
       <div className="cs-demo-notice">
         <strong>Development note:</strong> This review workspace currently reads
-        the curator's IndexedDB records in this browser. It does not yet
-        transfer submissions between separate employee or curator accounts or
-        devices. Secure shared access will be implemented during backend
-        development.
+        curator IndexedDB records in this browser. It does not yet transfer
+        submissions between separate employee or curator accounts or devices.
+        Secure shared access and atomic approval will be implemented during
+        backend development.
       </div>
     </section>
   );

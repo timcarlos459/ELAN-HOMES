@@ -1,36 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./LegalDocuments.css";
 
 const STORAGE_KEY = "elanLegalDocuments";
-
-const initialDocuments = [
-  {
-    id: "LEG-001",
-    title: "Company Incorporation Documents",
-    category: "Corporate Records",
-    reference: "CORP-001",
-    department: "Legal & Compliance",
-    confidentiality: "Highly Confidential",
-    issueDate: "2026-01-15",
-    reviewDate: "2027-01-15",
-    status: "Active",
-    notes: "Company incorporation and registration records.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "LEG-002",
-    title: "Company Privacy Policy",
-    category: "Privacy Documents",
-    reference: "POL-PRV-001",
-    department: "Technology & IT",
-    confidentiality: "Internal",
-    issueDate: "2026-02-01",
-    reviewDate: "2027-02-01",
-    status: "Under Review",
-    notes: "Company privacy policy review record.",
-    createdAt: new Date().toISOString(),
-  },
-];
+const UPDATE_EVENT = "elanLegalDocumentsUpdated";
 
 const categories = [
   "Corporate Records",
@@ -55,6 +27,15 @@ const departments = [
   "Human Resources",
 ];
 
+const confidentialityOptions = [
+  "Internal",
+  "Confidential",
+  "Highly Confidential",
+  "Restricted / Privileged",
+];
+
+const statusOptions = ["Active", "Under Review", "Pending", "Archived"];
+
 const emptyForm = {
   title: "",
   category: "Corporate Records",
@@ -67,44 +48,195 @@ const emptyForm = {
   notes: "",
 };
 
-function LegalDocuments() {
-  const [documents, setDocuments] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : initialDocuments;
-    } catch {
-      return initialDocuments;
+function createId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `LEG-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function normaliseDocument(document) {
+  if (!document || typeof document !== "object" || Array.isArray(document)) {
+    return null;
+  }
+
+  const title = String(document.title || "").trim();
+  const id = String(document.id || "").trim();
+
+  if (!title || !id) return null;
+
+  return {
+    id,
+    title,
+    category: categories.includes(document.category)
+      ? document.category
+      : "Other",
+    reference: String(document.reference || "").trim(),
+    department: departments.includes(document.department)
+      ? document.department
+      : "Legal & Compliance",
+    confidentiality: confidentialityOptions.includes(document.confidentiality)
+      ? document.confidentiality
+      : "Internal",
+    issueDate: String(document.issueDate || ""),
+    reviewDate: String(document.reviewDate || ""),
+    status: statusOptions.includes(document.status)
+      ? document.status
+      : "Pending",
+    notes: String(document.notes || ""),
+    createdAt: document.createdAt || new Date().toISOString(),
+    updatedAt: document.updatedAt || "",
+  };
+}
+
+function isLegacyDemoDocument(document) {
+  return (
+    (document.id === "LEG-001" &&
+      document.title === "Company Incorporation Documents") ||
+    (document.id === "LEG-002" && document.title === "Company Privacy Policy")
+  );
+}
+
+function readDocumentStore() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved === null) {
+      return { documents: [], error: false };
     }
-  });
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { documents: [], error: true };
+    }
+
+    const documents = parsed
+      .map(normaliseDocument)
+      .filter(Boolean)
+      .filter((document) => !isLegacyDemoDocument(document));
+
+    return { documents, error: false };
+  } catch {
+    return { documents: [], error: true };
+  }
+}
+
+function LegalDocuments() {
+  const [initialData] = useState(() => readDocumentStore());
+
+  const [documents, setDocuments] = useState(initialData.documents);
+  const [storageError, setStorageError] = useState(initialData.error);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
+  const [feedback, setFeedback] = useState(null);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-  }, [documents]);
+    if (storageError) return;
 
-  const filteredDocuments = documents.filter((document) => {
-    const searchText = [
-      document.title,
-      document.id,
-      document.reference,
-      document.department,
-    ]
-      .join(" ")
-      .toLowerCase();
+    function handleStorageChange(event) {
+      if (event.key && event.key !== STORAGE_KEY) return;
 
-    return (
-      searchText.includes(search.toLowerCase()) &&
-      (categoryFilter === "All" || document.category === categoryFilter) &&
-      (statusFilter === "All" || document.status === statusFilter)
-    );
-  });
+      const result = readDocumentStore();
+
+      if (result.error) {
+        setStorageError(true);
+        return;
+      }
+
+      setDocuments(result.documents);
+      setStorageError(false);
+    }
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(UPDATE_EVENT, handleStorageChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(UPDATE_EVENT, handleStorageChange);
+    };
+  }, [storageError]);
+
+  useEffect(() => {
+    if (storageError) return;
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+    } catch {
+      Promise.resolve().then(() => setStorageError(true));
+    }
+  }, [documents, storageError]);
+
+  useEffect(() => {
+    if (!showForm && !selectedDocument) return;
+
+    function handleEscape(event) {
+      if (event.key !== "Escape") return;
+
+      if (showForm) {
+        setShowForm(false);
+        setForm(emptyForm);
+        setEditingId(null);
+      } else {
+        setSelectedDocument(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedDocument]);
+
+  const filteredDocuments = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
+
+    return documents.filter((document) => {
+      const searchableFields = [
+        document.title,
+        document.id,
+        document.reference,
+        document.department,
+        document.category,
+      ];
+
+      const matchesSearch = searchableFields
+        .join(" ")
+        .toLowerCase()
+        .includes(searchText);
+
+      const matchesCategory =
+        categoryFilter === "All" || document.category === categoryFilter;
+
+      const matchesStatus =
+        statusFilter === "All" || document.status === statusFilter;
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [documents, search, categoryFilter, statusFilter]);
+
+  const activeCount = documents.filter(
+    (item) => item.status === "Active",
+  ).length;
+
+  const reviewCount = documents.filter(
+    (item) => item.status === "Under Review",
+  ).length;
+
+  const archivedCount = documents.filter(
+    (item) => item.status === "Archived",
+  ).length;
 
   const updateField = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -114,6 +246,8 @@ function LegalDocuments() {
     setForm(emptyForm);
     setEditingId(null);
     setShowForm(true);
+    setSelectedDocument(null);
+    setFeedback(null);
   };
 
   const openEditForm = (document) => {
@@ -128,67 +262,169 @@ function LegalDocuments() {
       status: document.status || "Active",
       notes: document.notes || "",
     });
+
     setEditingId(document.id);
     setSelectedDocument(null);
     setShowForm(true);
+    setFeedback(null);
+  };
+
+  const saveRecords = (nextDocuments, successMessage) => {
+    if (storageError) {
+      setFeedback({
+        type: "error",
+        message:
+          "The document register could not be read safely. No changes have been saved.",
+      });
+      return false;
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextDocuments));
+
+      setDocuments(nextDocuments);
+      setFeedback({ type: "success", message: successMessage });
+
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+      return true;
+    } catch {
+      setFeedback({
+        type: "error",
+        message:
+          "Unable to save the document register. Check browser storage and try again.",
+      });
+      return false;
+    }
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    if (!form.title.trim() || !form.reference.trim()) {
-      alert("Please enter the document title and reference.");
+    const title = form.title.trim();
+    const reference = form.reference.trim();
+
+    if (!title || !reference) {
+      setFeedback({
+        type: "error",
+        message: "Enter both the document title and document reference.",
+      });
       return;
     }
 
     if (form.issueDate && form.reviewDate && form.reviewDate < form.issueDate) {
-      alert("The review date cannot be earlier than the issue date.");
+      setFeedback({
+        type: "error",
+        message: "The review date cannot be earlier than the issue date.",
+      });
       return;
     }
 
+    if (
+      !categories.includes(form.category) ||
+      !departments.includes(form.department) ||
+      !confidentialityOptions.includes(form.confidentiality) ||
+      !statusOptions.includes(form.status)
+    ) {
+      setFeedback({
+        type: "error",
+        message: "One or more selected document details are invalid.",
+      });
+      return;
+    }
+
+    const duplicateReference = documents.some(
+      (document) =>
+        document.reference.toLowerCase() === reference.toLowerCase() &&
+        document.id !== editingId,
+    );
+
+    if (duplicateReference) {
+      setFeedback({
+        type: "error",
+        message: "A document with this reference already exists.",
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    let nextDocuments;
+
     if (editingId) {
-      setDocuments((previous) =>
-        previous.map((document) =>
-          document.id === editingId
-            ? {
-                ...document,
-                ...form,
-                updatedAt: new Date().toISOString(),
-              }
-            : document,
-        ),
+      const existingDocument = documents.find(
+        (document) => document.id === editingId,
+      );
+
+      if (!existingDocument) {
+        setFeedback({
+          type: "error",
+          message:
+            "This document record could not be found. Refresh and try again.",
+        });
+        return;
+      }
+
+      nextDocuments = documents.map((document) =>
+        document.id === editingId
+          ? {
+              ...document,
+              ...form,
+              title,
+              reference,
+              updatedAt: now,
+            }
+          : document,
       );
     } else {
       const newDocument = {
         ...form,
-        id: `LEG-${Date.now()}`,
-        createdAt: new Date().toISOString(),
+        title,
+        reference,
+        id: createId(),
+        createdAt: now,
+        updatedAt: "",
       };
 
-      setDocuments((previous) => [newDocument, ...previous]);
+      nextDocuments = [newDocument, ...documents];
     }
 
-    setShowForm(false);
-    setForm(emptyForm);
-    setEditingId(null);
+    const success = saveRecords(
+      nextDocuments,
+      editingId
+        ? "Document record updated successfully."
+        : "Document record added successfully.",
+    );
+
+    if (success) {
+      setShowForm(false);
+      setForm(emptyForm);
+      setEditingId(null);
+    }
   };
 
   const deleteDocument = (id) => {
-    if (
-      !window.confirm(
-        "Remove this document register entry? This does not delete an original file.",
-      )
-    ) {
-      return;
-    }
-
-    setDocuments((previous) =>
-      previous.filter((document) => document.id !== id),
+    const confirmed = window.confirm(
+      "Remove this document register entry? This does not delete an original file.",
     );
-    setSelectedDocument(null);
+
+    if (!confirmed) return;
+
+    const nextDocuments = documents.filter((document) => document.id !== id);
+
+    const success = saveRecords(
+      nextDocuments,
+      "Document register entry removed.",
+    );
+
+    if (success) {
+      setSelectedDocument(null);
+    }
   };
 
-  const statusClass = (status) => status.toLowerCase().replace(/\s+/g, "-");
+  const statusClass = (status) =>
+    String(status || "pending")
+      .toLowerCase()
+      .replace(/\s+/g, "-");
 
   return (
     <div className="ld-page">
@@ -202,10 +438,38 @@ function LegalDocuments() {
           </p>
         </div>
 
-        <button className="ld-primary-button" onClick={openNewForm}>
+        <button
+          className="ld-primary-button"
+          onClick={openNewForm}
+          disabled={storageError}
+        >
           + Add Document
         </button>
       </div>
+
+      {storageError && (
+        <div className="ld-message error" role="alert">
+          The document register could not be read or saved safely. Existing
+          records have been protected from automatic replacement. Check browser
+          storage before making changes.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`ld-message ${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="ld-stats">
         <article>
@@ -214,21 +478,15 @@ function LegalDocuments() {
         </article>
         <article>
           <span>Active</span>
-          <strong>
-            {documents.filter((item) => item.status === "Active").length}
-          </strong>
+          <strong>{activeCount}</strong>
         </article>
         <article>
           <span>Under Review</span>
-          <strong>
-            {documents.filter((item) => item.status === "Under Review").length}
-          </strong>
+          <strong>{reviewCount}</strong>
         </article>
         <article>
           <span>Archived</span>
-          <strong>
-            {documents.filter((item) => item.status === "Archived").length}
-          </strong>
+          <strong>{archivedCount}</strong>
         </article>
       </div>
 
@@ -245,11 +503,13 @@ function LegalDocuments() {
           <input
             type="search"
             placeholder="Search title, reference or department..."
+            aria-label="Search legal documents"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter by category"
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
           >
@@ -262,14 +522,16 @@ function LegalDocuments() {
           </select>
 
           <select
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="All">All Statuses</option>
-            <option>Active</option>
-            <option>Under Review</option>
-            <option>Pending</option>
-            <option>Archived</option>
+            {statusOptions.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -294,7 +556,7 @@ function LegalDocuments() {
                     <strong>{document.title}</strong>
                     <small>{document.id}</small>
                   </td>
-                  <td>{document.reference}</td>
+                  <td>{document.reference || "Not recorded"}</td>
                   <td>{document.category}</td>
                   <td>{document.confidentiality}</td>
                   <td>{document.reviewDate || "Not set"}</td>
@@ -319,7 +581,9 @@ function LegalDocuments() {
               {filteredDocuments.length === 0 && (
                 <tr>
                   <td colSpan="7" className="ld-empty">
-                    No matching documents found.
+                    {documents.length === 0
+                      ? "No legal documents have been registered yet."
+                      : "No matching documents found."}
                   </td>
                 </tr>
               )}
@@ -329,17 +593,39 @@ function LegalDocuments() {
       </section>
 
       {showForm && (
-        <div className="ld-modal-backdrop">
-          <form className="ld-modal" onSubmit={handleSubmit}>
+        <div
+          className="ld-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowForm(false);
+              setForm(emptyForm);
+              setEditingId(null);
+            }
+          }}
+        >
+          <form
+            className="ld-modal"
+            onSubmit={handleSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ld-form-title"
+          >
             <div className="ld-modal-heading">
               <div>
                 <span className="ld-eyebrow">DOCUMENT REGISTER</span>
-                <h2>{editingId ? "Edit Document" : "Add Document"}</h2>
+                <h2 id="ld-form-title">
+                  {editingId ? "Edit Document" : "Add Document"}
+                </h2>
               </div>
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setShowForm(false);
+                  setForm(emptyForm);
+                  setEditingId(null);
+                }}
                 className="ld-close"
+                aria-label="Close document form"
               >
                 ×
               </button>
@@ -350,6 +636,7 @@ function LegalDocuments() {
                 Document Title *
                 <input
                   value={form.title}
+                  maxLength={160}
                   onChange={(event) => updateField("title", event.target.value)}
                   required
                 />
@@ -359,6 +646,7 @@ function LegalDocuments() {
                 Document Reference *
                 <input
                   value={form.reference}
+                  maxLength={80}
                   onChange={(event) =>
                     updateField("reference", event.target.value)
                   }
@@ -375,7 +663,9 @@ function LegalDocuments() {
                   }
                 >
                   {categories.map((category) => (
-                    <option key={category}>{category}</option>
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -389,7 +679,9 @@ function LegalDocuments() {
                   }
                 >
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -402,10 +694,11 @@ function LegalDocuments() {
                     updateField("confidentiality", event.target.value)
                   }
                 >
-                  <option>Internal</option>
-                  <option>Confidential</option>
-                  <option>Highly Confidential</option>
-                  <option>Restricted / Privileged</option>
+                  {confidentialityOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -417,10 +710,11 @@ function LegalDocuments() {
                     updateField("status", event.target.value)
                   }
                 >
-                  <option>Active</option>
-                  <option>Under Review</option>
-                  <option>Pending</option>
-                  <option>Archived</option>
+                  {statusOptions.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -450,6 +744,7 @@ function LegalDocuments() {
                 Notes
                 <textarea
                   rows="4"
+                  maxLength={2000}
                   value={form.notes}
                   onChange={(event) => updateField("notes", event.target.value)}
                   placeholder="Enter document details or review notes..."
@@ -461,11 +756,19 @@ function LegalDocuments() {
               <button
                 type="button"
                 className="ld-secondary-button"
-                onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setShowForm(false);
+                  setForm(emptyForm);
+                  setEditingId(null);
+                }}
               >
                 Cancel
               </button>
-              <button type="submit" className="ld-primary-button">
+              <button
+                type="submit"
+                className="ld-primary-button"
+                disabled={storageError}
+              >
                 {editingId ? "Save Changes" : "Save Document"}
               </button>
             </div>
@@ -474,16 +777,30 @@ function LegalDocuments() {
       )}
 
       {selectedDocument && (
-        <div className="ld-modal-backdrop">
-          <div className="ld-modal ld-detail-modal">
+        <div
+          className="ld-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedDocument(null);
+            }
+          }}
+        >
+          <div
+            className="ld-modal ld-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ld-detail-title"
+          >
             <div className="ld-modal-heading">
               <div>
                 <span className="ld-eyebrow">DOCUMENT DETAILS</span>
-                <h2>{selectedDocument.title}</h2>
+                <h2 id="ld-detail-title">{selectedDocument.title}</h2>
               </div>
               <button
+                type="button"
                 className="ld-close"
                 onClick={() => setSelectedDocument(null)}
+                aria-label="Close document details"
               >
                 ×
               </button>
@@ -496,7 +813,7 @@ function LegalDocuments() {
               </div>
               <div>
                 <span>Reference</span>
-                <strong>{selectedDocument.reference}</strong>
+                <strong>{selectedDocument.reference || "Not recorded"}</strong>
               </div>
               <div>
                 <span>Category</span>
@@ -531,14 +848,18 @@ function LegalDocuments() {
 
             <div className="ld-modal-actions">
               <button
+                type="button"
                 className="ld-danger-button"
                 onClick={() => deleteDocument(selectedDocument.id)}
+                disabled={storageError}
               >
                 Remove Register Entry
               </button>
               <button
+                type="button"
                 className="ld-primary-button"
                 onClick={() => openEditForm(selectedDocument)}
+                disabled={storageError}
               >
                 Edit Document
               </button>

@@ -526,3 +526,129 @@
     transition: none !important;
   }
 }
+/* SYSTEM MANAGEMENT — FINAL REFINEMENTS */
+
+.system-management,
+.system-management * {
+  box-sizing: border-box;
+}
+
+.system-management,
+.system-management-header,
+.system-management-layout,
+.system-management-content,
+.system-management-panel,
+.system-management-form {
+  min-width: 0;
+}
+
+.system-management h2,
+.system-management h3,
+.system-management h4,
+.system-management p,
+.system-management td,
+.system-management label {
+  overflow-wrap: anywhere;
+}
+
+.system-management-sidebar {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.system-management-table-wrapper {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.system-management button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.system-management button:focus-visible,
+.system-management input:focus-visible,
+.system-management select:focus-visible,
+.system-management textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* EMPTY TABLE STATES */
+
+.system-management-empty {
+  padding: 28px 15px !important;
+  color: #888176 !important;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* FORM FEEDBACK */
+
+.system-management-feedback {
+  margin: 14px 0;
+  padding: 12px 15px;
+  border-left: 3px solid #b99a62;
+  border-radius: 4px;
+  background: #f7f4ed;
+  color: #66583d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.system-management-feedback.success {
+  background: #edf5ed;
+  border-color: #397249;
+  color: #397249;
+}
+
+.system-management-feedback.warning {
+  background: #fff5df;
+  border-color: #a47725;
+  color: #87621d;
+}
+
+.system-management-feedback.error {
+  background: #f9e9e7;
+  border-color: #a44840;
+  color: #a44840;
+}
+
+/* MOBILE */
+
+@media (max-width: 850px) {
+  .system-management-sidebar {
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .system-section-heading > button,
+  .system-management-form button {
+    width: 100%;
+  }
+
+  .system-management-form button {
+    justify-self: stretch;
+  }
+
+  .system-management-status {
+    white-space: normal;
+    line-height: 1.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .system-management *,
+  .system-management *::before,
+  .system-management *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

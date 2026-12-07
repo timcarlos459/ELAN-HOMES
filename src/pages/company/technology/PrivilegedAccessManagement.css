@@ -604,3 +604,79 @@
     animation-duration: 0.01ms !important;
   }
 }
+/* FINAL PRIVILEGED ACCESS REFINEMENTS */
+
+.privileged-access-page,
+.privileged-access-page * {
+  box-sizing: border-box;
+}
+
+.privileged-access-page,
+.privileged-access-heading,
+.privileged-panel,
+.privileged-form,
+.privileged-request-card,
+.privileged-emergency-record {
+  min-width: 0;
+}
+
+.privileged-access-page h2,
+.privileged-access-page h3,
+.privileged-access-page h4,
+.privileged-access-page p,
+.privileged-access-page strong {
+  overflow-wrap: anywhere;
+}
+
+.privileged-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.privileged-tabs {
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.privileged-access-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.privileged-access-page input:focus-visible,
+.privileged-access-page select:focus-visible,
+.privileged-access-page textarea:focus-visible,
+.privileged-access-page button:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .privileged-access-heading > button {
+    width: 100%;
+  }
+
+  .privileged-request-top {
+    flex-wrap: wrap;
+  }
+
+  .privileged-emergency-record > div:first-child {
+    flex-wrap: wrap;
+  }
+
+  .privileged-form-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privileged-access-page *,
+  .privileged-access-page *::before,
+  .privileged-access-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

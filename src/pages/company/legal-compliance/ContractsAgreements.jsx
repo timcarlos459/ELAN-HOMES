@@ -1,46 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./ContractsAgreements.css";
 
 const STORAGE_KEY = "elanLegalContracts";
+const UPDATE_EVENT = "elanLegalContractsUpdated";
 
-const initialContracts = [
-  {
-    id: "CTR-001",
-    title: "Property Management Agreement",
-    reference: "AGR-001",
-    type: "Management Agreement",
-    firstParty: "ÉLAN HOMES",
-    secondParty: "Property Provider",
-    department: "Property & Accommodation",
-    value: "",
-    currency: "KES",
-    startDate: "2026-01-01",
-    endDate: "2026-12-31",
-    renewalDate: "2026-11-30",
-    status: "Active",
-    signatureStatus: "Signed",
-    notes: "Sample agreement register entry.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "CTR-002",
-    title: "Technology Services Agreement",
-    reference: "AGR-002",
-    type: "Service Agreement",
-    firstParty: "ÉLAN HOMES",
-    secondParty: "Technology Provider",
-    department: "Technology & IT",
-    value: "",
-    currency: "KES",
-    startDate: "2026-03-01",
-    endDate: "2027-02-28",
-    renewalDate: "2027-01-28",
-    status: "Under Review",
-    signatureStatus: "Pending Signature",
-    notes: "Sample agreement register entry.",
-    createdAt: new Date().toISOString(),
-  },
-];
+const DEMO_CONTRACT_IDS = new Set(["CTR-001", "CTR-002"]);
 
 const departments = [
   "Legal & Compliance",
@@ -67,6 +31,21 @@ const contractTypes = [
   "Other",
 ];
 
+const contractStatuses = [
+  "Draft",
+  "Under Review",
+  "Active",
+  "Suspended",
+  "Terminated",
+];
+
+const signatureStatuses = [
+  "Not Signed",
+  "Pending Signature",
+  "Partially Signed",
+  "Signed",
+];
+
 const emptyForm = {
   title: "",
   reference: "",
@@ -84,174 +63,463 @@ const emptyForm = {
   notes: "",
 };
 
-function ContractsAgreements() {
-  const [contracts, setContracts] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : initialContracts;
-    } catch {
-      return initialContracts;
+function createId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `contract-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getLocalDate() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function normaliseContract(contract, index) {
+  return {
+    ...contract,
+    id: String(contract.id || `CTR-LEGACY-${index + 1}`),
+    title: String(contract.title || ""),
+    reference: String(contract.reference || ""),
+    type: String(contract.type || "Other"),
+    firstParty: String(contract.firstParty || ""),
+    secondParty: String(contract.secondParty || ""),
+    department: String(contract.department || "Legal & Compliance"),
+    value:
+      contract.value === "" || contract.value == null
+        ? ""
+        : Number(contract.value),
+    currency: String(contract.currency || "KES"),
+    startDate: String(contract.startDate || ""),
+    endDate: String(contract.endDate || ""),
+    renewalDate: String(contract.renewalDate || ""),
+    status: contractStatuses.includes(contract.status)
+      ? contract.status
+      : "Draft",
+    signatureStatus: signatureStatuses.includes(contract.signatureStatus)
+      ? contract.signatureStatus
+      : "Not Signed",
+    notes: String(contract.notes || ""),
+    createdAt: contract.createdAt || null,
+  };
+}
+
+function readContracts() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return { records: [], error: false };
     }
-  });
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    const normalised = parsed
+      .filter(
+        (contract) =>
+          contract && typeof contract === "object" && !Array.isArray(contract),
+      )
+      .map(normaliseContract);
+
+    const records = normalised.filter(
+      (contract) => !DEMO_CONTRACT_IDS.has(contract.id),
+    );
+
+    const removedDemoRecords = records.length !== normalised.length;
+
+    if (removedDemoRecords) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch {
+        return { records, error: true };
+      }
+    }
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+}
+
+function getContractStatus(contract) {
+  if (contract.status !== "Active" || !contract.endDate) {
+    return contract.status;
+  }
+
+  if (contract.endDate < getLocalDate()) {
+    return "Expired";
+  }
+
+  return "Active";
+}
+
+function formatValue(contract) {
+  if (contract.value === "" || contract.value == null) {
+    return "Not recorded";
+  }
+
+  const amount = Number(contract.value);
+
+  if (!Number.isFinite(amount)) {
+    return "Not recorded";
+  }
+
+  return `${contract.currency} ${amount.toLocaleString()}`;
+}
+
+function statusClass(status) {
+  return String(status || "unknown")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function ContractsAgreements() {
+  const [initialData] = useState(readContracts);
+
+  const [contracts, setContracts] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
 
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [selectedContract, setSelectedContract] = useState(null);
 
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+  const [saving, setSaving] = useState(false);
+
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(contracts));
-  }, [contracts]);
+    const refreshRecords = () => {
+      const result = readContracts();
 
-  const filteredContracts = contracts.filter((contract) => {
-    const searchable = [
-      contract.title,
-      contract.reference,
-      contract.firstParty,
-      contract.secondParty,
-      contract.department,
-    ]
-      .join(" ")
-      .toLowerCase();
+      if (result.error) {
+        setStorageError(true);
+        return;
+      }
 
-    return (
-      searchable.includes(search.toLowerCase()) &&
-      (statusFilter === "All" || contract.status === statusFilter) &&
-      (typeFilter === "All" || contract.type === typeFilter)
-    );
-  });
+      setContracts(result.records);
+      setStorageError(false);
+
+      setSelectedContract((previous) => {
+        if (!previous) return null;
+
+        return result.records.find((item) => item.id === previous.id) || null;
+      });
+    };
+
+    const handleStorage = (event) => {
+      if (event.key === STORAGE_KEY || event.key === null) {
+        refreshRecords();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm && !selectedContract) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setEditingId(null);
+        setSelectedContract(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedContract]);
+
+  const saveContracts = (nextRecords) => {
+    if (storageError) {
+      setMessage(
+        "Contract storage has an error. Please resolve it before making changes.",
+      );
+      setMessageType("error");
+      return false;
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
+
+      setContracts(nextRecords);
+
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+
+      return true;
+    } catch {
+      setMessage(
+        "The contract register could not be saved. Your existing records have been preserved.",
+      );
+      setMessageType("error");
+      return false;
+    }
+  };
+
+  const filteredContracts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return contracts.filter((contract) => {
+      const searchable = [
+        contract.title,
+        contract.reference,
+        contract.firstParty,
+        contract.secondParty,
+        contract.department,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      const status = getContractStatus(contract);
+
+      return (
+        searchable.includes(query) &&
+        (statusFilter === "All" || status === statusFilter) &&
+        (typeFilter === "All" || contract.type === typeFilter)
+      );
+    });
+  }, [contracts, search, statusFilter, typeFilter]);
+
+  const activeCount = contracts.filter(
+    (item) => getContractStatus(item) === "Active",
+  ).length;
+
+  const expiredCount = contracts.filter(
+    (item) => getContractStatus(item) === "Expired",
+  ).length;
+
+  const pendingSignatureCount = contracts.filter(
+    (item) => item.signatureStatus === "Pending Signature",
+  ).length;
 
   const updateField = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
   };
 
   const openNewForm = () => {
-    setForm(emptyForm);
+    setMessage("");
+    setForm({ ...emptyForm });
     setEditingId(null);
     setShowForm(true);
+    setSelectedContract(null);
   };
 
   const openEditForm = (contract) => {
+    setMessage("");
+
     setForm({
       ...emptyForm,
       ...contract,
       value: contract.value ?? "",
     });
+
     setEditingId(contract.id);
     setSelectedContract(null);
     setShowForm(true);
   };
 
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setForm({ ...emptyForm });
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    if (saving) return;
+
+    setMessage("");
+
+    if (storageError) {
+      setMessage("Resolve the contract storage issue before saving.");
+      setMessageType("error");
+      return;
+    }
+
+    const title = form.title.trim();
+    const reference = form.reference.trim();
+    const secondParty = form.secondParty.trim();
+
+    if (!title || !reference || !secondParty) {
+      setMessage("Complete the contract title, reference and second party.");
+      setMessageType("error");
+      return;
+    }
+
     if (
-      !form.title.trim() ||
-      !form.reference.trim() ||
-      !form.secondParty.trim()
+      !contractTypes.includes(form.type) ||
+      !departments.includes(form.department) ||
+      !contractStatuses.includes(form.status) ||
+      !signatureStatuses.includes(form.signatureStatus)
     ) {
-      alert("Complete the contract title, reference and second party.");
+      setMessage("Select valid contract details.");
+      setMessageType("error");
       return;
     }
 
     if (form.startDate && form.endDate && form.endDate < form.startDate) {
-      alert("The contract end date cannot be before its start date.");
+      setMessage("The contract end date cannot be before its start date.");
+      setMessageType("error");
       return;
     }
 
     if (form.renewalDate && form.endDate && form.renewalDate > form.endDate) {
-      alert("The renewal reminder date cannot be after the contract end date.");
+      setMessage(
+        "The renewal reminder date cannot be after the contract end date.",
+      );
+      setMessageType("error");
       return;
     }
 
-    const value = form.value === "" ? "" : Number(form.value);
+    if (
+      form.renewalDate &&
+      form.startDate &&
+      form.renewalDate < form.startDate
+    ) {
+      setMessage(
+        "The renewal reminder date cannot be before the contract start date.",
+      );
+      setMessageType("error");
+      return;
+    }
+
+    const value =
+      form.value === "" || form.value == null ? "" : Number(form.value);
 
     if (value !== "" && (!Number.isFinite(value) || value < 0)) {
-      alert("Enter a valid non-negative contract value.");
+      setMessage("Enter a valid non-negative contract value.");
+      setMessageType("error");
       return;
     }
 
-    const updatedForm = { ...form, value };
+    const duplicateReference = contracts.some(
+      (contract) =>
+        contract.reference.trim().toLowerCase() === reference.toLowerCase() &&
+        contract.id !== editingId,
+    );
 
-    if (editingId) {
-      setContracts((previous) =>
-        previous.map((contract) =>
-          contract.id === editingId
-            ? {
-                ...contract,
-                ...updatedForm,
-                updatedAt: new Date().toISOString(),
-              }
-            : contract,
-        ),
-      );
-    } else {
-      setContracts((previous) => [
-        {
-          ...updatedForm,
-          id: `CTR-${Date.now()}`,
-          createdAt: new Date().toISOString(),
-        },
-        ...previous,
-      ]);
+    if (duplicateReference) {
+      setMessage("A contract with this reference already exists.");
+      setMessageType("error");
+      return;
     }
 
-    setShowForm(false);
-    setEditingId(null);
-    setForm(emptyForm);
+    const now = new Date().toISOString();
+
+    const updatedForm = {
+      ...form,
+      title,
+      reference,
+      secondParty,
+      firstParty: form.firstParty.trim(),
+      value,
+      notes: form.notes.trim(),
+    };
+
+    let nextRecords;
+
+    if (editingId) {
+      nextRecords = contracts.map((contract) =>
+        contract.id === editingId
+          ? {
+              ...contract,
+              ...updatedForm,
+              updatedAt: now,
+            }
+          : contract,
+      );
+    } else {
+      nextRecords = [
+        {
+          ...updatedForm,
+          id: `CTR-${createId()}`,
+          createdAt: now,
+        },
+        ...contracts,
+      ];
+    }
+
+    setSaving(true);
+
+    const saved = saveContracts(nextRecords);
+
+    setSaving(false);
+
+    if (!saved) return;
+
+    setMessage(
+      editingId
+        ? "Contract register entry updated successfully."
+        : "Contract register entry added successfully.",
+    );
+    setMessageType("success");
+
+    closeForm();
   };
 
   const updateContractStatus = (contract, status) => {
-    setContracts((previous) =>
-      previous.map((item) =>
-        item.id === contract.id
-          ? {
-              ...item,
-              status,
-              updatedAt: new Date().toISOString(),
-            }
-          : item,
-      ),
+    if (!contractStatuses.includes(status)) return;
+
+    const nextRecords = contracts.map((item) =>
+      item.id === contract.id
+        ? {
+            ...item,
+            status,
+            updatedAt: new Date().toISOString(),
+          }
+        : item,
     );
 
-    setSelectedContract((previous) =>
-      previous?.id === contract.id ? { ...previous, status } : previous,
+    if (!saveContracts(nextRecords)) return;
+
+    setSelectedContract(
+      nextRecords.find((item) => item.id === contract.id) || null,
     );
+
+    setMessage("Contract status updated.");
+    setMessageType("success");
   };
 
   const deleteContract = (id) => {
-    if (!window.confirm("Remove this contract register entry?")) return;
-
-    setContracts((previous) =>
-      previous.filter((contract) => contract.id !== id),
+    const confirmed = window.confirm(
+      "Remove this contract register entry? This does not delete any original signed agreement.",
     );
+
+    if (!confirmed) return;
+
+    const nextRecords = contracts.filter((contract) => contract.id !== id);
+
+    if (!saveContracts(nextRecords)) return;
+
     setSelectedContract(null);
+    setMessage("Contract register entry removed.");
+    setMessageType("success");
   };
-
-  const getStatus = (contract) => {
-    if (contract.status !== "Active" || !contract.endDate) {
-      return contract.status;
-    }
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    if (contract.endDate < today) return "Expired";
-
-    return contract.status;
-  };
-
-  const formatValue = (contract) => {
-    if (contract.value === "" || contract.value == null) {
-      return "Not recorded";
-    }
-
-    return `${contract.currency} ${Number(contract.value).toLocaleString()}`;
-  };
-
-  const statusClass = (status) => status.toLowerCase().replace(/\s+/g, "-");
 
   return (
     <div className="lca-page">
@@ -265,37 +533,58 @@ function ContractsAgreements() {
           </p>
         </div>
 
-        <button className="lca-primary-button" onClick={openNewForm}>
+        <button
+          type="button"
+          className="lca-primary-button"
+          onClick={openNewForm}
+          disabled={storageError}
+        >
           + Add Contract
         </button>
       </div>
+
+      {storageError && (
+        <div className="lca-message error" role="alert">
+          The contract register could not be read or cleaned safely. Editing has
+          been disabled to protect existing records.
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`lca-message ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          <span>{message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage("")}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="lca-stats">
         <article>
           <span>Total Contracts</span>
           <strong>{contracts.length}</strong>
         </article>
+
         <article>
           <span>Active</span>
-          <strong>
-            {contracts.filter((item) => getStatus(item) === "Active").length}
-          </strong>
+          <strong>{activeCount}</strong>
         </article>
+
         <article>
           <span>Pending Signature</span>
-          <strong>
-            {
-              contracts.filter(
-                (item) => item.signatureStatus === "Pending Signature",
-              ).length
-            }
-          </strong>
+          <strong>{pendingSignatureCount}</strong>
         </article>
+
         <article>
           <span>Expired</span>
-          <strong>
-            {contracts.filter((item) => getStatus(item) === "Expired").length}
-          </strong>
+          <strong>{expiredCount}</strong>
         </article>
       </div>
 
@@ -305,6 +594,7 @@ function ContractsAgreements() {
             <h2>Contract Register</h2>
             <p>Search and review company contracts and agreements.</p>
           </div>
+
           <span>{filteredContracts.length} records</span>
         </div>
 
@@ -314,29 +604,34 @@ function ContractsAgreements() {
             placeholder="Search contract, reference or party..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search contracts"
           />
 
           <select
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
+            aria-label="Filter by contract type"
           >
             <option value="All">All Contract Types</option>
             {contractTypes.map((type) => (
-              <option key={type}>{type}</option>
+              <option key={type} value={type}>
+                {type}
+              </option>
             ))}
           </select>
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by contract status"
           >
             <option value="All">All Statuses</option>
-            <option>Draft</option>
-            <option>Under Review</option>
-            <option>Active</option>
-            <option>Suspended</option>
-            <option>Terminated</option>
-            <option>Expired</option>
+            <option value="Draft">Draft</option>
+            <option value="Under Review">Under Review</option>
+            <option value="Active">Active</option>
+            <option value="Suspended">Suspended</option>
+            <option value="Terminated">Terminated</option>
+            <option value="Expired">Expired</option>
           </select>
         </div>
 
@@ -354,20 +649,23 @@ function ContractsAgreements() {
                 <th>Action</th>
               </tr>
             </thead>
+
             <tbody>
               {filteredContracts.map((contract) => {
-                const status = getStatus(contract);
+                const status = getContractStatus(contract);
 
                 return (
                   <tr key={contract.id}>
                     <td>
-                      <strong>{contract.title}</strong>
+                      <strong>{contract.title || "Untitled contract"}</strong>
                       <small>{contract.id}</small>
                     </td>
-                    <td>{contract.reference}</td>
+
+                    <td>{contract.reference || "Not recorded"}</td>
                     <td>{contract.type}</td>
-                    <td>{contract.secondParty}</td>
+                    <td>{contract.secondParty || "Not recorded"}</td>
                     <td>{contract.endDate || "Not set"}</td>
+
                     <td>
                       <span
                         className={`lca-status ${statusClass(
@@ -377,13 +675,16 @@ function ContractsAgreements() {
                         {contract.signatureStatus}
                       </span>
                     </td>
+
                     <td>
                       <span className={`lca-status ${statusClass(status)}`}>
                         {status}
                       </span>
                     </td>
+
                     <td>
                       <button
+                        type="button"
                         className="lca-view-button"
                         onClick={() => setSelectedContract(contract)}
                       >
@@ -397,7 +698,9 @@ function ContractsAgreements() {
               {filteredContracts.length === 0 && (
                 <tr>
                   <td colSpan="8" className="lca-empty">
-                    No matching contracts found.
+                    {contracts.length === 0
+                      ? "No contracts have been recorded yet."
+                      : "No matching contracts found."}
                   </td>
                 </tr>
               )}
@@ -407,17 +710,33 @@ function ContractsAgreements() {
       </section>
 
       {showForm && (
-        <div className="lca-backdrop">
-          <form className="lca-modal" onSubmit={handleSubmit}>
+        <div
+          className="lca-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <form
+            className="lca-modal"
+            onSubmit={handleSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lca-form-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="lca-modal-heading">
               <div>
                 <span className="lca-eyebrow">CONTRACT REGISTER</span>
-                <h2>{editingId ? "Edit Contract" : "Add Contract"}</h2>
+                <h2 id="lca-form-title">
+                  {editingId ? "Edit Contract" : "Add Contract"}
+                </h2>
               </div>
+
               <button
                 type="button"
                 className="lca-close"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
+                aria-label="Close contract form"
               >
                 ×
               </button>
@@ -430,6 +749,7 @@ function ContractsAgreements() {
                   value={form.title}
                   onChange={(event) => updateField("title", event.target.value)}
                   required
+                  maxLength={150}
                 />
               </label>
 
@@ -441,6 +761,7 @@ function ContractsAgreements() {
                     updateField("reference", event.target.value)
                   }
                   required
+                  maxLength={80}
                 />
               </label>
 
@@ -451,7 +772,9 @@ function ContractsAgreements() {
                   onChange={(event) => updateField("type", event.target.value)}
                 >
                   {contractTypes.map((type) => (
-                    <option key={type}>{type}</option>
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -465,7 +788,9 @@ function ContractsAgreements() {
                   }
                 >
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -477,6 +802,7 @@ function ContractsAgreements() {
                   onChange={(event) =>
                     updateField("firstParty", event.target.value)
                   }
+                  maxLength={150}
                 />
               </label>
 
@@ -488,6 +814,7 @@ function ContractsAgreements() {
                     updateField("secondParty", event.target.value)
                   }
                   required
+                  maxLength={150}
                 />
               </label>
 
@@ -511,10 +838,10 @@ function ContractsAgreements() {
                     updateField("currency", event.target.value)
                   }
                 >
-                  <option>KES</option>
-                  <option>USD</option>
-                  <option>EUR</option>
-                  <option>GBP</option>
+                  <option value="KES">KES</option>
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
                 </select>
               </label>
 
@@ -559,11 +886,11 @@ function ContractsAgreements() {
                     updateField("status", event.target.value)
                   }
                 >
-                  <option>Draft</option>
-                  <option>Under Review</option>
-                  <option>Active</option>
-                  <option>Suspended</option>
-                  <option>Terminated</option>
+                  {contractStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -575,10 +902,11 @@ function ContractsAgreements() {
                     updateField("signatureStatus", event.target.value)
                   }
                 >
-                  <option>Not Signed</option>
-                  <option>Pending Signature</option>
-                  <option>Partially Signed</option>
-                  <option>Signed</option>
+                  {signatureStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -589,6 +917,7 @@ function ContractsAgreements() {
                   value={form.notes}
                   onChange={(event) => updateField("notes", event.target.value)}
                   placeholder="Record important contractual obligations or notes..."
+                  maxLength={3000}
                 />
               </label>
             </div>
@@ -597,12 +926,21 @@ function ContractsAgreements() {
               <button
                 type="button"
                 className="lca-secondary-button"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
               >
                 Cancel
               </button>
-              <button type="submit" className="lca-primary-button">
-                {editingId ? "Save Changes" : "Save Contract"}
+
+              <button
+                type="submit"
+                className="lca-primary-button"
+                disabled={saving || storageError}
+              >
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Save Changes"
+                    : "Save Contract"}
               </button>
             </div>
           </form>
@@ -610,16 +948,32 @@ function ContractsAgreements() {
       )}
 
       {selectedContract && (
-        <div className="lca-backdrop">
-          <div className="lca-modal lca-detail-modal">
+        <div
+          className="lca-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedContract(null);
+            }
+          }}
+        >
+          <div
+            className="lca-modal lca-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lca-detail-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="lca-modal-heading">
               <div>
                 <span className="lca-eyebrow">CONTRACT DETAILS</span>
-                <h2>{selectedContract.title}</h2>
+                <h2 id="lca-detail-title">{selectedContract.title}</h2>
               </div>
+
               <button
+                type="button"
                 className="lca-close"
                 onClick={() => setSelectedContract(null)}
+                aria-label="Close contract details"
               >
                 ×
               </button>
@@ -630,49 +984,62 @@ function ContractsAgreements() {
                 <span>Record ID</span>
                 <strong>{selectedContract.id}</strong>
               </div>
+
               <div>
                 <span>Reference</span>
                 <strong>{selectedContract.reference}</strong>
               </div>
+
               <div>
                 <span>Contract Type</span>
                 <strong>{selectedContract.type}</strong>
               </div>
+
               <div>
                 <span>Department</span>
                 <strong>{selectedContract.department}</strong>
               </div>
+
               <div>
                 <span>First Party</span>
-                <strong>{selectedContract.firstParty}</strong>
+                <strong>{selectedContract.firstParty || "Not recorded"}</strong>
               </div>
+
               <div>
                 <span>Second Party</span>
-                <strong>{selectedContract.secondParty}</strong>
+                <strong>
+                  {selectedContract.secondParty || "Not recorded"}
+                </strong>
               </div>
+
               <div>
                 <span>Contract Value</span>
                 <strong>{formatValue(selectedContract)}</strong>
               </div>
+
               <div>
                 <span>Start Date</span>
                 <strong>{selectedContract.startDate || "Not set"}</strong>
               </div>
+
               <div>
                 <span>End Date</span>
                 <strong>{selectedContract.endDate || "Not set"}</strong>
               </div>
+
               <div>
                 <span>Renewal Reminder</span>
                 <strong>{selectedContract.renewalDate || "Not set"}</strong>
               </div>
+
               <div>
                 <span>Signature Status</span>
                 <strong>{selectedContract.signatureStatus}</strong>
               </div>
+
               <div>
                 <span>Contract Status</span>
-                <strong>{getStatus(selectedContract)}</strong>
+                <strong>{getContractStatus(selectedContract)}</strong>
               </div>
             </div>
 
@@ -689,26 +1056,32 @@ function ContractsAgreements() {
                   onChange={(event) =>
                     updateContractStatus(selectedContract, event.target.value)
                   }
+                  disabled={storageError}
                 >
-                  <option>Draft</option>
-                  <option>Under Review</option>
-                  <option>Active</option>
-                  <option>Suspended</option>
-                  <option>Terminated</option>
+                  {contractStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
 
             <div className="lca-modal-actions">
               <button
+                type="button"
                 className="lca-danger-button"
                 onClick={() => deleteContract(selectedContract.id)}
+                disabled={storageError}
               >
                 Remove Register Entry
               </button>
+
               <button
+                type="button"
                 className="lca-primary-button"
                 onClick={() => openEditForm(selectedContract)}
+                disabled={storageError}
               >
                 Edit Contract
               </button>

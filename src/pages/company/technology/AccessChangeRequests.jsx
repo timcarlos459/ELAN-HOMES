@@ -1,52 +1,21 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./AccessChangeRequests.css";
+
+const STORAGE_KEY = "elanITAccessChangeRequests";
+const UPDATE_EVENT = "elanITAccessRequestsUpdated";
+
+const LEGACY_SAMPLE_IDS = new Set(["ACR-001", "ACR-002"]);
 
 const departments = [
   "Property & Accommodation",
   "Curator Relations",
   "Finance & Accounts",
+  "Customers & Reservations",
   "Customer Service",
   "Marketing",
   "Technology & IT",
   "Human Resources",
   "Legal & Compliance",
-];
-
-const initialRequests = [
-  {
-    id: "ACR-001",
-    employee: "Sample Employee",
-    email: "employee@elanhomes.co.ke",
-    department: "Finance & Accounts",
-    changeType: "Permission Change",
-    currentAccess: "View financial records",
-    requestedAccess: "View and create financial records",
-    reason: "Additional responsibilities assigned.",
-    requestedBy: "Finance Department Head",
-    hrStatus: "Confirmed",
-    directorStatus: "Not Required",
-    ceoStatus: "Not Required",
-    itStatus: "Pending Implementation",
-    status: "Pending IT Implementation",
-    date: "2026-12-01",
-  },
-  {
-    id: "ACR-002",
-    employee: "Sample Assistant",
-    email: "assistant@elanhomes.co.ke",
-    department: "Marketing",
-    changeType: "Department Transfer",
-    currentAccess: "Marketing Department Assistant",
-    requestedAccess: "Customer Service Department Assistant",
-    reason: "Proposed internal transfer.",
-    requestedBy: "Human Resources",
-    hrStatus: "Pending",
-    directorStatus: "Not Required",
-    ceoStatus: "Not Required",
-    itStatus: "Not Started",
-    status: "Pending HR Confirmation",
-    date: "2026-12-01",
-  },
 ];
 
 const initialForm = {
@@ -62,31 +31,247 @@ const initialForm = {
   requiresCEO: false,
 };
 
+const HR_REQUIRED_TYPES = [
+  "Department Transfer",
+  "Role Change",
+  "Access Revocation",
+];
+
+function createId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `ACR-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getLocalDate() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function normaliseRequest(request) {
+  if (!request || typeof request !== "object") return null;
+
+  const id = String(request.id || "").trim();
+
+  if (!id || LEGACY_SAMPLE_IDS.has(id)) return null;
+
+  const validHistory = Array.isArray(request.decisionHistory)
+    ? request.decisionHistory
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry === "object" &&
+            typeof entry.action === "string",
+        )
+        .map((entry) => ({
+          action: String(entry.action || "").trim(),
+          by: String(entry.by || "").trim(),
+          date: String(entry.date || ""),
+        }))
+    : [];
+
+  return {
+    id,
+    employee: String(request.employee || "").trim(),
+    email: String(request.email || "")
+      .trim()
+      .toLowerCase(),
+    department: String(request.department || "").trim(),
+    changeType: String(request.changeType || "Permission Change"),
+    currentAccess: String(request.currentAccess || "Not specified"),
+    requestedAccess: String(request.requestedAccess || "").trim(),
+    reason: String(request.reason || "").trim(),
+    requestedBy: String(request.requestedBy || "").trim(),
+    requiresDirector: Boolean(request.requiresDirector),
+    requiresCEO: Boolean(request.requiresCEO),
+    hrStatus: String(request.hrStatus || "Not Required"),
+    directorStatus: String(request.directorStatus || "Not Required"),
+    ceoStatus: String(request.ceoStatus || "Not Required"),
+    itStatus: String(request.itStatus || "Not Started"),
+    status: String(request.status || "Pending Review"),
+    date: String(request.date || "").slice(0, 10),
+    implementedAt: String(request.implementedAt || ""),
+    implementedBy: String(request.implementedBy || ""),
+    decisionHistory: validHistory,
+  };
+}
+
+function readRequests() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (!stored) {
+      return { requests: [], error: false };
+    }
+
+    const parsed = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      return { requests: [], error: true };
+    }
+
+    return {
+      requests: parsed.map(normaliseRequest).filter(Boolean),
+      error: false,
+    };
+  } catch {
+    return { requests: [], error: true };
+  }
+}
+
+function saveRequests(requests) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getNextStatus(request) {
+  if (request.hrStatus === "Pending") {
+    return "Pending HR Confirmation";
+  }
+
+  if (request.hrStatus === "Rejected") {
+    return "Rejected by HR";
+  }
+
+  if (request.requiresDirector && request.directorStatus === "Pending") {
+    return "Pending Director Approval";
+  }
+
+  if (request.requiresDirector && request.directorStatus === "Rejected") {
+    return "Rejected by Director";
+  }
+
+  if (request.requiresCEO && request.ceoStatus === "Pending") {
+    return "Pending CEO Approval";
+  }
+
+  if (request.requiresCEO && request.ceoStatus === "Rejected") {
+    return "Rejected by CEO";
+  }
+
+  const hrComplete =
+    request.hrStatus === "Confirmed" || request.hrStatus === "Not Required";
+
+  const directorComplete =
+    !request.requiresDirector || request.directorStatus === "Approved";
+
+  const ceoComplete = !request.requiresCEO || request.ceoStatus === "Approved";
+
+  if (hrComplete && directorComplete && ceoComplete) {
+    return "Pending IT Implementation";
+  }
+
+  return "Pending Review";
+}
+
 function AccessChangeRequests() {
-  const [requests, setRequests] = useState(initialRequests);
+  const [initialData] = useState(() => readRequests());
+  const [requests, setRequests] = useState(initialData.requests);
+  const [storageError, setStorageError] = useState(initialData.error);
+
   const [form, setForm] = useState(initialForm);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Requests");
   const [activeTab, setActiveTab] = useState("requests");
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+
+  useEffect(() => {
+    const refreshRequests = (event) => {
+      if (
+        event.type === "storage" &&
+        event.key !== STORAGE_KEY &&
+        event.key !== null
+      ) {
+        return;
+      }
+
+      const result = readRequests();
+      setRequests(result.requests);
+      setStorageError(result.error);
+    };
+
+    window.addEventListener("storage", refreshRequests);
+    window.addEventListener(UPDATE_EVENT, refreshRequests);
+
+    return () => {
+      window.removeEventListener("storage", refreshRequests);
+      window.removeEventListener(UPDATE_EVENT, refreshRequests);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setForm(initialForm);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm]);
+
+  const showFeedback = (message, type = "success") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
 
   const updateForm = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
   };
 
+  const persistRequests = (nextRequests) => {
+    if (!saveRequests(nextRequests)) {
+      setStorageError(true);
+      showFeedback(
+        "The request could not be saved. Check your browser storage and try again.",
+        "error",
+      );
+      return false;
+    }
+
+    setRequests(nextRequests);
+    setStorageError(false);
+    return true;
+  };
+
   const filteredRequests = useMemo(() => {
+    const searchValue = search.trim().toLowerCase();
+
     return requests.filter((request) => {
-      const matchesSearch = [
+      const searchableValues = [
         request.id,
         request.employee,
         request.email,
         request.department,
         request.changeType,
         request.status,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase());
+        request.requestedBy,
+      ];
+
+      const matchesSearch = searchableValues.some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(searchValue),
+      );
 
       const matchesStatus =
         statusFilter === "All Requests" || request.status === statusFilter;
@@ -98,136 +283,220 @@ function AccessChangeRequests() {
   const addRequest = (event) => {
     event.preventDefault();
 
+    const employee = form.employee.trim();
+    const email = form.email.trim().toLowerCase();
+    const requestedAccess = form.requestedAccess.trim();
+    const reason = form.reason.trim();
+    const requestedBy = form.requestedBy.trim();
+
     if (
-      !form.employee.trim() ||
-      !form.email.trim() ||
+      !employee ||
+      !email ||
       !form.department ||
-      !form.requestedAccess.trim() ||
-      !form.reason.trim() ||
-      !form.requestedBy.trim()
+      !requestedAccess ||
+      !reason ||
+      !requestedBy
     ) {
-      alert("Please complete all required fields.");
+      showFeedback("Complete all required fields before submitting.", "error");
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showFeedback("Enter a valid employee email address.", "error");
+      return;
+    }
+
+    const requiresHR = HR_REQUIRED_TYPES.includes(form.changeType);
+
     const request = {
-      id: `ACR-${String(Date.now()).slice(-6)}`,
-      ...form,
-      employee: form.employee.trim(),
-      email: form.email.trim().toLowerCase(),
+      id: createId(),
+      employee,
+      email,
+      department: form.department,
+      changeType: form.changeType,
       currentAccess: form.currentAccess.trim() || "Not specified",
-      requestedAccess: form.requestedAccess.trim(),
-      reason: form.reason.trim(),
-      requestedBy: form.requestedBy.trim(),
-      hrStatus:
-        form.changeType === "Department Transfer" ||
-        form.changeType === "Role Change"
-          ? "Pending"
-          : "Not Required",
+      requestedAccess,
+      reason,
+      requestedBy,
+      requiresDirector: form.requiresDirector,
+      requiresCEO: form.requiresCEO,
+      hrStatus: requiresHR ? "Pending" : "Not Required",
       directorStatus: form.requiresDirector ? "Pending" : "Not Required",
       ceoStatus: form.requiresCEO ? "Pending" : "Not Required",
       itStatus: "Not Started",
-      status:
-        form.changeType === "Department Transfer" ||
-        form.changeType === "Role Change"
-          ? "Pending HR Confirmation"
-          : form.requiresDirector
-            ? "Pending Director Approval"
-            : form.requiresCEO
-              ? "Pending CEO Approval"
-              : "Pending IT Implementation",
-      date: new Date().toISOString().slice(0, 10),
+      status: requiresHR
+        ? "Pending HR Confirmation"
+        : form.requiresDirector
+          ? "Pending Director Approval"
+          : form.requiresCEO
+            ? "Pending CEO Approval"
+            : "Pending IT Implementation",
+      date: getLocalDate(),
+      decisionHistory: [
+        {
+          action: "Request Submitted",
+          by: requestedBy,
+          date: new Date().toISOString(),
+        },
+      ],
     };
 
-    setRequests((previous) => [request, ...previous]);
-    setForm(initialForm);
-    setShowForm(false);
-    alert("Demo access change request submitted.");
+    if (persistRequests([request, ...requests])) {
+      setForm(initialForm);
+      setShowForm(false);
+      showFeedback("Access change request saved successfully.");
+    }
   };
 
-  const updateRequest = (id, updates) => {
-    setRequests((previous) =>
-      previous.map((request) =>
-        request.id === id ? { ...request, ...updates } : request,
-      ),
+  const updateRequest = (request, updates, action, by) => {
+    const updatedRequest = {
+      ...request,
+      ...updates,
+    };
+
+    updatedRequest.status = getNextStatus(updatedRequest);
+
+    updatedRequest.decisionHistory = [
+      ...(request.decisionHistory || []),
+      {
+        action,
+        by,
+        date: new Date().toISOString(),
+      },
+    ];
+
+    const nextRequests = requests.map((item) =>
+      item.id === request.id ? updatedRequest : item,
     );
+
+    return persistRequests(nextRequests);
   };
 
   const confirmHR = (request) => {
-    updateRequest(request.id, {
-      hrStatus: "Confirmed",
-      status:
-        request.directorStatus === "Pending"
-          ? "Pending Director Approval"
-          : request.ceoStatus === "Pending"
-            ? "Pending CEO Approval"
-            : "Pending IT Implementation",
-    });
+    if (request.status !== "Pending HR Confirmation") return;
+
+    if (
+      updateRequest(
+        request,
+        { hrStatus: "Confirmed" },
+        "HR Assignment Confirmed",
+        "HR Administrator",
+      )
+    ) {
+      showFeedback("HR confirmation recorded.");
+    }
   };
 
   const rejectHR = (request) => {
-    updateRequest(request.id, {
-      hrStatus: "Rejected",
-      status: "Rejected by HR",
-    });
+    if (request.status !== "Pending HR Confirmation") return;
+
+    if (
+      updateRequest(
+        request,
+        { hrStatus: "Rejected" },
+        "HR Assignment Rejected",
+        "HR Administrator",
+      )
+    ) {
+      showFeedback("HR rejection recorded.");
+    }
   };
 
   const approveDirector = (request) => {
-    updateRequest(request.id, {
-      directorStatus: "Approved",
-      status:
-        request.ceoStatus === "Pending"
-          ? "Pending CEO Approval"
-          : "Pending IT Implementation",
-    });
+    if (request.status !== "Pending Director Approval") return;
+
+    if (
+      updateRequest(
+        request,
+        { directorStatus: "Approved" },
+        "Director Approval Granted",
+        "Company Director",
+      )
+    ) {
+      showFeedback("Director approval recorded.");
+    }
   };
 
   const rejectDirector = (request) => {
-    updateRequest(request.id, {
-      directorStatus: "Rejected",
-      status: "Rejected by Director",
-    });
+    if (request.status !== "Pending Director Approval") return;
+
+    if (
+      updateRequest(
+        request,
+        { directorStatus: "Rejected" },
+        "Director Approval Rejected",
+        "Company Director",
+      )
+    ) {
+      showFeedback("Director rejection recorded.");
+    }
   };
 
   const approveCEO = (request) => {
-    updateRequest(request.id, {
-      ceoStatus: "Approved",
-      status: "Pending IT Implementation",
-    });
+    if (request.status !== "Pending CEO Approval") return;
+
+    if (
+      updateRequest(
+        request,
+        { ceoStatus: "Approved" },
+        "CEO Approval Granted",
+        "CEO",
+      )
+    ) {
+      showFeedback("CEO approval recorded.");
+    }
   };
 
   const rejectCEO = (request) => {
-    updateRequest(request.id, {
-      ceoStatus: "Rejected",
-      status: "Rejected by CEO",
-    });
+    if (request.status !== "Pending CEO Approval") return;
+
+    if (
+      updateRequest(
+        request,
+        { ceoStatus: "Rejected" },
+        "CEO Approval Rejected",
+        "CEO",
+      )
+    ) {
+      showFeedback("CEO rejection recorded.");
+    }
   };
 
   const implementRequest = (request) => {
-    const confirmed = window.confirm(
-      `Record IT implementation of ${request.id}? This is a demonstration only.`,
+    if (request.status !== "Pending IT Implementation") return;
+
+    const now = new Date().toISOString();
+
+    const updatedRequest = {
+      ...request,
+      itStatus: "Recorded - Demo Only",
+      status: "Implementation Recorded - Demo Only",
+      implementedAt: now,
+      implementedBy: "IT Administrator",
+      decisionHistory: [
+        ...(request.decisionHistory || []),
+        {
+          action: "IT Implementation Recorded - Demo Only",
+          by: "IT Administrator",
+          date: now,
+        },
+      ],
+    };
+
+    const nextRequests = requests.map((item) =>
+      item.id === request.id ? updatedRequest : item,
     );
 
-    if (!confirmed) return;
-
-    updateRequest(request.id, {
-      itStatus: "Implemented - Demo Only",
-      status: "Implemented - Demo Only",
-      implementedAt: new Date().toLocaleString(),
-      implementedBy: "IT Administrator",
-    });
+    if (persistRequests(nextRequests)) {
+      showFeedback(
+        "IT implementation was recorded for demonstration purposes only. No real permissions were changed.",
+      );
+    }
   };
 
-  const resetDemo = () => {
-    const confirmed = window.confirm(
-      "Reset all access change requests to the original demonstration records?",
-    );
-
-    if (confirmed) {
-      setRequests(initialRequests);
-      setSearch("");
-      setStatusFilter("All Requests");
-    }
+  const cancelForm = () => {
+    setForm(initialForm);
+    setShowForm(false);
   };
 
   const pendingHR = requests.filter(
@@ -243,7 +512,7 @@ function AccessChangeRequests() {
   ).length;
 
   const implemented = requests.filter(
-    (item) => item.status === "Implemented - Demo Only",
+    (item) => item.status === "Implementation Recorded - Demo Only",
   ).length;
 
   return (
@@ -259,8 +528,12 @@ function AccessChangeRequests() {
         </div>
 
         <button
+          type="button"
           className="access-change-primary"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            setFeedback("");
+            setShowForm((previous) => !previous);
+          }}
         >
           {showForm ? "Close Form" : "+ New Access Request"}
         </button>
@@ -270,48 +543,87 @@ function AccessChangeRequests() {
         <strong>Authority and responsibility</strong>
         <p>
           HR confirms employee roles and department assignments. The Director
-          and CEO approve changes requiring their authority. IT implements
-          authorised technical access changes and records the action.
+          and CEO approve changes requiring their authority. IT records
+          authorised technical implementation.
         </p>
       </div>
+
+      {storageError && (
+        <div className="access-change-notice" role="alert">
+          <strong>Storage issue</strong>
+          <p>
+            Saved requests could not be read correctly or the latest change
+            could not be saved. Existing browser data has not been intentionally
+            deleted.
+          </p>
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`access-change-feedback ${feedbackType}`}
+          role={feedbackType === "error" ? "alert" : "status"}
+        >
+          {feedback}
+        </div>
+      )}
 
       <div className="access-change-stats">
         <article>
           <span>Total Requests</span>
           <strong>{requests.length}</strong>
         </article>
+
         <article>
           <span>Pending HR</span>
           <strong>{pendingHR}</strong>
         </article>
+
         <article>
           <span>Pending Approval</span>
           <strong>{pendingApproval}</strong>
         </article>
+
         <article>
           <span>Pending IT</span>
           <strong>{pendingIT}</strong>
         </article>
+
         <article>
-          <span>Implemented</span>
+          <span>Implementation Recorded</span>
           <strong>{implemented}</strong>
         </article>
       </div>
 
-      <div className="access-change-tabs">
+      <div
+        className="access-change-tabs"
+        role="tablist"
+        aria-label="Access request sections"
+      >
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "requests"}
           className={activeTab === "requests" ? "active" : ""}
           onClick={() => setActiveTab("requests")}
         >
           Request Register
         </button>
+
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "workflow"}
           className={activeTab === "workflow" ? "active" : ""}
           onClick={() => setActiveTab("workflow")}
         >
           Approval Workflow
         </button>
+
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "policy"}
           className={activeTab === "policy" ? "active" : ""}
           onClick={() => setActiveTab("policy")}
         >
@@ -333,6 +645,7 @@ function AccessChangeRequests() {
                 value={form.employee}
                 onChange={(event) => updateForm("employee", event.target.value)}
                 placeholder="Employee name"
+                maxLength={120}
                 required
               />
             </label>
@@ -344,6 +657,7 @@ function AccessChangeRequests() {
                 value={form.email}
                 onChange={(event) => updateForm("email", event.target.value)}
                 placeholder="employee@elanhomes.co.ke"
+                maxLength={160}
                 required
               />
             </label>
@@ -359,7 +673,9 @@ function AccessChangeRequests() {
               >
                 <option value="">Select department</option>
                 {departments.map((department) => (
-                  <option key={department}>{department}</option>
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
                 ))}
               </select>
             </label>
@@ -389,6 +705,7 @@ function AccessChangeRequests() {
                   updateForm("currentAccess", event.target.value)
                 }
                 placeholder="Current access level"
+                maxLength={200}
               />
             </label>
 
@@ -400,6 +717,7 @@ function AccessChangeRequests() {
                   updateForm("requestedAccess", event.target.value)
                 }
                 placeholder="Describe requested access"
+                maxLength={200}
                 required
               />
             </label>
@@ -412,6 +730,7 @@ function AccessChangeRequests() {
                   updateForm("requestedBy", event.target.value)
                 }
                 placeholder="Requesting officer or department"
+                maxLength={120}
                 required
               />
             </label>
@@ -449,6 +768,7 @@ function AccessChangeRequests() {
                 value={form.reason}
                 onChange={(event) => updateForm("reason", event.target.value)}
                 placeholder="Explain why this access change is required..."
+                maxLength={1500}
                 required
               />
             </label>
@@ -458,13 +778,11 @@ function AccessChangeRequests() {
             <button type="submit" className="access-change-primary">
               Submit Request
             </button>
+
             <button
               type="button"
               className="access-change-secondary"
-              onClick={() => {
-                setForm(initialForm);
-                setShowForm(false);
-              }}
+              onClick={cancelForm}
             >
               Cancel
             </button>
@@ -476,19 +794,23 @@ function AccessChangeRequests() {
         <>
           <div className="access-change-filters">
             <input
+              aria-label="Search access change requests"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by employee, department or request ID..."
             />
 
             <select
+              aria-label="Filter requests by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option>All Requests</option>
-              {[...new Set(requests.map((item) => item.status))].map(
+              {Array.from(new Set(requests.map((item) => item.status))).map(
                 (status) => (
-                  <option key={status}>{status}</option>
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
                 ),
               )}
             </select>
@@ -502,9 +824,10 @@ function AccessChangeRequests() {
                     <span className="access-change-reference">
                       {request.id}
                     </span>
-                    <h3>{request.employee}</h3>
+                    <h3>{request.employee || "Employee not specified"}</h3>
                     <p>{request.email}</p>
                   </div>
+
                   <span
                     className={`access-change-status ${request.status
                       .toLowerCase()
@@ -517,32 +840,37 @@ function AccessChangeRequests() {
                 <div className="access-change-details">
                   <div>
                     <span>Department</span>
-                    <strong>{request.department}</strong>
+                    <strong>{request.department || "—"}</strong>
                   </div>
+
                   <div>
                     <span>Change Type</span>
                     <strong>{request.changeType}</strong>
                   </div>
+
                   <div>
                     <span>Current Access</span>
                     <strong>{request.currentAccess}</strong>
                   </div>
+
                   <div>
                     <span>Requested Access</span>
-                    <strong>{request.requestedAccess}</strong>
+                    <strong>{request.requestedAccess || "—"}</strong>
                   </div>
+
                   <div>
                     <span>Requested By</span>
-                    <strong>{request.requestedBy}</strong>
+                    <strong>{request.requestedBy || "—"}</strong>
                   </div>
+
                   <div>
                     <span>Request Date</span>
-                    <strong>{request.date}</strong>
+                    <strong>{request.date || "—"}</strong>
                   </div>
                 </div>
 
                 <p className="access-change-reason">
-                  <strong>Reason:</strong> {request.reason}
+                  <strong>Reason:</strong> {request.reason || "Not provided"}
                 </p>
 
                 <div className="access-change-approvals">
@@ -555,10 +883,12 @@ function AccessChangeRequests() {
                 <div className="access-change-actions">
                   {request.status === "Pending HR Confirmation" && (
                     <>
-                      <button onClick={() => confirmHR(request)}>
+                      <button type="button" onClick={() => confirmHR(request)}>
                         Confirm HR Assignment
                       </button>
+
                       <button
+                        type="button"
                         className="danger"
                         onClick={() => rejectHR(request)}
                       >
@@ -569,10 +899,15 @@ function AccessChangeRequests() {
 
                   {request.status === "Pending Director Approval" && (
                     <>
-                      <button onClick={() => approveDirector(request)}>
+                      <button
+                        type="button"
+                        onClick={() => approveDirector(request)}
+                      >
                         Director Approve
                       </button>
+
                       <button
+                        type="button"
                         className="danger"
                         onClick={() => rejectDirector(request)}
                       >
@@ -583,10 +918,12 @@ function AccessChangeRequests() {
 
                   {request.status === "Pending CEO Approval" && (
                     <>
-                      <button onClick={() => approveCEO(request)}>
+                      <button type="button" onClick={() => approveCEO(request)}>
                         CEO Approve
                       </button>
+
                       <button
+                        type="button"
                         className="danger"
                         onClick={() => rejectCEO(request)}
                       >
@@ -596,7 +933,10 @@ function AccessChangeRequests() {
                   )}
 
                   {request.status === "Pending IT Implementation" && (
-                    <button onClick={() => implementRequest(request)}>
+                    <button
+                      type="button"
+                      onClick={() => implementRequest(request)}
+                    >
                       Record IT Implementation
                     </button>
                   )}
@@ -604,29 +944,50 @@ function AccessChangeRequests() {
 
                 {request.implementedAt && (
                   <p className="access-change-implementation">
-                    Implemented by {request.implementedBy} on{" "}
-                    {request.implementedAt}
+                    Implementation recorded by {request.implementedBy || "IT"}
+                    {" on "}
+                    {new Date(request.implementedAt).toLocaleString()}
+                    {" — demo only"}
                   </p>
+                )}
+
+                {request.decisionHistory.length > 0 && (
+                  <details className="access-change-history">
+                    <summary>View request decision history</summary>
+
+                    <ul>
+                      {request.decisionHistory.map((entry, index) => (
+                        <li key={`${request.id}-${index}`}>
+                          <strong>{entry.action}</strong>
+                          <span>
+                            {entry.by || "Unspecified"} ·{" "}
+                            {entry.date
+                              ? new Date(entry.date).toLocaleString()
+                              : "Date unavailable"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </article>
             ))}
 
             {filteredRequests.length === 0 && (
               <div className="access-change-empty">
-                No matching access change requests found.
+                {requests.length === 0
+                  ? "No access change requests have been recorded yet."
+                  : "No matching access change requests found."}
               </div>
             )}
           </div>
-
-          <button className="access-change-reset" onClick={resetDemo}>
-            Reset Demo Requests
-          </button>
         </>
       )}
 
       {activeTab === "workflow" && (
         <div className="access-change-workflow">
           <h3>Access Change Approval Process</h3>
+
           <div className="access-change-workflow-steps">
             <article>
               <span>01</span>
@@ -636,36 +997,41 @@ function AccessChangeRequests() {
                 documented request with its purpose and scope.
               </p>
             </article>
+
             <article>
               <span>02</span>
               <h4>HR Confirmation</h4>
               <p>
                 HR confirms official employee identity, department and
-                organisational role for transfers and role changes.
+                organisational role for transfers, role changes and relevant
+                employment access actions.
               </p>
             </article>
+
             <article>
               <span>03</span>
               <h4>Management Approval</h4>
               <p>
-                The Director and CEO review changes requiring their authority.
-                The CEO retains final authority.
+                The Director reviews changes requiring their authority. Where
+                both approvals are required, the CEO reviews after the Director.
               </p>
             </article>
+
             <article>
               <span>04</span>
               <h4>IT Implementation</h4>
               <p>
-                IT implements the approved technical permissions and records the
-                action.
+                IT records the approved technical implementation. This
+                demonstration does not change actual system permissions.
               </p>
             </article>
+
             <article>
               <span>05</span>
               <h4>Permission History</h4>
               <p>
-                The request, decision, scope and implementation are retained for
-                audit and accountability.
+                The request and its recorded decisions are retained for future
+                audit integration.
               </p>
             </article>
           </div>
@@ -675,6 +1041,7 @@ function AccessChangeRequests() {
       {activeTab === "policy" && (
         <div className="access-change-policy">
           <h3>Access Governance Rules</h3>
+
           <ul>
             <li>
               IT must not independently change an employee's HR-assigned
@@ -689,15 +1056,15 @@ function AccessChangeRequests() {
               Director or CEO authorisation.
             </li>
             <li>
-              The CEO retains final authority for company-wide access and
-              sensitive privilege decisions.
+              Where both management approvals are required, Director approval
+              must precede CEO approval.
             </li>
             <li>
               IT implements approved technical changes but does not gain
               automatic access to confidential departmental records.
             </li>
             <li>
-              Every request, approval, rejection and implementation must be
+              Every request, approval, rejection and implementation should be
               recorded and retained for audit.
             </li>
             <li>
@@ -712,10 +1079,10 @@ function AccessChangeRequests() {
       )}
 
       <p className="access-change-demo-note">
-        Demonstration only. Requests and decisions are held in temporary page
-        state. Real identity verification, approval authority, notifications,
-        access enforcement and permanent audit records require the secure
-        backend.
+        Frontend demonstration only. Requests and decisions are stored in this
+        browser. Real identity verification, approval authority, notifications,
+        access enforcement and permanent tamper-resistant audit records require
+        the secure backend.
       </p>
     </section>
   );

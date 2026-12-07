@@ -36,7 +36,7 @@ function LegalCompliance() {
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Listen for navigation requests from the Overview shortcuts.
+  // Listen for navigation requests from department shortcuts.
   useEffect(() => {
     const handleNavigation = (event) => {
       const requestedSection = event.detail?.section;
@@ -61,6 +61,23 @@ function LegalCompliance() {
     };
   }, []);
 
+  // Allow the mobile sidebar to close with Escape.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [sidebarOpen]);
+
   const activeItem =
     sections.find((section) => section.id === activeSection) || sections[0];
 
@@ -68,33 +85,51 @@ function LegalCompliance() {
     switch (activeSection) {
       case "overview":
         return <Overview />;
+
       case "documents":
         return <LegalDocuments />;
+
       case "contracts":
         return <ContractsAgreements />;
+
       case "compliance":
         return <RegulatoryCompliance />;
+
       case "licences":
         return <LicencesPermits />;
+
       case "policies":
         return <PoliciesProcedures />;
+
       case "cases":
         return <LegalCases />;
+
       case "risks":
         return <RiskManagement />;
+
       case "data-protection":
         return <DataProtection />;
+
       case "requests":
         return <LegalRequests />;
+
       case "coordination":
         return <DepartmentCoordination />;
+
       case "budget":
         return <DepartmentBudget />;
+
       case "expenditure":
         return <WeeklyExpenditure />;
+
       default:
         return <Overview />;
     }
+  };
+
+  const handleSectionChange = (sectionId) => {
+    setActiveSection(sectionId);
+    setSidebarOpen(false);
   };
 
   return (
@@ -104,11 +139,16 @@ function LegalCompliance() {
           type="button"
           className="lc-sidebar-overlay"
           onClick={() => setSidebarOpen(false)}
-          aria-label="Close navigation"
+          aria-label="Close department navigation"
+          tabIndex={-1}
         />
       )}
 
-      <aside className={`lc-sidebar ${sidebarOpen ? "lc-sidebar-open" : ""}`}>
+      <aside
+        id="lc-department-sidebar"
+        className={`lc-sidebar ${sidebarOpen ? "lc-sidebar-open" : ""}`}
+        aria-label="Legal and Compliance department navigation"
+      >
         <div className="lc-brand">
           <span className="lc-brand-name">ÉLAN</span>
           <span className="lc-brand-subtitle">H O M E S</span>
@@ -119,27 +159,31 @@ function LegalCompliance() {
           <h2>Legal & Compliance</h2>
         </div>
 
-        <nav className="lc-navigation">
-          {sections.map((section) => (
-            <button
-              type="button"
-              key={section.id}
-              className={`lc-nav-item ${
-                activeSection === section.id ? "active" : ""
-              }`}
-              onClick={() => {
-                setActiveSection(section.id);
-                setSidebarOpen(false);
-              }}
-            >
-              <span className="lc-nav-icon">{section.icon}</span>
-              <span>{section.label}</span>
-            </button>
-          ))}
+        <nav className="lc-navigation" aria-label="Department sections">
+          {sections.map((section) => {
+            const isActive = activeSection === section.id;
+
+            return (
+              <button
+                type="button"
+                key={section.id}
+                className={`lc-nav-item ${isActive ? "active" : ""}`}
+                onClick={() => handleSectionChange(section.id)}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span className="lc-nav-icon" aria-hidden="true">
+                  {section.icon}
+                </span>
+
+                <span>{section.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="lc-sidebar-footer">
           <Link to="/company/dashboard">← Company Dashboard</Link>
+
           <small>ÉLAN HOMES · Legal & Compliance</small>
         </div>
       </aside>
@@ -150,26 +194,34 @@ function LegalCompliance() {
             type="button"
             className="lc-menu-toggle"
             onClick={() => setSidebarOpen((previous) => !previous)}
-            aria-label="Toggle department navigation"
+            aria-label={
+              sidebarOpen
+                ? "Close department navigation"
+                : "Open department navigation"
+            }
+            aria-expanded={sidebarOpen}
+            aria-controls="lc-department-sidebar"
           >
             ☰
           </button>
 
-          <div className="lc-breadcrumb">
+          <div className="lc-breadcrumb" aria-label="Breadcrumb">
             <span>Company</span>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>Legal & Compliance</strong>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <strong>{activeItem.label}</strong>
           </div>
 
           <div className="lc-user-label">
-            <span className="lc-user-indicator" />
+            <span className="lc-user-indicator" aria-hidden="true" />
             <span>Department Workspace</span>
           </div>
         </header>
 
-        <section className="lc-content">{renderSection()}</section>
+        <section className="lc-content" aria-label={activeItem.label}>
+          {renderSection()}
+        </section>
       </main>
     </div>
   );

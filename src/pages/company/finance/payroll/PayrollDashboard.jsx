@@ -2,42 +2,75 @@ import { useMemo, useState } from "react";
 import { payrollDepartments, payrollRecords } from "./payrollData";
 import "./PayrollDashboard.css";
 
+const records = Array.isArray(payrollRecords) ? payrollRecords : [];
+const departments = Array.isArray(payrollDepartments) ? payrollDepartments : [];
+
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
     maximumFractionDigits: 0,
-  }).format(amount || 0);
+  }).format(Number(amount) || 0);
+
+const getAmount = (value) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+};
 
 function PayrollDashboard() {
-  const [selectedPeriod, setSelectedPeriod] = useState("November 2026");
+  const periods = useMemo(() => {
+    return [
+      ...new Set(
+        records
+          .map((record) => record.period)
+          .filter((period) => typeof period === "string" && period.trim()),
+      ),
+    ].sort((a, b) => {
+      const dateA = Date.parse(`1 ${a}`);
+      const dateB = Date.parse(`1 ${b}`);
+
+      if (Number.isNaN(dateA) || Number.isNaN(dateB)) {
+        return b.localeCompare(a);
+      }
+
+      return dateB - dateA;
+    });
+  }, []);
+
+  const [selectedPeriod, setSelectedPeriod] = useState(() => periods[0] || "");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
 
-  const periods = [...new Set(payrollRecords.map((record) => record.period))];
+  const activePeriod = periods.includes(selectedPeriod)
+    ? selectedPeriod
+    : periods[0] || "";
 
   const filteredRecords = useMemo(() => {
-    return payrollRecords.filter((record) => {
-      const matchesPeriod = record.period === selectedPeriod;
+    return records.filter((record) => {
+      const matchesPeriod = record.period === activePeriod;
       const matchesDepartment =
         selectedDepartment === "all" ||
         record.departmentId === selectedDepartment;
 
       return matchesPeriod && matchesDepartment;
     });
-  }, [selectedPeriod, selectedDepartment]);
+  }, [activePeriod, selectedDepartment]);
 
   const totals = useMemo(() => {
     return filteredRecords.reduce(
       (result, record) => {
-        result.gross += record.grossSalary;
-        result.deductions += record.deductions;
-        result.net += record.netSalary;
+        const gross = getAmount(record.grossSalary);
+        const deductions = getAmount(record.deductions);
+        const net = getAmount(record.netSalary);
+
+        result.gross += gross;
+        result.deductions += deductions;
+        result.net += net;
 
         if (record.paymentStatus === "paid") {
-          result.paid += record.netSalary;
+          result.paid += net;
           result.paidCount += 1;
         } else {
-          result.outstanding += record.netSalary;
+          result.outstanding += net;
           result.outstandingCount += 1;
         }
 
@@ -55,26 +88,36 @@ function PayrollDashboard() {
     );
   }, [filteredRecords]);
 
-  const departmentSummary = payrollDepartments.map((department) => {
-    const records = payrollRecords.filter(
-      (record) =>
-        record.period === selectedPeriod &&
-        record.departmentId === department.id,
-    );
+  const departmentSummary = useMemo(() => {
+    return departments.map((department) => {
+      const departmentRecords = records.filter(
+        (record) =>
+          record.period === activePeriod &&
+          record.departmentId === department.id,
+      );
 
-    return {
-      ...department,
-      employeeCount: records.length,
-      gross: records.reduce((sum, record) => sum + record.grossSalary, 0),
-      net: records.reduce((sum, record) => sum + record.netSalary, 0),
-      paid: records
-        .filter((record) => record.paymentStatus === "paid")
-        .reduce((sum, record) => sum + record.netSalary, 0),
-      outstanding: records
-        .filter((record) => record.paymentStatus === "outstanding")
-        .reduce((sum, record) => sum + record.netSalary, 0),
-    };
-  });
+      return {
+        ...department,
+        employeeCount: departmentRecords.length,
+        gross: departmentRecords.reduce(
+          (sum, record) => sum + getAmount(record.grossSalary),
+          0,
+        ),
+        net: departmentRecords.reduce(
+          (sum, record) => sum + getAmount(record.netSalary),
+          0,
+        ),
+        paid: departmentRecords
+          .filter((record) => record.paymentStatus === "paid")
+          .reduce((sum, record) => sum + getAmount(record.netSalary), 0),
+        outstanding: departmentRecords
+          .filter((record) => record.paymentStatus !== "paid")
+          .reduce((sum, record) => sum + getAmount(record.netSalary), 0),
+      };
+    });
+  }, [activePeriod]);
+
+  const hasPayrollRecords = filteredRecords.length > 0;
 
   return (
     <section className="payroll-dashboard">
@@ -87,8 +130,6 @@ function PayrollDashboard() {
             and payment status.
           </p>
         </div>
-
-        <div className="payroll-demo-label">DEMONSTRATION DATA</div>
       </div>
 
       {/* FILTERS */}
@@ -98,14 +139,19 @@ function PayrollDashboard() {
           <label htmlFor="payroll-period">Payroll period</label>
           <select
             id="payroll-period"
-            value={selectedPeriod}
+            value={activePeriod}
+            disabled={periods.length === 0}
             onChange={(event) => setSelectedPeriod(event.target.value)}
           >
-            {periods.map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
+            {periods.length > 0 ? (
+              periods.map((period) => (
+                <option key={period} value={period}>
+                  {period}
+                </option>
+              ))
+            ) : (
+              <option value="">No payroll periods available</option>
+            )}
           </select>
         </div>
 
@@ -117,7 +163,7 @@ function PayrollDashboard() {
             onChange={(event) => setSelectedDepartment(event.target.value)}
           >
             <option value="all">All Departments</option>
-            {payrollDepartments.map((department) => (
+            {departments.map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name}
               </option>
@@ -131,37 +177,47 @@ function PayrollDashboard() {
       <div className="payroll-summary-grid">
         <article className="payroll-summary-card">
           <span>Total Gross Salary</span>
-          <h3>{formatCurrency(totals.gross)}</h3>
+          <h3>{hasPayrollRecords ? formatCurrency(totals.gross) : "—"}</h3>
           <small>Before deductions</small>
         </article>
 
         <article className="payroll-summary-card">
           <span>Total Deductions</span>
-          <h3>{formatCurrency(totals.deductions)}</h3>
+          <h3>{hasPayrollRecords ? formatCurrency(totals.deductions) : "—"}</h3>
           <small>Recorded deductions</small>
         </article>
 
         <article className="payroll-summary-card">
           <span>Net Payroll</span>
-          <h3>{formatCurrency(totals.net)}</h3>
+          <h3>{hasPayrollRecords ? formatCurrency(totals.net) : "—"}</h3>
           <small>Employee take-home salaries</small>
         </article>
 
         <article className="payroll-summary-card">
           <span>Salary Paid</span>
-          <h3>{formatCurrency(totals.paid)}</h3>
-          <small>{totals.paidCount} payment records</small>
+          <h3>{hasPayrollRecords ? formatCurrency(totals.paid) : "—"}</h3>
+          <small>
+            {hasPayrollRecords
+              ? `${totals.paidCount} payment records`
+              : "No records"}
+          </small>
         </article>
 
         <article className="payroll-summary-card outstanding">
           <span>Outstanding Salaries</span>
-          <h3>{formatCurrency(totals.outstanding)}</h3>
-          <small>{totals.outstandingCount} unpaid records</small>
+          <h3>
+            {hasPayrollRecords ? formatCurrency(totals.outstanding) : "—"}
+          </h3>
+          <small>
+            {hasPayrollRecords
+              ? `${totals.outstandingCount} outstanding records`
+              : "No records"}
+          </small>
         </article>
 
         <article className="payroll-summary-card">
           <span>Employees on Payroll</span>
-          <h3>{filteredRecords.length}</h3>
+          <h3>{hasPayrollRecords ? filteredRecords.length : "—"}</h3>
           <small>Records in selected period</small>
         </article>
       </div>
@@ -200,13 +256,25 @@ function PayrollDashboard() {
                 <tr key={department.id}>
                   <td>{department.name}</td>
                   <td>{department.employeeCount}</td>
-                  <td>{formatCurrency(department.gross)}</td>
-                  <td>{formatCurrency(department.net)}</td>
+                  <td>
+                    {department.employeeCount
+                      ? formatCurrency(department.gross)
+                      : "—"}
+                  </td>
+                  <td>
+                    {department.employeeCount
+                      ? formatCurrency(department.net)
+                      : "—"}
+                  </td>
                   <td className="payroll-paid">
-                    {formatCurrency(department.paid)}
+                    {department.employeeCount
+                      ? formatCurrency(department.paid)
+                      : "—"}
                   </td>
                   <td className="payroll-outstanding">
-                    {formatCurrency(department.outstanding)}
+                    {department.employeeCount
+                      ? formatCurrency(department.outstanding)
+                      : "—"}
                   </td>
                 </tr>
               ))}
@@ -241,7 +309,7 @@ function PayrollDashboard() {
           <tbody>
             {filteredRecords.length > 0 ? (
               filteredRecords.map((record) => {
-                const department = payrollDepartments.find(
+                const department = departments.find(
                   (item) => item.id === record.departmentId,
                 );
 
@@ -253,12 +321,16 @@ function PayrollDashboard() {
                     </td>
                     <td>{department?.name || "Unassigned"}</td>
                     <td>{record.position}</td>
-                    <td>{formatCurrency(record.grossSalary)}</td>
-                    <td>{formatCurrency(record.deductions)}</td>
-                    <td>{formatCurrency(record.netSalary)}</td>
+                    <td>{formatCurrency(getAmount(record.grossSalary))}</td>
+                    <td>{formatCurrency(getAmount(record.deductions))}</td>
+                    <td>{formatCurrency(getAmount(record.netSalary))}</td>
                     <td>
                       <span
-                        className={`payroll-status ${record.paymentStatus}`}
+                        className={`payroll-status ${
+                          record.paymentStatus === "paid"
+                            ? "paid"
+                            : "outstanding"
+                        }`}
                       >
                         {record.paymentStatus === "paid"
                           ? "Paid"
@@ -271,7 +343,8 @@ function PayrollDashboard() {
             ) : (
               <tr>
                 <td colSpan="7" className="payroll-empty">
-                  No payroll records found for this selection.
+                  No payroll records available. Employee salary records will
+                  appear here once genuine payroll information is added.
                 </td>
               </tr>
             )}
@@ -290,8 +363,9 @@ function PayrollDashboard() {
           be preserved for audit purposes.
         </p>
         <small>
-          Frontend demonstration only. No actual salaries are paid or employee
-          records changed by this page.
+          Payroll records are not yet connected to a verified employee or
+          payment system. Displayed payment statuses must not be treated as
+          proof of actual salary payment.
         </small>
       </div>
     </section>

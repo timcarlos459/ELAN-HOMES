@@ -1,19 +1,36 @@
 import { useState } from "react";
 import "./DepartmentCoordinationWorkspace.css";
+
 import { formatRequestDate } from "./customerReservationsUtils";
 
 const DEPARTMENTS = ["Property & Accommodation", "Customer Service"];
 
-function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
-  const [formData, setFormData] = useState({
-    title: "",
-    recordType: "Viewing Coordination",
-    recipient: "",
-    relatedReference: "",
-    description: "",
-  });
+const INITIAL_FORM = {
+  title: "",
+  recordType: "Viewing Coordination",
+  recipient: "",
+  relatedReference: "",
+  description: "",
+};
 
+const RECORD_TYPES = [
+  "Viewing Coordination",
+  "Stay Reservation Coordination",
+  "Customer Support Referral",
+  "Property Availability Update",
+  "General Coordination",
+];
+
+const getRecordKey = (record, index) =>
+  record?.id || record?.reference || `shared-record-${index}`;
+
+function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
+  const [formData, setFormData] = useState(INITIAL_FORM);
   const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const safeRecords = Array.isArray(records) ? records : [];
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -22,43 +39,74 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
       ...previous,
       [name]: value,
     }));
+
+    setFeedback("");
+    setFeedbackType("");
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    setFeedback("");
+  const showFeedback = (message, type = "error") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
 
-    if (
-      !formData.title.trim() ||
-      !formData.recipient ||
-      !formData.description.trim()
-    ) {
-      setFeedback("Please complete all required fields.");
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (isSubmitting) return;
+
+    setFeedback("");
+    setFeedbackType("");
+
+    const title = formData.title.trim();
+    const description = formData.description.trim();
+    const relatedReference = formData.relatedReference.trim();
+
+    if (!title || !formData.recipient || !description) {
+      showFeedback("Please complete all required fields.");
       return;
     }
 
+    if (!DEPARTMENTS.includes(formData.recipient)) {
+      showFeedback("Select a valid receiving department.");
+      return;
+    }
+
+    if (!RECORD_TYPES.includes(formData.recordType)) {
+      showFeedback("Select a valid record type.");
+      return;
+    }
+
+    if (typeof onCreateRecord !== "function") {
+      showFeedback("The department sharing service is currently unavailable.");
+      return;
+    }
+
+    const sharedRecord = {
+      fromDepartment: "Customers & Reservations",
+      sharedWith: [formData.recipient],
+      recordType: formData.recordType,
+      title,
+      description,
+      relatedReference,
+      sharedData: {},
+    };
+
+    setIsSubmitting(true);
+
     try {
-      onCreateRecord({
-        fromDepartment: "Customers & Reservations",
-        sharedWith: [formData.recipient],
-        recordType: formData.recordType,
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        relatedReference: formData.relatedReference.trim(),
-        sharedData: {},
-      });
+      await onCreateRecord(sharedRecord);
 
-      setFormData({
-        title: "",
-        recordType: "Viewing Coordination",
-        recipient: "",
-        relatedReference: "",
-        description: "",
-      });
+      setFormData({ ...INITIAL_FORM });
 
-      setFeedback("Record shared successfully.");
+      showFeedback("Record shared successfully.", "success");
     } catch (error) {
-      setFeedback(error.message || "Unable to share this record.");
+      console.error("Unable to share department record:", error);
+
+      showFeedback(
+        error?.message || "Unable to share this record. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -67,7 +115,9 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
       <div className="dcw-heading">
         <div>
           <span className="dcw-eyebrow">INTERNAL DEPARTMENT COMMUNICATION</span>
+
           <h2>Department Coordination</h2>
+
           <p>
             Share selected customer and reservation information with authorised
             departments when coordination is required.
@@ -76,7 +126,8 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
       </div>
 
       <div className="dcw-information">
-        <strong>Controlled information sharing</strong>
+        <strong>Controlled Information Sharing</strong>
+
         <p>
           Only the information entered into a shared record is sent to the
           selected department. Other customer records and private departmental
@@ -84,59 +135,59 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
         </p>
       </div>
 
+      {/* CREATE SHARED RECORD */}
+
       <div className="dcw-panel">
         <h3>Share a Department Record</h3>
 
         <form className="dcw-form" onSubmit={handleSubmit}>
           <div className="dcw-form-group">
             <label htmlFor="dcw-title">Record Title *</label>
+
             <input
               id="dcw-title"
               name="title"
               value={formData.title}
               onChange={handleChange}
               placeholder="Enter record title"
+              maxLength={150}
               required
+              disabled={isSubmitting}
             />
           </div>
 
           <div className="dcw-form-grid">
             <div className="dcw-form-group">
               <label htmlFor="dcw-type">Record Type</label>
+
               <select
                 id="dcw-type"
                 name="recordType"
                 value={formData.recordType}
                 onChange={handleChange}
+                disabled={isSubmitting}
               >
-                <option value="Viewing Coordination">
-                  Viewing Coordination
-                </option>
-                <option value="Stay Reservation Coordination">
-                  Stay Reservation Coordination
-                </option>
-                <option value="Customer Support Referral">
-                  Customer Support Referral
-                </option>
-                <option value="Property Availability Update">
-                  Property Availability Update
-                </option>
-                <option value="General Coordination">
-                  General Coordination
-                </option>
+                {RECORD_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div className="dcw-form-group">
               <label htmlFor="dcw-recipient">Receiving Department *</label>
+
               <select
                 id="dcw-recipient"
                 name="recipient"
                 value={formData.recipient}
                 onChange={handleChange}
                 required
+                disabled={isSubmitting}
               >
                 <option value="">Select department</option>
+
                 {DEPARTMENTS.map((department) => (
                   <option key={department} value={department}>
                     {department}
@@ -148,17 +199,21 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
 
           <div className="dcw-form-group">
             <label htmlFor="dcw-reference">Related Reference (Optional)</label>
+
             <input
               id="dcw-reference"
               name="relatedReference"
               value={formData.relatedReference}
               onChange={handleChange}
               placeholder="Customer, enquiry or reservation reference"
+              maxLength={100}
+              disabled={isSubmitting}
             />
           </div>
 
           <div className="dcw-form-group">
             <label htmlFor="dcw-description">Information to Share *</label>
+
             <textarea
               id="dcw-description"
               name="description"
@@ -166,28 +221,37 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
               onChange={handleChange}
               placeholder="Enter only the information the receiving department needs..."
               rows={5}
+              maxLength={5000}
               required
+              disabled={isSubmitting}
             />
           </div>
 
-          <button className="dcw-submit" type="submit">
-            Share Record
+          <button className="dcw-submit" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Sharing Record..." : "Share Record"}
           </button>
 
           {feedback && (
-            <p className="dcw-feedback" role="status">
+            <p
+              className={`dcw-feedback ${feedbackType}`}
+              role="status"
+              aria-live="polite"
+            >
               {feedback}
             </p>
           )}
         </form>
       </div>
 
+      {/* SHARED RECORDS */}
+
       <div className="dcw-panel">
         <h3>Shared Department Records</h3>
 
-        {records.length === 0 ? (
-          <div className="dcw-empty">
+        {safeRecords.length === 0 ? (
+          <div className="dcw-empty" role="status">
             <h4>No Shared Records Yet</h4>
+
             <p>
               Records shared by or with Customers & Reservations will appear
               here.
@@ -195,30 +259,54 @@ function DepartmentCoordinationWorkspace({ records = [], onCreateRecord }) {
           </div>
         ) : (
           <div className="dcw-record-list">
-            {records.map((record) => (
-              <article className="dcw-record-card" key={record.id}>
-                <div className="dcw-record-header">
-                  <div>
-                    <span className="dcw-reference">{record.reference}</span>
-                    <h4>{record.title}</h4>
+            {safeRecords.map((record, index) => {
+              const sharedWith = Array.isArray(record?.sharedWith)
+                ? record.sharedWith
+                : [];
+
+              return (
+                <article
+                  className="dcw-record-card"
+                  key={getRecordKey(record, index)}
+                >
+                  <div className="dcw-record-header">
+                    <div>
+                      <span className="dcw-reference">
+                        {record?.reference ||
+                          record?.id ||
+                          "Reference unavailable"}
+                      </span>
+
+                      <h4>{record?.title || "Untitled Shared Record"}</h4>
+                    </div>
+
+                    <span className="dcw-status">
+                      {record?.status || "Recorded"}
+                    </span>
                   </div>
 
-                  <span className="dcw-status">{record.status}</span>
-                </div>
+                  <p className="dcw-description">
+                    {record?.description || "No description provided."}
+                  </p>
 
-                <p className="dcw-description">{record.description}</p>
+                  <div className="dcw-record-meta">
+                    <span>Type: {record?.recordType || "Not specified"}</span>
 
-                <div className="dcw-record-meta">
-                  <span>Type: {record.recordType}</span>
-                  <span>From: {record.fromDepartment}</span>
-                  <span>
-                    Shared with: {(record.sharedWith || []).join(", ")}
-                  </span>
-                  <span>Reference: {record.relatedReference || "—"}</span>
-                  <span>Created: {formatRequestDate(record.createdAt)}</span>
-                </div>
-              </article>
-            ))}
+                    <span>
+                      From: {record?.fromDepartment || "Not specified"}
+                    </span>
+
+                    <span>
+                      Shared with: {sharedWith.join(", ") || "Not specified"}
+                    </span>
+
+                    <span>Reference: {record?.relatedReference || "—"}</span>
+
+                    <span>Created: {formatRequestDate(record?.createdAt)}</span>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

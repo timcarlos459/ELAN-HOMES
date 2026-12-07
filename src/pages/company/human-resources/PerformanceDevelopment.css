@@ -1,7 +1,13 @@
+.hr-performance,
+.hr-performance * {
+  box-sizing: border-box;
+}
+
 .hr-performance {
   display: flex;
   flex-direction: column;
   gap: 25px;
+  min-width: 0;
   color: #292722;
 }
 
@@ -38,15 +44,18 @@
 .hrp-view {
   border: none;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
   font-weight: 700;
 }
 
 .hrp-primary {
-  background: #b99a62;
-  color: #fff;
   padding: 12px 19px;
   border-radius: 5px;
+  background: #b99a62;
+  color: #fff;
   font-size: 12px;
 }
 
@@ -55,15 +64,22 @@
 }
 
 .hrp-secondary {
-  background: #eeeae2;
-  color: #45413a;
   padding: 11px 18px;
   border-radius: 5px;
+  background: #eeeae2;
+  color: #45413a;
   font-size: 12px;
 }
 
 .hrp-secondary:hover {
   background: #e1dbcf;
+}
+
+.hrp-primary:disabled,
+.hrp-secondary:disabled,
+.hrp-view:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .hrp-message {
@@ -73,14 +89,16 @@
   gap: 12px;
   padding: 13px 16px;
   border: 1px solid #e5d6b9;
+  border-radius: 5px;
   background: #f8f3e9;
   color: #6f5730;
-  border-radius: 5px;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .hrp-message button,
 .hrp-close {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -95,13 +113,14 @@
 }
 
 .hrp-stat {
-  background: #fff;
-  border: 1px solid #eae6de;
-  border-radius: 7px;
-  padding: 19px;
   display: flex;
   flex-direction: column;
   gap: 9px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid #eae6de;
+  border-radius: 7px;
+  background: #fff;
 }
 
 .hrp-stat span {
@@ -120,10 +139,11 @@
 }
 
 .hrp-panel {
-  background: #fff;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid #eae6de;
   border-radius: 7px;
-  overflow: hidden;
+  background: #fff;
 }
 
 .hrp-panel-heading {
@@ -133,8 +153,8 @@
 
 .hrp-panel-heading h3 {
   margin: 0 0 7px;
-  font-size: 16px;
   color: #292722;
+  font-size: 16px;
 }
 
 .hrp-filters {
@@ -153,14 +173,14 @@
 .hrp-edit-section textarea {
   width: 100%;
   min-width: 0;
+  padding: 11px 12px;
   border: 1px solid #ded9cf;
   border-radius: 5px;
-  padding: 11px 12px;
+  outline: none;
   background: #fff;
   color: #37342e;
   font: inherit;
   font-size: 12px;
-  outline: none;
 }
 
 .hrp-filters input:focus,
@@ -173,25 +193,34 @@
   border-color: #b99a62;
 }
 
+.hrp-performance button:focus-visible,
+.hrp-performance input:focus-visible,
+.hrp-performance select:focus-visible,
+.hrp-performance textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
 .hrp-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .hrp-table {
   width: 100%;
-  border-collapse: collapse;
   min-width: 850px;
+  border-collapse: collapse;
   text-align: left;
 }
 
 .hrp-table th {
+  padding: 14px 16px;
   background: #f7f5f0;
   color: #77736b;
   font-size: 10px;
-  text-transform: uppercase;
   letter-spacing: 0.7px;
-  padding: 14px 16px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -204,8 +233,8 @@
 
 .hrp-table td strong {
   display: block;
-  color: #292722;
   margin-bottom: 5px;
+  color: #292722;
 }
 
 .hrp-table td small {
@@ -252,30 +281,31 @@
 
 .hrp-empty {
   padding: 35px 15px;
-  text-align: center;
   color: #888278;
   font-size: 13px;
+  text-align: center;
 }
 
 .hrp-overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(20, 19, 16, 0.65);
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 20px;
+  background: rgba(20, 19, 16, 0.65);
 }
 
 .hrp-modal {
-  background: #fff;
   width: 100%;
   max-width: 850px;
   max-height: 90vh;
   overflow-y: auto;
-  border-radius: 8px;
+  overscroll-behavior: contain;
   padding: 25px;
+  border-radius: 8px;
+  background: #fff;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
 }
 
@@ -303,6 +333,7 @@
   margin: 0;
   color: #888278;
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .hrp-close {
@@ -321,6 +352,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   color: #514d45;
   font-size: 12px;
   font-weight: 700;
@@ -353,17 +385,17 @@
 }
 
 .hrp-detail-grid div {
-  padding: 13px;
-  background: #f8f6f1;
-  border-radius: 5px;
   min-width: 0;
+  padding: 13px;
+  border-radius: 5px;
+  background: #f8f6f1;
 }
 
 .hrp-detail-grid span {
   display: block;
+  margin-bottom: 7px;
   color: #888278;
   font-size: 10px;
-  margin-bottom: 7px;
 }
 
 .hrp-detail-grid strong {
@@ -386,14 +418,14 @@
 .hrp-history {
   margin-top: 24px;
   padding: 17px;
-  background: #f8f6f1;
   border-radius: 5px;
+  background: #f8f6f1;
 }
 
 .hrp-history h4 {
   margin: 0 0 12px;
-  font-size: 13px;
   color: #37342e;
+  font-size: 13px;
 }
 
 .hrp-history p {
@@ -401,6 +433,7 @@
   color: #77736b;
   font-size: 11px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1000px) {
@@ -447,10 +480,7 @@
 }
 
 @media (max-width: 420px) {
-  .hrp-stats {
-    grid-template-columns: 1fr;
-  }
-
+  .hrp-stats,
   .hrp-detail-grid {
     grid-template-columns: 1fr;
   }
@@ -461,5 +491,20 @@
 
   .hrp-modal-actions button {
     width: 100%;
+  }
+
+  .hrp-message {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hrp-performance *,
+  .hrp-performance *::before,
+  .hrp-performance *::after {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

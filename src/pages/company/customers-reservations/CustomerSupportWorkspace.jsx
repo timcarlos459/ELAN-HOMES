@@ -1,4 +1,5 @@
 import "./CustomerSupportWorkspace.css";
+
 import {
   getCustomerName,
   getCustomerEmail,
@@ -8,29 +9,22 @@ import {
   formatRequestDate,
 } from "./customerReservationsUtils";
 
+/* SUPPORT DETAILS */
+
 const getSupportDetails = (record) => record?.supportDetails || {};
 
-const isSupportRecord = (record) => {
-  const details = getSupportDetails(record);
-  const requests = Array.isArray(record?.customerRequests)
-    ? record.customerRequests
-    : [];
-
-  return (
-    details.required === true ||
-    details.referred === true ||
-    requests.some((request) =>
-      String(request?.type || "")
-        .toLowerCase()
-        .includes("support"),
-    )
-  );
-};
+const normalizeStatus = (status) =>
+  String(status || "Awaiting Support")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 
 const getSupportStatus = (record) =>
-  getSupportDetails(record).status ||
-  record?.supportStatus ||
-  "Awaiting Support";
+  String(
+    getSupportDetails(record).status ||
+      record?.supportStatus ||
+      "Awaiting Support",
+  ).trim();
 
 const getSupportCategory = (record) =>
   getSupportDetails(record).category || "General Customer Support";
@@ -40,8 +34,48 @@ const getSupportDescription = (record) =>
   record?.message ||
   "No additional details provided.";
 
+/* SUPPORT CLASSIFICATION */
+
+const isSupportRecord = (record) => {
+  const details = getSupportDetails(record);
+
+  const requests = Array.isArray(record?.customerRequests)
+    ? record.customerRequests
+    : [];
+
+  return (
+    details.required === true ||
+    details.referred === true ||
+    requests.some((request) =>
+      String(request?.type || "")
+        .trim()
+        .toLowerCase()
+        .includes("support"),
+    )
+  );
+};
+
+const isResolvedStatus = (status) =>
+  ["resolved", "closed", "completed"].includes(normalizeStatus(status));
+
 const getStatusClass = (status) =>
-  String(status).toLowerCase().replaceAll(" ", "-");
+  normalizeStatus(status).replace(/[^a-z0-9]+/g, "-");
+
+/* RECORD IDENTIFICATION */
+
+const getRecordKey = (record, index) => {
+  const id = String(record?.id || "").trim();
+
+  if (id) return `support-${id}`;
+
+  const reference = String(record?.reference || "").trim();
+
+  if (reference) return `support-ref-${reference}`;
+
+  return `support-record-${index}`;
+};
+
+/* STAT CARD */
 
 function StatCard({ label, value, description }) {
   return (
@@ -53,20 +87,25 @@ function StatCard({ label, value, description }) {
   );
 }
 
+/* MAIN WORKSPACE */
+
 function CustomerSupportWorkspace({ records = [] }) {
-  const supportRecords = records.filter(isSupportRecord);
+  const safeRecords = Array.isArray(records) ? records : [];
 
-  const openCases = supportRecords.filter((record) => {
-    const status = getSupportStatus(record).toLowerCase();
+  const supportRecords = safeRecords.filter(isSupportRecord);
 
-    return !["resolved", "closed"].includes(status);
-  });
+  const openCases = supportRecords.filter(
+    (record) => !isResolvedStatus(getSupportStatus(record)),
+  );
 
-  const resolvedCases = supportRecords.filter((record) => {
-    const status = getSupportStatus(record).toLowerCase();
+  const resolvedCases = supportRecords.filter((record) =>
+    isResolvedStatus(getSupportStatus(record)),
+  );
 
-    return ["resolved", "closed"].includes(status);
-  });
+  const awaitingSupportCases = supportRecords.filter(
+    (record) =>
+      normalizeStatus(getSupportStatus(record)) === "awaiting support",
+  );
 
   return (
     <section className="csw-section">
@@ -102,11 +141,7 @@ function CustomerSupportWorkspace({ records = [] }) {
 
         <StatCard
           label="Awaiting Support"
-          value={
-            supportRecords.filter(
-              (record) => getSupportStatus(record) === "Awaiting Support",
-            ).length
-          }
+          value={awaitingSupportCases.length}
           description="Requiring attention"
         />
       </div>
@@ -128,11 +163,14 @@ function CustomerSupportWorkspace({ records = [] }) {
             <p>Support referrals associated with customer records.</p>
           </div>
 
-          <span className="csw-count">{supportRecords.length} cases</span>
+          <span className="csw-count">
+            {supportRecords.length}{" "}
+            {supportRecords.length === 1 ? "case" : "cases"}
+          </span>
         </div>
 
         {supportRecords.length === 0 ? (
-          <div className="csw-empty">
+          <div className="csw-empty" role="status">
             <h4>No Support Cases Yet</h4>
             <p>
               Customer support referrals will appear here when they are recorded
@@ -141,16 +179,21 @@ function CustomerSupportWorkspace({ records = [] }) {
           </div>
         ) : (
           <div className="csw-case-list">
-            {supportRecords.map((record) => {
+            {supportRecords.map((record, index) => {
               const details = getSupportDetails(record);
               const status = getSupportStatus(record);
 
               return (
-                <article className="csw-case-card" key={record.id}>
+                <article
+                  className="csw-case-card"
+                  key={getRecordKey(record, index)}
+                >
                   <div className="csw-case-header">
                     <div>
                       <span className="csw-reference">
-                        {record.reference || record.id}
+                        {record.reference ||
+                          record.id ||
+                          "Reference unavailable"}
                       </span>
 
                       <h4>{details.title || getSupportCategory(record)}</h4>
@@ -158,6 +201,7 @@ function CustomerSupportWorkspace({ records = [] }) {
 
                     <span
                       className={`csw-status status-${getStatusClass(status)}`}
+                      aria-label={`Support case status: ${status}`}
                     >
                       {status}
                     </span>
@@ -171,12 +215,16 @@ function CustomerSupportWorkspace({ records = [] }) {
 
                     <div className="csw-detail">
                       <span>Email</span>
-                      <strong>{getCustomerEmail(record)}</strong>
+                      <strong>
+                        {getCustomerEmail(record) || "Not provided"}
+                      </strong>
                     </div>
 
                     <div className="csw-detail">
                       <span>Phone</span>
-                      <strong>{getCustomerPhone(record)}</strong>
+                      <strong>
+                        {getCustomerPhone(record) || "Not provided"}
+                      </strong>
                     </div>
 
                     <div className="csw-detail">
@@ -186,7 +234,9 @@ function CustomerSupportWorkspace({ records = [] }) {
 
                     <div className="csw-detail">
                       <span>Location</span>
-                      <strong>{getListingLocation(record)}</strong>
+                      <strong>
+                        {getListingLocation(record) || "Not specified"}
+                      </strong>
                     </div>
 
                     <div className="csw-detail">
@@ -206,7 +256,9 @@ function CustomerSupportWorkspace({ records = [] }) {
 
                   <div className="csw-referral">
                     <span>Referral Information</span>
+
                     <p>Referred to: {details.referredTo || "Not specified"}</p>
+
                     <p>
                       Assigned to: {details.assignedTo || "Not yet assigned"}
                     </p>

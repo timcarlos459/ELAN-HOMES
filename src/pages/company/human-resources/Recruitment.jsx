@@ -1,48 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./Recruitment.css";
 
-const initialVacancies = [
-  {
-    id: "VAC-001",
-    title: "Customer Service Officer",
-    department: "Customer Service",
-    type: "Full-time",
-    location: "Kenya",
-    deadline: "2027-01-15",
-    status: "Open",
-  },
-  {
-    id: "VAC-002",
-    title: "Property Management Assistant",
-    department: "Property & Accommodation",
-    type: "Full-time",
-    location: "Nairobi",
-    deadline: "2027-01-20",
-    status: "Open",
-  },
-];
+const VACANCY_KEY = "elanHRVacancies";
+const APPLICATION_KEY = "elanHRApplications";
+const UPDATE_EVENT = "elanHRRecruitmentUpdated";
 
-const initialApplications = [
-  {
-    id: "APP-001",
-    candidate: "Sample Candidate One",
-    email: "candidate1@example.com",
-    phone: "0700000001",
-    vacancyId: "VAC-001",
-    stage: "Received",
-    appliedAt: "2026-11-20",
-    notes: "",
-  },
-  {
-    id: "APP-002",
-    candidate: "Sample Candidate Two",
-    email: "candidate2@example.com",
-    phone: "0700000002",
-    vacancyId: "VAC-002",
-    stage: "Shortlisted",
-    appliedAt: "2026-11-22",
-    notes: "",
-  },
+const DEMO_VACANCY_IDS = ["VAC-001", "VAC-002"];
+const DEMO_APPLICATION_IDS = ["APP-001", "APP-002"];
+
+const departments = [
+  "Property & Accommodation",
+  "Curator Relations",
+  "Finance & Accounts",
+  "Customers & Reservations",
+  "Customer Service",
+  "Marketing",
+  "Technology & IT",
+  "Human Resources",
+  "Legal & Compliance",
 ];
 
 const stages = [
@@ -54,63 +29,267 @@ const stages = [
   "Rejected",
 ];
 
-function Recruitment() {
-  const [vacancies, setVacancies] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanHRVacancies");
-      return saved ? JSON.parse(saved) : initialVacancies;
-    } catch {
-      return initialVacancies;
-    }
-  });
+const employmentTypes = [
+  "Full-time",
+  "Part-time",
+  "Contract",
+  "Internship",
+  "Temporary",
+];
 
-  const [applications, setApplications] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanHRApplications");
-      return saved ? JSON.parse(saved) : initialApplications;
-    } catch {
-      return initialApplications;
+const emptyVacancy = {
+  title: "",
+  department: "",
+  type: "Full-time",
+  location: "",
+  deadline: "",
+  status: "Open",
+};
+
+const emptyApplication = {
+  candidate: "",
+  email: "",
+  phone: "",
+  vacancyId: "",
+  stage: "Received",
+  appliedAt: "",
+  notes: "",
+};
+
+function createId(prefix) {
+  if (globalThis.crypto?.randomUUID) {
+    return `${prefix}-${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getToday() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function normaliseVacancy(vacancy, index) {
+  return {
+    id: String(vacancy.id || `VAC-LEGACY-${index + 1}`),
+    title: String(vacancy.title || ""),
+    department: String(vacancy.department || ""),
+    type: employmentTypes.includes(vacancy.type) ? vacancy.type : "Full-time",
+    location: String(vacancy.location || ""),
+    deadline: String(vacancy.deadline || ""),
+    status: vacancy.status === "Closed" ? "Closed" : "Open",
+    createdAt: vacancy.createdAt || null,
+  };
+}
+
+function normaliseApplication(application, index) {
+  return {
+    id: String(application.id || `APP-LEGACY-${index + 1}`),
+    candidate: String(application.candidate || ""),
+    email: String(application.email || ""),
+    phone: String(application.phone || ""),
+    vacancyId: String(application.vacancyId || ""),
+    stage: stages.includes(application.stage) ? application.stage : "Received",
+    appliedAt: String(application.appliedAt || ""),
+    notes: String(application.notes || ""),
+    createdAt: application.createdAt || null,
+    updatedAt: application.updatedAt || null,
+  };
+}
+
+// Reads records, removes only the known demo IDs and preserves genuine data.
+function readRecords(key, normalise, demoIds = []) {
+  try {
+    const saved = localStorage.getItem(key);
+
+    if (saved === null) {
+      return { records: [], error: false };
     }
-  });
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    const normalisedRecords = parsed
+      .filter(
+        (record) =>
+          record && typeof record === "object" && !Array.isArray(record),
+      )
+      .map(normalise);
+
+    const cleanedRecords = normalisedRecords.filter(
+      (record) => !demoIds.includes(record.id),
+    );
+
+    let cleanupError = false;
+
+    if (cleanedRecords.length !== normalisedRecords.length) {
+      try {
+        localStorage.setItem(key, JSON.stringify(cleanedRecords));
+      } catch {
+        cleanupError = true;
+      }
+    }
+
+    return {
+      records: cleanedRecords,
+      error: cleanupError,
+    };
+  } catch {
+    return { records: [], error: true };
+  }
+}
+
+function Recruitment() {
+  const [initialData] = useState(() => ({
+    vacancies: readRecords(VACANCY_KEY, normaliseVacancy, DEMO_VACANCY_IDS),
+    applications: readRecords(
+      APPLICATION_KEY,
+      normaliseApplication,
+      DEMO_APPLICATION_IDS,
+    ),
+  }));
+
+  const [vacancies, setVacancies] = useState(initialData.vacancies.records);
+
+  const [applications, setApplications] = useState(
+    initialData.applications.records,
+  );
+
+  const [storageError, setStorageError] = useState(
+    initialData.vacancies.error || initialData.applications.error,
+  );
 
   const [activeTab, setActiveTab] = useState("applications");
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState("All Stages");
+
   const [showVacancyForm, setShowVacancyForm] = useState(false);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
 
-  const emptyVacancy = {
-    title: "",
-    department: "",
-    type: "Full-time",
-    location: "",
-    deadline: "",
-    status: "Open",
-  };
-
-  const emptyApplication = {
-    candidate: "",
-    email: "",
-    phone: "",
-    vacancyId: "",
-    stage: "Received",
-    appliedAt: new Date().toISOString().slice(0, 10),
-    notes: "",
-  };
-
   const [vacancyForm, setVacancyForm] = useState(emptyVacancy);
-  const [applicationForm, setApplicationForm] = useState(emptyApplication);
+
+  const [applicationForm, setApplicationForm] = useState({
+    ...emptyApplication,
+    appliedAt: getToday(),
+  });
+
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+
+  // Synchronise recruitment records and remove known demo IDs on refresh.
+  useEffect(() => {
+    const refreshRecords = () => {
+      const latestVacancies = readRecords(
+        VACANCY_KEY,
+        normaliseVacancy,
+        DEMO_VACANCY_IDS,
+      );
+
+      const latestApplications = readRecords(
+        APPLICATION_KEY,
+        normaliseApplication,
+        DEMO_APPLICATION_IDS,
+      );
+
+      if (latestVacancies.error || latestApplications.error) {
+        setStorageError(true);
+
+        setVacancies(latestVacancies.records);
+        setApplications(latestApplications.records);
+        return;
+      }
+
+      setVacancies(latestVacancies.records);
+      setApplications(latestApplications.records);
+      setStorageError(false);
+    };
+
+    const handleStorage = (event) => {
+      if (
+        event.key === null ||
+        event.key === VACANCY_KEY ||
+        event.key === APPLICATION_KEY
+      ) {
+        refreshRecords();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+    };
+  }, []);
+
+  // Close open recruitment dialogs with Escape.
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setShowVacancyForm(false);
+        setShowApplicationForm(false);
+        setSelectedApplication(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const saveVacancies = (records) => {
-    setVacancies(records);
-    localStorage.setItem("elanHRVacancies", JSON.stringify(records));
+    if (storageError) {
+      setMessageType("error");
+      setMessage(
+        "Storage needs attention before recruitment records can be changed.",
+      );
+      return false;
+    }
+
+    try {
+      localStorage.setItem(VACANCY_KEY, JSON.stringify(records));
+      setVacancies(records);
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+      return true;
+    } catch {
+      setMessageType("error");
+      setMessage(
+        "Unable to save vacancies. Check browser storage and try again.",
+      );
+      return false;
+    }
   };
 
   const saveApplications = (records) => {
-    setApplications(records);
-    localStorage.setItem("elanHRApplications", JSON.stringify(records));
+    if (storageError) {
+      setMessageType("error");
+      setMessage(
+        "Storage needs attention before recruitment records can be changed.",
+      );
+      return false;
+    }
+
+    try {
+      localStorage.setItem(APPLICATION_KEY, JSON.stringify(records));
+      setApplications(records);
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+      return true;
+    } catch {
+      setMessageType("error");
+      setMessage(
+        "Unable to save applications. Check browser storage and try again.",
+      );
+      return false;
+    }
   };
 
   const openVacancies = vacancies.filter(
@@ -128,6 +307,8 @@ function Recruitment() {
   ).length;
 
   const filteredApplications = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
     return applications.filter((application) => {
       const vacancy = vacancies.find(
         (item) => item.id === application.vacancyId,
@@ -141,7 +322,7 @@ function Recruitment() {
       ]
         .join(" ")
         .toLowerCase()
-        .includes(search.toLowerCase());
+        .includes(term);
 
       const matchesStage =
         stageFilter === "All Stages" || application.stage === stageFilter;
@@ -150,73 +331,177 @@ function Recruitment() {
     });
   }, [applications, vacancies, search, stageFilter]);
 
+  const getVacancyTitle = (vacancyId) =>
+    vacancies.find((vacancy) => vacancy.id === vacancyId)?.title ||
+    "Vacancy unavailable";
+
   const handleVacancySubmit = (event) => {
     event.preventDefault();
+    setMessage("");
 
-    if (
-      !vacancyForm.title.trim() ||
-      !vacancyForm.department ||
-      !vacancyForm.location.trim()
-    ) {
+    if (storageError) {
+      setMessageType("error");
+      setMessage("Resolve the storage issue before creating a vacancy.");
+      return;
+    }
+
+    const title = vacancyForm.title.trim();
+    const location = vacancyForm.location.trim();
+
+    if (!title || !vacancyForm.department || !location) {
+      setMessageType("error");
       setMessage("Complete all required vacancy details.");
+      return;
+    }
+
+    if (!departments.includes(vacancyForm.department)) {
+      setMessageType("error");
+      setMessage("Select a valid company department.");
+      return;
+    }
+
+    if (!employmentTypes.includes(vacancyForm.type)) {
+      setMessageType("error");
+      setMessage("Select a valid employment type.");
+      return;
+    }
+
+    if (vacancyForm.deadline && vacancyForm.deadline < getToday()) {
+      setMessageType("error");
+      setMessage("The application deadline cannot be in the past.");
       return;
     }
 
     const vacancy = {
       ...vacancyForm,
-      id: `VAC-${Date.now()}`,
+      id: createId("VAC"),
+      title,
+      location,
+      status: "Open",
+      createdAt: new Date().toISOString(),
     };
 
-    saveVacancies([vacancy, ...vacancies]);
-    setVacancyForm(emptyVacancy);
-    setShowVacancyForm(false);
-    setMessage("");
+    if (saveVacancies([vacancy, ...vacancies])) {
+      setVacancyForm(emptyVacancy);
+      setShowVacancyForm(false);
+      setMessageType("success");
+      setMessage("Vacancy created successfully.");
+    }
   };
 
   const handleApplicationSubmit = (event) => {
     event.preventDefault();
+    setMessage("");
 
-    if (
-      !applicationForm.candidate.trim() ||
-      !applicationForm.email.trim() ||
-      !applicationForm.vacancyId
-    ) {
+    if (storageError) {
+      setMessageType("error");
+      setMessage("Resolve the storage issue before adding applications.");
+      return;
+    }
+
+    const candidate = applicationForm.candidate.trim();
+    const email = applicationForm.email.trim().toLowerCase();
+    const phone = applicationForm.phone.trim();
+    const notes = applicationForm.notes.trim();
+
+    if (!candidate || !email || !applicationForm.vacancyId) {
+      setMessageType("error");
       setMessage("Complete all required candidate details.");
+      return;
+    }
+
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+    if (!validEmail) {
+      setMessageType("error");
+      setMessage("Enter a valid candidate email address.");
+      return;
+    }
+
+    if (!stages.includes(applicationForm.stage)) {
+      setMessageType("error");
+      setMessage("Select a valid recruitment stage.");
+      return;
+    }
+
+    const vacancy = vacancies.find(
+      (item) => item.id === applicationForm.vacancyId && item.status === "Open",
+    );
+
+    if (!vacancy) {
+      setMessageType("error");
+      setMessage("Select an available open vacancy.");
+      return;
+    }
+
+    const duplicate = applications.some(
+      (application) =>
+        application.vacancyId === vacancy.id &&
+        application.email.toLowerCase() === email,
+    );
+
+    if (duplicate) {
+      setMessageType("error");
+      setMessage(
+        "An application from this email already exists for this vacancy.",
+      );
       return;
     }
 
     const application = {
       ...applicationForm,
-      id: `APP-${Date.now()}`,
+      id: createId("APP"),
+      candidate,
+      email,
+      phone,
+      notes,
+      createdAt: new Date().toISOString(),
     };
 
-    saveApplications([application, ...applications]);
-    setApplicationForm(emptyApplication);
-    setShowApplicationForm(false);
-    setMessage("");
+    if (saveApplications([application, ...applications])) {
+      setApplicationForm({
+        ...emptyApplication,
+        appliedAt: getToday(),
+      });
+
+      setShowApplicationForm(false);
+      setMessageType("success");
+      setMessage("Candidate application added successfully.");
+    }
   };
 
   const updateApplicationStage = (applicationId, stage) => {
+    if (!stages.includes(stage) || storageError) return;
+
+    const now = new Date().toISOString();
+
     const updated = applications.map((application) =>
       application.id === applicationId
         ? {
             ...application,
             stage,
-            updatedAt: new Date().toISOString(),
+            updatedAt: now,
           }
         : application,
     );
 
-    saveApplications(updated);
+    if (saveApplications(updated)) {
+      setSelectedApplication((current) =>
+        current?.id === applicationId
+          ? { ...current, stage, updatedAt: now }
+          : current,
+      );
 
-    setSelectedApplication((current) =>
-      current?.id === applicationId ? { ...current, stage } : current,
-    );
+      setMessageType("success");
+      setMessage("Application stage updated.");
+    }
   };
 
-  const getVacancyTitle = (vacancyId) =>
-    vacancies.find((vacancy) => vacancy.id === vacancyId)?.title ||
-    "Vacancy unavailable";
+  const closeAllDialogs = () => {
+    setShowVacancyForm(false);
+    setShowApplicationForm(false);
+    setSelectedApplication(null);
+  };
 
   return (
     <div className="hrr-workspace">
@@ -231,15 +516,44 @@ function Recruitment() {
         </div>
 
         <button
+          type="button"
           className="hrr-primary-btn"
           onClick={() => {
             setMessage("");
+            setVacancyForm(emptyVacancy);
             setShowVacancyForm(true);
           }}
+          disabled={storageError}
         >
           + Create Vacancy
         </button>
       </div>
+
+      {storageError && (
+        <div className="hrr-message hrr-error" role="alert">
+          Recruitment storage could not be read or cleaned. Existing genuine
+          records have been protected from being overwritten. Resolve the
+          browser storage issue before making changes.
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`hrr-message ${
+            messageType === "error" ? "hrr-error" : "hrr-success"
+          }`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          <span>{message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setMessage("")}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="hrr-stats">
         <div className="hrr-stat-card">
@@ -269,8 +583,15 @@ function Recruitment() {
       </div>
 
       <div className="hrr-panel">
-        <div className="hrr-tabs">
+        <div
+          className="hrr-tabs"
+          role="tablist"
+          aria-label="Recruitment workspaces"
+        >
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "applications"}
             className={activeTab === "applications" ? "active" : ""}
             onClick={() => setActiveTab("applications")}
           >
@@ -278,6 +599,9 @@ function Recruitment() {
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "vacancies"}
             className={activeTab === "vacancies" ? "active" : ""}
             onClick={() => setActiveTab("vacancies")}
           >
@@ -294,12 +618,17 @@ function Recruitment() {
               </div>
 
               <button
+                type="button"
                 className="hrr-primary-btn"
                 onClick={() => {
                   setMessage("");
+                  setApplicationForm({
+                    ...emptyApplication,
+                    appliedAt: getToday(),
+                  });
                   setShowApplicationForm(true);
                 }}
-                disabled={vacancies.length === 0}
+                disabled={storageError || openVacancies === 0}
               >
                 + Add Application
               </button>
@@ -308,12 +637,14 @@ function Recruitment() {
             <div className="hrr-filters">
               <input
                 type="search"
+                aria-label="Search applications"
                 placeholder="Search candidate, email or vacancy..."
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
 
               <select
+                aria-label="Filter applications by stage"
                 value={stageFilter}
                 onChange={(event) => setStageFilter(event.target.value)}
               >
@@ -341,12 +672,20 @@ function Recruitment() {
                   {filteredApplications.map((application) => (
                     <tr key={application.id}>
                       <td>
-                        <strong>{application.candidate}</strong>
-                        <small>{application.email}</small>
+                        <strong>
+                          {application.candidate || "Unnamed candidate"}
+                        </strong>
+                        <small>
+                          {application.email || "No email recorded"}
+                        </small>
                       </td>
+
                       <td>{application.id}</td>
+
                       <td>{getVacancyTitle(application.vacancyId)}</td>
-                      <td>{application.appliedAt}</td>
+
+                      <td>{application.appliedAt || "Not recorded"}</td>
+
                       <td>
                         <span
                           className={`hrr-stage hrr-stage-${application.stage
@@ -356,10 +695,14 @@ function Recruitment() {
                           {application.stage}
                         </span>
                       </td>
+
                       <td>
                         <button
+                          type="button"
                           className="hrr-view-btn"
-                          onClick={() => setSelectedApplication(application)}
+                          onClick={() =>
+                            setSelectedApplication({ ...application })
+                          }
                         >
                           Review
                         </button>
@@ -370,7 +713,9 @@ function Recruitment() {
                   {filteredApplications.length === 0 && (
                     <tr>
                       <td colSpan="6" className="hrr-empty">
-                        No applications match your search.
+                        {applications.length === 0
+                          ? "No candidate applications have been added yet."
+                          : "No applications match your search."}
                       </td>
                     </tr>
                   )}
@@ -385,7 +730,7 @@ function Recruitment() {
             <div className="hrr-panel-heading">
               <div>
                 <h3>Company Vacancies</h3>
-                <p>Manage open, filled and closed positions.</p>
+                <p>Manage open and closed positions.</p>
               </div>
             </div>
 
@@ -408,30 +753,40 @@ function Recruitment() {
                   {vacancies.map((vacancy) => (
                     <tr key={vacancy.id}>
                       <td>
-                        <strong>{vacancy.title}</strong>
+                        <strong>{vacancy.title || "Untitled vacancy"}</strong>
                       </td>
+
                       <td>{vacancy.id}</td>
-                      <td>{vacancy.department}</td>
+                      <td>{vacancy.department || "Not recorded"}</td>
                       <td>{vacancy.type}</td>
-                      <td>{vacancy.location}</td>
+                      <td>{vacancy.location || "Not recorded"}</td>
                       <td>{vacancy.deadline || "Not set"}</td>
+
                       <td>
                         <span className="hrr-stage">{vacancy.status}</span>
                       </td>
+
                       <td>
                         <button
+                          type="button"
                           className="hrr-view-btn"
+                          disabled={storageError}
                           onClick={() => {
                             const nextStatus =
                               vacancy.status === "Open" ? "Closed" : "Open";
 
-                            saveVacancies(
-                              vacancies.map((item) =>
-                                item.id === vacancy.id
-                                  ? { ...item, status: nextStatus }
-                                  : item,
-                              ),
+                            const updated = vacancies.map((item) =>
+                              item.id === vacancy.id
+                                ? { ...item, status: nextStatus }
+                                : item,
                             );
+
+                            if (saveVacancies(updated)) {
+                              setMessageType("success");
+                              setMessage(
+                                `Vacancy ${nextStatus.toLowerCase()} successfully.`,
+                              );
+                            }
                           }}
                         >
                           {vacancy.status === "Open" ? "Close" : "Reopen"}
@@ -443,7 +798,7 @@ function Recruitment() {
                   {vacancies.length === 0 && (
                     <tr>
                       <td colSpan="8" className="hrr-empty">
-                        No vacancies have been created.
+                        No vacancies have been created yet.
                       </td>
                     </tr>
                   )}
@@ -455,13 +810,28 @@ function Recruitment() {
       </div>
 
       {showVacancyForm && (
-        <div className="hrr-overlay">
-          <form className="hrr-modal" onSubmit={handleVacancySubmit}>
+        <div
+          className="hrr-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowVacancyForm(false);
+            }
+          }}
+        >
+          <form
+            className="hrr-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrr-vacancy-title"
+            onSubmit={handleVacancySubmit}
+          >
             <div className="hrr-modal-heading">
-              <h3>Create Job Vacancy</h3>
+              <h3 id="hrr-vacancy-title">Create Job Vacancy</h3>
+
               <button
                 type="button"
                 className="hrr-close-btn"
+                aria-label="Close vacancy form"
                 onClick={() => setShowVacancyForm(false)}
               >
                 ×
@@ -496,18 +866,10 @@ function Recruitment() {
                   required
                 >
                   <option value="">Select department</option>
-                  {[
-                    "Property & Accommodation",
-                    "Curator Relations",
-                    "Finance & Accounts",
-                    "Customers & Reservations",
-                    "Customer Service",
-                    "Marketing",
-                    "Technology & IT",
-                    "Human Resources",
-                    "Legal & Compliance",
-                  ].map((department) => (
-                    <option key={department}>{department}</option>
+                  {departments.map((department) => (
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -523,11 +885,11 @@ function Recruitment() {
                     })
                   }
                 >
-                  <option>Full-time</option>
-                  <option>Part-time</option>
-                  <option>Contract</option>
-                  <option>Internship</option>
-                  <option>Temporary</option>
+                  {employmentTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -549,6 +911,7 @@ function Recruitment() {
                 Application Deadline
                 <input
                   type="date"
+                  min={getToday()}
                   value={vacancyForm.deadline}
                   onChange={(event) =>
                     setVacancyForm({
@@ -560,8 +923,6 @@ function Recruitment() {
               </label>
             </div>
 
-            {message && <p className="hrr-message">{message}</p>}
-
             <div className="hrr-modal-actions">
               <button
                 type="button"
@@ -570,7 +931,12 @@ function Recruitment() {
               >
                 Cancel
               </button>
-              <button className="hrr-primary-btn" type="submit">
+
+              <button
+                className="hrr-primary-btn"
+                type="submit"
+                disabled={storageError}
+              >
                 Save Vacancy
               </button>
             </div>
@@ -579,13 +945,28 @@ function Recruitment() {
       )}
 
       {showApplicationForm && (
-        <div className="hrr-overlay">
-          <form className="hrr-modal" onSubmit={handleApplicationSubmit}>
+        <div
+          className="hrr-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowApplicationForm(false);
+            }
+          }}
+        >
+          <form
+            className="hrr-modal"
+            onSubmit={handleApplicationSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrr-application-title"
+          >
             <div className="hrr-modal-heading">
-              <h3>Add Candidate Application</h3>
+              <h3 id="hrr-application-title">Add Candidate Application</h3>
+
               <button
                 type="button"
                 className="hrr-close-btn"
+                aria-label="Close application form"
                 onClick={() => setShowApplicationForm(false)}
               >
                 ×
@@ -625,6 +1006,7 @@ function Recruitment() {
               <label>
                 Phone Number
                 <input
+                  type="tel"
                   value={applicationForm.phone}
                   onChange={(event) =>
                     setApplicationForm({
@@ -648,6 +1030,7 @@ function Recruitment() {
                   required
                 >
                   <option value="">Select vacancy</option>
+
                   {vacancies
                     .filter((vacancy) => vacancy.status === "Open")
                     .map((vacancy) => (
@@ -684,13 +1067,27 @@ function Recruitment() {
                   }
                 >
                   {stages.map((stage) => (
-                    <option key={stage}>{stage}</option>
+                    <option key={stage} value={stage}>
+                      {stage}
+                    </option>
                   ))}
                 </select>
               </label>
-            </div>
 
-            {message && <p className="hrr-message">{message}</p>}
+              <label className="hrr-full-width">
+                Recruitment Notes
+                <textarea
+                  rows="3"
+                  value={applicationForm.notes}
+                  onChange={(event) =>
+                    setApplicationForm({
+                      ...applicationForm,
+                      notes: event.target.value,
+                    })
+                  }
+                />
+              </label>
+            </div>
 
             <div className="hrr-modal-actions">
               <button
@@ -700,7 +1097,12 @@ function Recruitment() {
               >
                 Cancel
               </button>
-              <button className="hrr-primary-btn" type="submit">
+
+              <button
+                className="hrr-primary-btn"
+                type="submit"
+                disabled={storageError}
+              >
                 Save Application
               </button>
             </div>
@@ -709,12 +1111,27 @@ function Recruitment() {
       )}
 
       {selectedApplication && (
-        <div className="hrr-overlay">
-          <div className="hrr-modal">
+        <div
+          className="hrr-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedApplication(null);
+            }
+          }}
+        >
+          <div
+            className="hrr-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrr-candidate-review-title"
+          >
             <div className="hrr-modal-heading">
-              <h3>Candidate Review</h3>
+              <h3 id="hrr-candidate-review-title">Candidate Review</h3>
+
               <button
+                type="button"
                 className="hrr-close-btn"
+                aria-label="Close candidate review"
                 onClick={() => setSelectedApplication(null)}
               >
                 ×
@@ -725,29 +1142,43 @@ function Recruitment() {
               <p>
                 <strong>Name:</strong> {selectedApplication.candidate}
               </p>
+
               <p>
                 <strong>Application ID:</strong> {selectedApplication.id}
               </p>
+
               <p>
                 <strong>Email:</strong> {selectedApplication.email}
               </p>
+
               <p>
                 <strong>Phone:</strong>{" "}
                 {selectedApplication.phone || "Not recorded"}
               </p>
+
               <p>
                 <strong>Vacancy:</strong>{" "}
                 {getVacancyTitle(selectedApplication.vacancyId)}
               </p>
+
               <p>
-                <strong>Date Applied:</strong> {selectedApplication.appliedAt}
+                <strong>Date Applied:</strong>{" "}
+                {selectedApplication.appliedAt || "Not recorded"}
               </p>
+
+              {selectedApplication.notes && (
+                <p>
+                  <strong>Recruitment Notes:</strong>{" "}
+                  {selectedApplication.notes}
+                </p>
+              )}
             </div>
 
             <label className="hrr-stage-control">
               Recruitment Stage
               <select
                 value={selectedApplication.stage}
+                disabled={storageError}
                 onChange={(event) =>
                   updateApplicationStage(
                     selectedApplication.id,
@@ -756,7 +1187,9 @@ function Recruitment() {
                 }
               >
                 {stages.map((stage) => (
-                  <option key={stage}>{stage}</option>
+                  <option key={stage} value={stage}>
+                    {stage}
+                  </option>
                 ))}
               </select>
             </label>
@@ -764,8 +1197,19 @@ function Recruitment() {
             <p className="hrr-security-note">
               Candidate records should only be accessible to authorised
               recruitment staff. Interview and selection decisions should follow
-              the company's approved recruitment procedures.
+              the company's approved recruitment procedures. Selecting a
+              candidate does not automatically create an employee account.
             </p>
+
+            <div className="hrr-modal-actions">
+              <button
+                type="button"
+                className="hrr-secondary-btn"
+                onClick={closeAllDialogs}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

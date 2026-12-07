@@ -404,3 +404,79 @@
     width: 100%;
   }
 }
+
+.pa-promo-workspace,
+.pa-promo-workspace * {
+  box-sizing: border-box;
+}
+
+.pa-promo-workspace {
+  min-width: 0;
+}
+
+.pa-promo-card,
+.pa-promo-card-top > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pa-promo-feedback {
+  padding: 13px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pa-promo-success {
+  background: #edf5ed;
+  border-color: #d5e6d6;
+  color: #386b40;
+}
+
+.pa-promo-error {
+  background: #fbefed;
+  border-color: #e8c9c4;
+  color: #98483f;
+}
+
+.pa-promo-workspace button:disabled,
+.pa-promo-workspace select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pa-promo-workspace button:focus-visible,
+.pa-promo-workspace input:focus-visible,
+.pa-promo-workspace select:focus-visible,
+.pa-promo-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+.pa-promo-form,
+.pa-promo-list-section {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .pa-promo-details {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pa-promo-card-actions label {
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-promo-workspace *,
+  .pa-promo-workspace *::before,
+  .pa-promo-workspace *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -2,7 +2,14 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
   color: #f2eee6;
+}
+
+.we-section *,
+.we-section *::before,
+.we-section *::after {
+  box-sizing: border-box;
 }
 
 .we-heading {
@@ -78,6 +85,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
   padding: 23px;
   border: 1px solid rgba(185, 154, 98, 0.18);
   border-radius: 10px;
@@ -146,7 +154,7 @@
 .we-form-group input,
 .we-form-group select {
   width: 100%;
-  box-sizing: border-box;
+  min-width: 0;
   padding: 12px 13px;
   border: 1px solid rgba(185, 154, 98, 0.28);
   border-radius: 6px;
@@ -215,12 +223,14 @@
   display: flex;
   flex-direction: column;
   gap: 15px;
+  min-width: 0;
 }
 
 .we-expense-card {
   display: flex;
   flex-direction: column;
   gap: 17px;
+  min-width: 0;
   padding: 18px;
   border: 1px solid rgba(185, 154, 98, 0.17);
   border-radius: 9px;
@@ -241,6 +251,7 @@
 }
 
 .we-remove-button {
+  flex-shrink: 0;
   padding: 7px 12px;
   border: 1px solid rgba(190, 90, 90, 0.45);
   border-radius: 5px;
@@ -285,6 +296,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .we-total-summary span {
@@ -298,6 +310,8 @@
   overflow-wrap: anywhere;
 }
 
+/* WARNINGS AND FEEDBACK */
+
 .we-warning {
   margin: 0;
   padding: 13px 15px;
@@ -306,6 +320,28 @@
   color: #c5b99f;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.we-feedback {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid #b99a62;
+  border-radius: 4px;
+  background: rgba(185, 154, 98, 0.06);
+  color: #d5bd8e;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.we-feedback.success {
+  border-left-color: #78a987;
+  color: #a8d0b1;
+}
+
+.we-feedback.error {
+  border-left-color: #c87878;
+  color: #e2a0a0;
 }
 
 .we-submit-button {
@@ -326,25 +362,20 @@
   color: #b99a62;
 }
 
-.we-feedback {
-  margin: 0;
-  color: #b99a62;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
 /* SUBMITTED REPORTS */
 
 .we-report-list {
   display: flex;
   flex-direction: column;
   gap: 15px;
+  min-width: 0;
 }
 
 .we-report-card {
   display: flex;
   flex-direction: column;
   gap: 17px;
+  min-width: 0;
   padding: 19px;
   border: 1px solid rgba(185, 154, 98, 0.18);
   border-radius: 9px;
@@ -363,6 +394,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
+  overflow-wrap: anywhere;
 }
 
 .we-report-header h4 {
@@ -374,6 +406,7 @@
 .we-status {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   padding: 6px 10px;
   border: 1px solid rgba(185, 154, 98, 0.35);
   border-radius: 20px;
@@ -413,6 +446,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 15px;
   border-radius: 7px;
   background: rgba(185, 154, 98, 0.045);
@@ -454,9 +488,11 @@
 .we-report-expense-row small {
   color: #999;
   font-size: 10px;
+  overflow-wrap: anywhere;
 }
 
 .we-report-expense-row > strong {
+  flex-shrink: 0;
   color: #b99a62;
   font-size: 12px;
   white-space: nowrap;
@@ -472,6 +508,7 @@
   border-left: 3px solid #b99a62;
   border-radius: 5px;
   background: rgba(185, 154, 98, 0.05);
+  overflow-wrap: anywhere;
 }
 
 .we-review-comment > strong {
@@ -485,6 +522,7 @@
   font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .we-review-comment small {
@@ -503,6 +541,20 @@
   color: #aaa49a;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* ACCESSIBILITY */
+
+.we-section button:focus-visible,
+.we-section input:focus-visible,
+.we-section select:focus-visible {
+  outline: 2px solid #d7b77b;
+  outline-offset: 3px;
+}
+
+.we-section button:disabled {
+  cursor: not-allowed;
 }
 
 /* RESPONSIVE */
@@ -560,5 +612,21 @@
 
   .we-report-values {
     grid-template-columns: 1fr;
+  }
+
+  .we-report-expense-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .we-section *,
+  .we-section *::before,
+  .we-section *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

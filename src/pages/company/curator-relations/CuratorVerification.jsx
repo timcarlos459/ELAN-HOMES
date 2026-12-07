@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./CuratorVerification.css";
 
 const CURATORS_KEY = "elanCurators";
+
+const PENDING_STATUSES = [
+  "pending verification",
+  "under review",
+  "requires information",
+];
 
 const readCurators = () => {
   try {
@@ -14,8 +20,17 @@ const readCurators = () => {
 };
 
 const saveCurators = (records) => {
-  localStorage.setItem(CURATORS_KEY, JSON.stringify(records));
-  window.dispatchEvent(new Event("elanCuratorsUpdated"));
+  try {
+    localStorage.setItem(CURATORS_KEY, JSON.stringify(records));
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("elanCuratorsUpdated"));
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const getName = (curator) =>
@@ -29,6 +44,13 @@ const getEmail = (curator) =>
 
 const getVerificationStatus = (curator) =>
   curator.verificationStatus || "Pending Verification";
+
+const getRecordKey = (curator) => curator.curatorId || curator.id || null;
+
+const normalizeStatus = (status) =>
+  String(status || "")
+    .trim()
+    .toLowerCase();
 
 const formatDate = (value) => {
   if (!value) return "Not recorded";
@@ -52,6 +74,9 @@ function CuratorVerification() {
   const [verificationNote, setVerificationNote] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  const closeButtonRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     const refresh = () => setCurators(readCurators());
 
@@ -64,31 +89,49 @@ function CuratorVerification() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedCurator) return;
+
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedCurator(null);
+        setVerificationNote("");
+        setFeedback("");
+        previousFocusRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedCurator]);
+
   const pendingCount = curators.filter((curator) =>
-    ["pending verification", "under review", "requires information"].includes(
-      getVerificationStatus(curator).toLowerCase(),
-    ),
+    PENDING_STATUSES.includes(normalizeStatus(getVerificationStatus(curator))),
   ).length;
 
   const verifiedCount = curators.filter(
-    (curator) => getVerificationStatus(curator).toLowerCase() === "verified",
+    (curator) => normalizeStatus(getVerificationStatus(curator)) === "verified",
   ).length;
 
   const attentionCount = curators.filter(
     (curator) =>
-      getVerificationStatus(curator).toLowerCase() === "unable to verify",
+      normalizeStatus(getVerificationStatus(curator)) === "unable to verify",
   ).length;
 
   const filteredCurators = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return curators.filter((curator) => {
-      const status = getVerificationStatus(curator).toLowerCase();
+      const status = normalizeStatus(getVerificationStatus(curator));
 
       const matchesFilter =
         filter === "all" ||
-        (filter === "pending" &&
-          ["pending verification", "under review"].includes(status)) ||
+        (filter === "pending" && PENDING_STATUSES.includes(status)) ||
         (filter === "verified" && status === "verified") ||
         (filter === "information" && status === "requires information") ||
         (filter === "attention" && status === "unable to verify");
@@ -104,6 +147,7 @@ function CuratorVerification() {
   }, [curators, filter, search]);
 
   const openVerification = (curator) => {
+    previousFocusRef.current = document.activeElement;
     setSelectedCurator(curator);
     setVerificationNote("");
     setFeedback("");
@@ -113,6 +157,7 @@ function CuratorVerification() {
     setSelectedCurator(null);
     setVerificationNote("");
     setFeedback("");
+    previousFocusRef.current?.focus();
   };
 
   const updateVerification = (status) => {
@@ -125,20 +170,36 @@ function CuratorVerification() {
       return;
     }
 
-    const curatorId = selectedCurator.curatorId;
+    const recordKey = getRecordKey(selectedCurator);
 
-    if (!curatorId) {
+    if (!recordKey) {
       setFeedback(
-        "This curator has no Curator ID. The record cannot be updated safely.",
+        "This curator has no unique record ID. The record cannot be updated safely.",
       );
       return;
     }
 
     const savedCurators = readCurators();
+
+    const matchingRecords = savedCurators.filter(
+      (curator) => String(getRecordKey(curator)) === String(recordKey),
+    );
+
+    if (matchingRecords.length !== 1) {
+      setFeedback(
+        matchingRecords.length === 0
+          ? "This curator record could not be found. Refresh the page and try again."
+          : "Multiple records share this curator ID. The update has been stopped to prevent changing the wrong record.",
+      );
+      return;
+    }
+
     const reviewedAt = new Date().toISOString();
 
     const updatedCurators = savedCurators.map((curator) => {
-      if (curator.curatorId !== curatorId) return curator;
+      if (String(getRecordKey(curator)) !== String(recordKey)) {
+        return curator;
+      }
 
       const review = {
         status,
@@ -162,7 +223,13 @@ function CuratorVerification() {
       };
     });
 
-    saveCurators(updatedCurators);
+    if (!saveCurators(updatedCurators)) {
+      setFeedback(
+        "The verification decision could not be saved. Check browser storage and try again.",
+      );
+      return;
+    }
+
     setCurators(updatedCurators);
     closeVerification();
   };
@@ -268,42 +335,51 @@ function CuratorVerification() {
               </thead>
 
               <tbody>
-                {filteredCurators.map((curator, index) => (
-                  <tr key={curator.curatorId || curator.id || index}>
-                    <td>
-                      <strong>{getName(curator)}</strong>
-                      <small>{getEmail(curator)}</small>
-                    </td>
+                {filteredCurators.map((curator, index) => {
+                  const verificationStatus = getVerificationStatus(curator);
 
-                    <td>{curator.curatorId || "Not assigned"}</td>
+                  const statusClass = normalizeStatus(
+                    verificationStatus,
+                  ).replace(/[^a-z0-9]+/g, "-");
 
-                    <td>{curator.status || "Pending"}</td>
+                  return (
+                    <tr
+                      key={
+                        curator.curatorId || curator.id || `curator-${index}`
+                      }
+                    >
+                      <td>
+                        <strong>{getName(curator)}</strong>
+                        <small>{getEmail(curator)}</small>
+                      </td>
 
-                    <td>
-                      <span
-                        className={`cv-status cv-status-${getVerificationStatus(
-                          curator,
-                        )
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {getVerificationStatus(curator)}
-                      </span>
-                    </td>
+                      <td>{curator.curatorId || "Not assigned"}</td>
 
-                    <td>{formatDate(curator.verificationReviewedAt)}</td>
+                      <td>{curator.status || "Pending"}</td>
 
-                    <td>
-                      <button
-                        type="button"
-                        className="cv-review-button"
-                        onClick={() => openVerification(curator)}
-                      >
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td>
+                        <span className={`cv-status cv-status-${statusClass}`}>
+                          {verificationStatus}
+                        </span>
+                      </td>
+
+                      <td>{formatDate(curator.verificationReviewedAt)}</td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="cv-review-button"
+                          onClick={(event) => {
+                            openVerification(curator);
+                            previousFocusRef.current = event.currentTarget;
+                          }}
+                        >
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -311,12 +387,20 @@ function CuratorVerification() {
       </section>
 
       {selectedCurator && (
-        <div className="cv-modal-overlay">
+        <div
+          className="cv-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeVerification();
+            }
+          }}
+        >
           <section
             className="cv-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="cv-modal-title"
+            aria-describedby="cv-modal-notice"
           >
             <div className="cv-modal-heading">
               <div>
@@ -325,6 +409,7 @@ function CuratorVerification() {
               </div>
 
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={closeVerification}
                 aria-label="Close verification"
@@ -399,7 +484,11 @@ function CuratorVerification() {
               placeholder="Record what was checked and the reason for your decision..."
             />
 
-            {feedback && <p className="cv-feedback">{feedback}</p>}
+            {feedback && (
+              <p className="cv-feedback" role="alert" aria-live="polite">
+                {feedback}
+              </p>
+            )}
 
             <div className="cv-modal-actions">
               <button
@@ -427,7 +516,7 @@ function CuratorVerification() {
               </button>
             </div>
 
-            <p className="cv-modal-notice">
+            <p className="cv-modal-notice" id="cv-modal-notice">
               This action updates verification records only. It does not change
               application approval, account access or listing status.
             </p>

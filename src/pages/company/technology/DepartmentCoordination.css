@@ -367,3 +367,97 @@
     width: 100%;
   }
 }
+/* TECHNOLOGY DEPARTMENT COORDINATION — FINAL REFINEMENTS */
+
+.tdc-page,
+.tdc-page * {
+  box-sizing: border-box;
+}
+
+.tdc-page,
+.tdc-heading,
+.tdc-notice,
+.tdc-toolbar,
+.tdc-modal {
+  min-width: 0;
+}
+
+.tdc-page h2,
+.tdc-page h3,
+.tdc-page h4,
+.tdc-page p,
+.tdc-page strong,
+.tdc-page td {
+  overflow-wrap: anywhere;
+}
+
+.tdc-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tdc-overlay,
+.tdc-modal {
+  overscroll-behavior: contain;
+}
+
+.tdc-modal {
+  scrollbar-width: thin;
+}
+
+.tdc-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tdc-page button:focus-visible,
+.tdc-page input:focus-visible,
+.tdc-page select:focus-visible,
+.tdc-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.tdc-message.error {
+  background: #f9e9e7;
+  color: #a44840;
+  border-left: 3px solid #a44840;
+}
+
+.tdc-message.success {
+  background: #edf5ed;
+  color: #397249;
+  border-left: 3px solid #397249;
+}
+
+.tdc-json {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .tdc-heading > button {
+    width: 100%;
+  }
+
+  .tdc-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .tdc-modal {
+    max-height: calc(100vh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tdc-page *,
+  .tdc-page *::before,
+  .tdc-page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

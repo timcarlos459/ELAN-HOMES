@@ -49,6 +49,12 @@ const responsibilities = [
     description:
       "Oversee privacy documentation, data protection obligations and incident records.",
   },
+  {
+    icon: "↗",
+    title: "Legal Requests & Approvals",
+    description:
+      "Review internal legal requests, provide guidance and document authorised decisions.",
+  },
 ];
 
 const shortcuts = [
@@ -56,10 +62,14 @@ const shortcuts = [
   { label: "Contracts & Agreements", section: "contracts", icon: "▧" },
   { label: "Regulatory Compliance", section: "compliance", icon: "✓" },
   { label: "Licences & Permits", section: "licences", icon: "▣" },
+  { label: "Policies & Procedures", section: "policies", icon: "≡" },
   { label: "Legal Cases", section: "cases", icon: "⚖" },
   { label: "Risk Management", section: "risks", icon: "△" },
+  { label: "Data Protection & Privacy", section: "data-protection", icon: "◇" },
+  { label: "Legal Requests & Approvals", section: "requests", icon: "↗" },
   { label: "Department Coordination", section: "coordination", icon: "⇄" },
   { label: "Department Budget", section: "budget", icon: "▨" },
+  { label: "Weekly Expenditure", section: "expenditure", icon: "▧" },
 ];
 
 function Overview() {
@@ -76,34 +86,45 @@ function Overview() {
       <div className="lco-heading">
         <div>
           <span className="lco-eyebrow">ÉLAN HOMES · COMPANY OPERATIONS</span>
+
           <h1>Legal & Compliance</h1>
+
           <p>
             Protecting the company through responsible legal management,
             regulatory compliance and effective risk oversight.
           </p>
         </div>
 
-        <div className="lco-heading-mark">⚖</div>
+        <div className="lco-heading-mark" aria-hidden="true">
+          ⚖
+        </div>
       </div>
 
       <section className="lco-welcome">
         <div>
           <span className="lco-section-label">DEPARTMENT MANDATE</span>
+
           <h2>Legal responsibility. Corporate integrity.</h2>
+
           <p>
             The Legal & Compliance Department oversees the company's legal
             obligations, contractual responsibilities, regulatory requirements,
-            policies and legal risks. It supports all departments while
-            maintaining the confidentiality of sensitive legal information.
+            policies and legal risks. It provides guidance and support to all
+            nine departments while protecting confidential legal information and
+            maintaining appropriate access controls.
           </p>
         </div>
-        <div className="lco-welcome-symbol">§</div>
+
+        <div className="lco-welcome-symbol" aria-hidden="true">
+          §
+        </div>
       </section>
 
       <section className="lco-section">
         <div className="lco-section-heading">
           <div>
             <span className="lco-section-label">CORE RESPONSIBILITIES</span>
+
             <h2>What this department manages</h2>
           </div>
         </div>
@@ -111,8 +132,12 @@ function Overview() {
         <div className="lco-responsibility-grid">
           {responsibilities.map((item) => (
             <article className="lco-responsibility-card" key={item.title}>
-              <div className="lco-card-icon">{item.icon}</div>
+              <div className="lco-card-icon" aria-hidden="true">
+                {item.icon}
+              </div>
+
               <h3>{item.title}</h3>
+
               <p>{item.description}</p>
             </article>
           ))}
@@ -123,6 +148,7 @@ function Overview() {
         <div className="lco-section-heading">
           <div>
             <span className="lco-section-label">QUICK NAVIGATION</span>
+
             <h2>Department workspaces</h2>
           </div>
         </div>
@@ -134,37 +160,54 @@ function Overview() {
               className="lco-shortcut"
               key={item.section}
               onClick={() => navigateTo(item.section)}
+              aria-label={`Open ${item.label}`}
             >
-              <span className="lco-shortcut-icon">{item.icon}</span>
+              <span className="lco-shortcut-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+
               <span>{item.label}</span>
-              <span className="lco-shortcut-arrow">→</span>
+
+              <span className="lco-shortcut-arrow" aria-hidden="true">
+                →
+              </span>
             </button>
           ))}
         </div>
       </section>
 
       <section className="lco-confidentiality">
-        <div className="lco-confidentiality-icon">◇</div>
+        <div className="lco-confidentiality-icon" aria-hidden="true">
+          ◇
+        </div>
+
         <div>
           <h3>Legal confidentiality & information sharing</h3>
+
           <p>
             Legal files, case details, privileged communications and sensitive
             company records must remain restricted to authorised personnel.
-            Other departments receive only the specific information formally
+            Other departments should receive only the specific information
             approved for sharing through Internal Communication & Shared
-            Records.
+            Records. Access to confidential legal material must be controlled
+            and documented.
           </p>
         </div>
       </section>
 
       <section className="lco-coordination">
         <span className="lco-section-label">CORPORATE COORDINATION</span>
+
         <h2>Supporting all nine departments</h2>
+
         <p>
           Legal & Compliance works with Property & Accommodation, Curator
           Relations, Finance & Accounts, Customers & Reservations, Customer
-          Service, Marketing, Technology & IT and Human Resources.
+          Service, Marketing, Technology & IT and Human Resources. It provides
+          legal guidance where required without taking over the responsibilities
+          of those departments.
         </p>
+
         <button type="button" onClick={() => navigateTo("coordination")}>
           Open Department Coordination →
         </button>

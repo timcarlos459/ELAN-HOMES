@@ -60,7 +60,7 @@ export default function Payment() {
   const invoice = invoiceResult.invoice;
 
   const isOfficialInvoice =
-    invoice?.invoiceStatus === "issued" &&
+    String(invoice?.invoiceStatus || "").toLowerCase() === "issued" &&
     Number.isFinite(Number(invoice?.amount)) &&
     Number(invoice.amount) > 0;
 
@@ -154,12 +154,20 @@ export default function Payment() {
               className={`payment-status ${
                 isPaid
                   ? "payment-status-paid"
-                  : isOfficialInvoice
-                    ? "payment-status-issued"
-                    : "payment-status-provisional"
+                  : Number(invoice?.paidAmount ?? invoice?.paid ?? 0) > 0
+                    ? "payment-status-partial"
+                    : isOfficialInvoice
+                      ? "payment-status-issued"
+                      : "payment-status-provisional"
               }`}
             >
-              {isPaid ? "PAID" : isOfficialInvoice ? "ISSUED" : "PROVISIONAL"}
+              {isPaid
+                ? "PAID"
+                : Number(invoice?.paidAmount ?? invoice?.paid ?? 0) > 0
+                  ? "PARTIALLY PAID"
+                  : isOfficialInvoice
+                    ? "ISSUED"
+                    : "PROVISIONAL"}
             </span>
           </div>
 
@@ -210,8 +218,12 @@ export default function Payment() {
 
             <div>
               <span>Listing</span>
-
-              <strong>{invoice.listingName || "ÉLAN HOMES Service"}</strong>
+              <strong>
+                {invoice.listingTitle ||
+                  invoice.listingName ||
+                  invoice.description ||
+                  "ÉLAN HOMES Service"}
+              </strong>
             </div>
 
             <div>
@@ -221,9 +233,9 @@ export default function Payment() {
             </div>
           </div>
 
-          {/* TOTAL */}
+          {/* PAYMENT TOTALS */}
           <div className="payment-total">
-            <span>Total Amount</span>
+            <span>Invoice Amount</span>
 
             <strong>
               {isOfficialInvoice
@@ -231,6 +243,32 @@ export default function Payment() {
                 : "To be confirmed"}
             </strong>
           </div>
+
+          {isOfficialInvoice && (
+            <>
+              <div className="payment-total">
+                <span>Amount Paid</span>
+
+                <strong>
+                  {formatCurrency(invoice.paidAmount ?? invoice.paid ?? 0)}
+                </strong>
+              </div>
+
+              <div className="payment-total">
+                <span>Outstanding Balance</span>
+
+                <strong>
+                  {formatCurrency(
+                    Math.max(
+                      0,
+                      Number(invoice.amount) -
+                        Number(invoice.paidAmount ?? invoice.paid ?? 0),
+                    ),
+                  )}
+                </strong>
+              </div>
+            </>
+          )}
 
           {/* PAID STATUS */}
           {isPaid && (

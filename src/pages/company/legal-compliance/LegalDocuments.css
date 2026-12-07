@@ -431,3 +431,123 @@
     padding: 19px;
   }
 }
+/* Layout and overflow protection */
+.ld-page,
+.ld-page * {
+  box-sizing: border-box;
+}
+
+.ld-page {
+  min-width: 0;
+}
+
+.ld-header > div,
+.ld-panel,
+.ld-panel-heading,
+.ld-form-grid,
+.ld-detail-grid {
+  min-width: 0;
+}
+
+.ld-table-wrapper {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+
+.ld-table td,
+.ld-detail-notes p,
+.ld-disclaimer {
+  overflow-wrap: anywhere;
+}
+
+/* Feedback messages */
+.ld-message {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ld-message.success {
+  background: #eaf3eb;
+  color: #347344;
+}
+
+.ld-message.error {
+  background: #f9e8e5;
+  color: #a34335;
+}
+
+.ld-message button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* Disabled controls */
+.ld-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ld-page button:disabled:hover {
+  background: inherit;
+}
+
+/* Keyboard accessibility */
+.ld-page button:focus-visible,
+.ld-page input:focus-visible,
+.ld-page select:focus-visible,
+.ld-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* Modal scrolling */
+.ld-modal-backdrop {
+  overscroll-behavior: contain;
+}
+
+.ld-modal {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Mobile refinements */
+@media (max-width: 600px) {
+  .ld-header > button {
+    width: 100%;
+  }
+
+  .ld-modal-backdrop {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .ld-modal {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .ld-modal-actions > button {
+    flex: 1;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .ld-page *,
+  .ld-page *::before,
+  .ld-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

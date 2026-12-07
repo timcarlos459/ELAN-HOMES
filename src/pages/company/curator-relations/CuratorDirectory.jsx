@@ -1,20 +1,66 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./CuratorDirectory.css";
 
 const CURATORS_KEY = "elanCurators";
 
 const readCurators = () => {
   try {
-    const saved = localStorage.getItem(CURATORS_KEY);
+    if (typeof window === "undefined") return [];
+
+    const saved = window.localStorage.getItem(CURATORS_KEY);
     const records = saved ? JSON.parse(saved) : [];
-    return Array.isArray(records) ? records : [];
-  } catch {
+
+    return Array.isArray(records)
+      ? records.filter(
+          (record) =>
+            record && typeof record === "object" && !Array.isArray(record),
+        )
+      : [];
+  } catch (error) {
+    console.error("Unable to read curator records:", error);
     return [];
   }
 };
 
+const getProfile = (curator) =>
+  curator?.profile &&
+  typeof curator.profile === "object" &&
+  !Array.isArray(curator.profile)
+    ? curator.profile
+    : {};
+
 const getStatus = (curator) =>
-  String(curator.status || "Pending").toLowerCase();
+  String(curator?.status || "Pending")
+    .trim()
+    .toLowerCase();
+
+const getCuratorName = (curator) => {
+  const profile = getProfile(curator);
+
+  return (
+    curator?.curatorName ||
+    profile.fullName ||
+    profile.name ||
+    "Name not provided"
+  );
+};
+
+const getCuratorEmail = (curator) => {
+  const profile = getProfile(curator);
+
+  return curator?.email || profile.email || "Email not provided";
+};
+
+const getCuratorPhone = (curator) => {
+  const profile = getProfile(curator);
+
+  return (
+    profile.phone || profile.phoneNumber || profile.telephone || "Not provided"
+  );
+};
+
+const getRegistrationDate = (curator) =>
+  curator?.registeredAt || curator?.createdAt || null;
 
 const formatDate = (value) => {
   if (!value) return "Not recorded";
@@ -30,12 +76,33 @@ const formatDate = (value) => {
   });
 };
 
+const ACTIVE_STATUSES = ["active", "approved", "verified"];
+
+const PENDING_STATUSES = ["pending", "under review", "awaiting verification"];
+
+const SUSPENDED_STATUSES = ["suspended", "inactive", "deactivated"];
+
+const getStatusLabel = (curator) => {
+  const status = getStatus(curator);
+
+  if (ACTIVE_STATUSES.includes(status)) return "Active";
+
+  if (SUSPENDED_STATUSES.includes(status)) return "Suspended";
+
+  if (status === "rejected") return "Rejected";
+
+  return "Pending";
+};
+
 function CuratorDirectory() {
   const [curators, setCurators] = useState(readCurators);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedCurator, setSelectedCurator] = useState(null);
 
+  const closeButtonRef = useRef(null);
+
+  // Refresh the directory when the shared curator registry changes.
   useEffect(() => {
     const refreshCurators = () => {
       setCurators(readCurators());
@@ -50,18 +117,33 @@ function CuratorDirectory() {
     };
   }, []);
 
+  // Support closing the profile modal with Escape.
+  useEffect(() => {
+    if (!selectedCurator) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedCurator(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    closeButtonRef.current?.focus();
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedCurator]);
+
   const filteredCurators = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return curators.filter((curator) => {
-      const profile = curator.profile || {};
-
-      const name =
-        curator.curatorName || profile.fullName || profile.name || "";
-
-      const email = curator.email || profile.email || "";
-      const curatorId = curator.curatorId || "";
-      const phone = profile.phone || profile.phoneNumber || "";
+      const name = getCuratorName(curator);
+      const email = getCuratorEmail(curator);
+      const curatorId = curator.curatorId || curator.id || "";
+      const phone = getCuratorPhone(curator);
 
       const matchesSearch =
         !query ||
@@ -73,108 +155,91 @@ function CuratorDirectory() {
 
       const matchesStatus =
         statusFilter === "all" ||
-        (statusFilter === "active" &&
-          ["active", "approved", "verified"].includes(status)) ||
-        (statusFilter === "pending" &&
-          ["pending", "under review", "awaiting verification"].includes(
-            status,
-          )) ||
-        (statusFilter === "suspended" &&
-          ["suspended", "inactive", "deactivated"].includes(status));
+        (statusFilter === "active" && ACTIVE_STATUSES.includes(status)) ||
+        (statusFilter === "pending" && PENDING_STATUSES.includes(status)) ||
+        (statusFilter === "suspended" && SUSPENDED_STATUSES.includes(status));
 
       return matchesSearch && matchesStatus;
     });
   }, [curators, search, statusFilter]);
 
-  const activeCount = curators.filter((curator) =>
-    ["active", "approved", "verified"].includes(getStatus(curator)),
-  ).length;
+  const statistics = useMemo(
+    () => ({
+      total: curators.length,
 
-  const pendingCount = curators.filter((curator) =>
-    ["pending", "under review", "awaiting verification"].includes(
-      getStatus(curator),
-    ),
-  ).length;
+      active: curators.filter((curator) =>
+        ACTIVE_STATUSES.includes(getStatus(curator)),
+      ).length,
 
-  const suspendedCount = curators.filter((curator) =>
-    ["suspended", "inactive", "deactivated"].includes(getStatus(curator)),
-  ).length;
+      pending: curators.filter((curator) =>
+        PENDING_STATUSES.includes(getStatus(curator)),
+      ).length,
 
-  const getCuratorName = (curator) =>
-    curator.curatorName ||
-    curator.profile?.fullName ||
-    curator.profile?.name ||
-    "Name not provided";
+      suspended: curators.filter((curator) =>
+        SUSPENDED_STATUSES.includes(getStatus(curator)),
+      ).length,
+    }),
+    [curators],
+  );
 
-  const getCuratorEmail = (curator) =>
-    curator.email || curator.profile?.email || "Email not provided";
-
-  const getCuratorPhone = (curator) =>
-    curator.profile?.phone ||
-    curator.profile?.phoneNumber ||
-    curator.profile?.telephone ||
-    "Not provided";
-
-  const getStatusLabel = (status) => {
-    const value = getStatus(status);
-
-    if (["active", "approved", "verified"].includes(value)) {
-      return "Active";
-    }
-
-    if (["suspended", "inactive", "deactivated"].includes(value)) {
-      return "Suspended";
-    }
-
-    if (value === "rejected") return "Rejected";
-
-    return "Pending";
+  const closeProfile = () => {
+    setSelectedCurator(null);
   };
 
   return (
     <div className="cd-directory">
+      {/* PAGE HEADING */}
       <div className="cd-heading">
         <div>
           <span className="cd-eyebrow">CURATOR RELATIONS</span>
           <h1>Curator Directory</h1>
-          <p>View and manage the central registry of ÉLAN HOMES curators.</p>
+          <p>
+            View the central registry of ÉLAN HOMES curators and their current
+            account status.
+          </p>
         </div>
       </div>
 
+      {/* STATISTICS */}
       <div className="cd-stat-grid">
         <div className="cd-stat-card">
           <span>Total Registered Curators</span>
-          <strong>{curators.length}</strong>
+          <strong>{statistics.total}</strong>
         </div>
 
         <div className="cd-stat-card">
           <span>Active Curators</span>
-          <strong>{activeCount}</strong>
+          <strong>{statistics.active}</strong>
         </div>
 
         <div className="cd-stat-card">
           <span>Pending Review</span>
-          <strong>{pendingCount}</strong>
+          <strong>{statistics.pending}</strong>
         </div>
 
         <div className="cd-stat-card">
           <span>Suspended Accounts</span>
-          <strong>{suspendedCount}</strong>
+          <strong>{statistics.suspended}</strong>
         </div>
       </div>
 
-      <section className="cd-directory-panel">
+      {/* DIRECTORY */}
+      <section
+        className="cd-directory-panel"
+        aria-labelledby="cd-directory-title"
+      >
         <div className="cd-panel-heading">
           <div>
             <span>CURATOR RECORDS</span>
-            <h2>Registered Curators</h2>
+            <h2 id="cd-directory-title">Registered Curators</h2>
           </div>
 
-          <span className="cd-record-count">
+          <span className="cd-record-count" aria-live="polite">
             {filteredCurators.length} records
           </span>
         </div>
 
+        {/* SEARCH AND FILTERS */}
         <div className="cd-filters">
           <input
             type="search"
@@ -196,81 +261,94 @@ function CuratorDirectory() {
           </select>
         </div>
 
+        {/* EMPTY STATE */}
         {filteredCurators.length === 0 ? (
-          <div className="cd-empty-state">
-            <span>♙</span>
+          <div className="cd-empty-state" role="status">
+            <span aria-hidden="true">♙</span>
+
             <h3>No Curator Records Found</h3>
+
             <p>
               {curators.length === 0
-                ? "Registered curator accounts will appear here when applications are submitted through the Curator Portal."
-                : "Try changing your search or status filter."}
+                ? "Registered curator accounts will appear here when applications are approved and added to the central curator registry."
+                : "No records match your current search or status filter. Try changing your search criteria."}
             </p>
           </div>
         ) : (
+          /* CURATOR TABLE */
           <div className="cd-table-wrapper">
             <table className="cd-table">
+              <caption className="cd-visually-hidden">
+                Registered ÉLAN HOMES curators and their account details
+              </caption>
+
               <thead>
                 <tr>
-                  <th>Curator</th>
-                  <th>Curator ID</th>
-                  <th>Contact</th>
-                  <th>Registration Date</th>
-                  <th>Account Status</th>
-                  <th>Action</th>
+                  <th scope="col">Curator</th>
+                  <th scope="col">Curator ID</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Registration Date</th>
+                  <th scope="col">Account Status</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredCurators.map((curator, index) => (
-                  <tr key={curator.curatorId || curator.id || index}>
-                    <td>
-                      <strong>{getCuratorName(curator)}</strong>
-                    </td>
+                {filteredCurators.map((curator, index) => {
+                  const curatorId =
+                    curator.curatorId || curator.id || `record-${index}`;
 
-                    <td>{curator.curatorId || "Not assigned"}</td>
+                  const statusLabel = getStatusLabel(curator);
 
-                    <td>
-                      <span>{getCuratorEmail(curator)}</span>
-                      <small>{getCuratorPhone(curator)}</small>
-                    </td>
+                  return (
+                    <tr key={curatorId}>
+                      <td>
+                        <strong>{getCuratorName(curator)}</strong>
+                      </td>
 
-                    <td>{formatDate(curator.registeredAt)}</td>
+                      <td>{curator.curatorId || "Not assigned"}</td>
 
-                    <td>
-                      <span
-                        className={`cd-status cd-status-${getStatusLabel(
-                          curator,
-                        )
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {getStatusLabel(curator)}
-                      </span>
-                    </td>
+                      <td>
+                        <span>{getCuratorEmail(curator)}</span>
+                        <small>{getCuratorPhone(curator)}</small>
+                      </td>
 
-                    <td>
-                      <button
-                        type="button"
-                        className="cd-view-button"
-                        onClick={() => setSelectedCurator(curator)}
-                      >
-                        View Profile
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td>{formatDate(getRegistrationDate(curator))}</td>
+
+                      <td>
+                        <span
+                          className={`cd-status cd-status-${statusLabel.toLowerCase()}`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="cd-view-button"
+                          onClick={() => setSelectedCurator(curator)}
+                          aria-label={`View profile of ${getCuratorName(curator)}`}
+                        >
+                          View Profile
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
 
+      {/* CURATOR PROFILE MODAL */}
       {selectedCurator && (
         <div
           className="cd-modal-overlay"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setSelectedCurator(null);
+              closeProfile();
             }
           }}
         >
@@ -279,16 +357,19 @@ function CuratorDirectory() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cd-profile-title"
+            aria-describedby="cd-profile-description"
           >
             <div className="cd-modal-heading">
               <div>
                 <span>CURATOR PROFILE</span>
+
                 <h2 id="cd-profile-title">{getCuratorName(selectedCurator)}</h2>
               </div>
 
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => setSelectedCurator(null)}
+                onClick={closeProfile}
                 aria-label="Close curator profile"
               >
                 ×
@@ -318,7 +399,9 @@ function CuratorDirectory() {
 
               <div>
                 <span>Registration Date</span>
-                <strong>{formatDate(selectedCurator.registeredAt)}</strong>
+                <strong>
+                  {formatDate(getRegistrationDate(selectedCurator))}
+                </strong>
               </div>
 
               <div>
@@ -327,7 +410,7 @@ function CuratorDirectory() {
               </div>
             </div>
 
-            <p className="cd-profile-notice">
+            <p className="cd-profile-notice" id="cd-profile-description">
               This profile is read from the central curator registry.
               Verification and account-status changes are handled in their
               respective workspaces.

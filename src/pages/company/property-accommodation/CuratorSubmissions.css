@@ -1,5 +1,6 @@
 .curator-submissions {
   color: #29251f;
+  min-width: 0;
 }
 
 .cs-refresh-button,
@@ -10,7 +11,10 @@
   padding: 10px 16px;
   font: inherit;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .cs-refresh-button {
@@ -19,18 +23,24 @@
   align-self: flex-start;
 }
 
-.cs-refresh-button:hover {
+.cs-refresh-button:hover:not(:disabled) {
   background: #b99a62;
+}
+
+.cs-refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .cs-stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 28px;
 }
 
 .cs-stat-card {
+  min-width: 0;
   background: #fff;
   border: 1px solid #e9e3d9;
   border-radius: 11px;
@@ -82,6 +92,10 @@
   color: #554c40;
 }
 
+.cs-filter-buttons button:hover {
+  border-color: #b99a62;
+}
+
 .cs-filter-buttons button.active {
   background: #29251f;
   color: #fff;
@@ -94,6 +108,7 @@
   border-radius: 8px;
   margin: 16px 0;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .cs-message {
@@ -130,9 +145,11 @@
 .cs-submission-list {
   display: grid;
   gap: 22px;
+  min-width: 0;
 }
 
 .cs-submission-card {
+  min-width: 0;
   background: #fff;
   border: 1px solid #e9e3d9;
   border-radius: 12px;
@@ -145,6 +162,10 @@
   align-items: flex-start;
   gap: 18px;
   margin-bottom: 20px;
+}
+
+.cs-card-header > div {
+  min-width: 0;
 }
 
 .cs-category {
@@ -160,6 +181,7 @@
   margin: 0 0 7px;
   font-size: 1.2rem;
   color: #29251f;
+  overflow-wrap: anywhere;
 }
 
 .cs-card-header p {
@@ -191,6 +213,11 @@
   color: #9b4035;
 }
 
+.cs-status.draft {
+  background: #eeeae3;
+  color: #62594c;
+}
+
 .cs-photo-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -215,6 +242,10 @@
   border-bottom: 1px solid #eee9e1;
 }
 
+.cs-details-grid > div {
+  min-width: 0;
+}
+
 .cs-details-grid strong {
   display: block;
   color: #302b24;
@@ -231,6 +262,7 @@
   color: #6e675e;
   line-height: 1.7;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .cs-review-note {
@@ -277,10 +309,12 @@
   font: inherit;
   font-weight: 400;
   outline: none;
+  color: #29251f;
 }
 
 .cs-review-actions textarea:focus {
   border-color: #b99a62;
+  box-shadow: 0 0 0 2px rgb(185 154 98 / 15%);
 }
 
 .cs-action-buttons {
@@ -297,7 +331,7 @@
   border-color: #d9aaa3 !important;
 }
 
-.cs-reject-button:hover {
+.cs-reject-button:hover:not(:disabled) {
   background: #fff1ee;
 }
 
@@ -307,7 +341,7 @@
   border-color: #29251f !important;
 }
 
-.cs-approve-button:hover {
+.cs-approve-button:hover:not(:disabled) {
   background: #b99a62;
   border-color: #b99a62 !important;
 }
@@ -325,17 +359,25 @@
   color: #776d5e;
   font-size: 0.86rem;
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
 .cs-demo-notice strong {
   color: #443c30;
 }
 
-@media (max-width: 700px) {
-  .cs-stat-grid {
-    grid-template-columns: 1fr;
-  }
+.curator-submissions button:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
 
+@media (max-width: 900px) {
+  .cs-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
   .cs-card-header {
     flex-direction: column;
   }
@@ -358,5 +400,35 @@
 
   .cs-action-buttons button {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .cs-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cs-submission-card {
+    padding: 17px;
+  }
+
+  .cs-toolbar {
+    align-items: flex-start;
+  }
+
+  .cs-filter-buttons {
+    width: 100%;
+  }
+
+  .cs-filter-buttons button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-refresh-button,
+  .cs-filter-buttons button,
+  .cs-action-buttons button {
+    transition: none;
   }
 }

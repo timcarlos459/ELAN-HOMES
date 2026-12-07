@@ -1,5 +1,6 @@
 .pa-enquiries {
   width: 100%;
+  min-width: 0;
   color: #292722;
 }
 
@@ -7,6 +8,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 16px;
   margin-bottom: 25px;
 }
 
@@ -38,6 +40,7 @@
 }
 
 .pa-enquiry-stat {
+  min-width: 0;
   padding: 19px;
   background: #fff;
   border: 1px solid #e9e5dc;
@@ -79,6 +82,7 @@
   border-radius: 7px;
   font: inherit;
   font-size: 13px;
+  box-sizing: border-box;
 }
 
 .pa-enquiries-toolbar input:focus,
@@ -89,6 +93,14 @@
   outline: none;
   border-color: #b99a62;
   box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.12);
+}
+
+.pa-enquiries button:focus-visible,
+.pa-enquiries input:focus-visible,
+.pa-enquiries select:focus-visible,
+.pa-enquiries textarea:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.55);
+  outline-offset: 2px;
 }
 
 .pa-enquiries-feedback {
@@ -103,9 +115,11 @@
   border: 1px solid #e9dcc1;
   border-radius: 7px;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .pa-enquiries-feedback button {
+  flex-shrink: 0;
   padding: 5px 9px;
   color: #554629;
   background: transparent;
@@ -117,6 +131,7 @@
 .pa-enquiries-list {
   display: grid;
   gap: 15px;
+  min-width: 0;
 }
 
 .pa-enquiries-empty {
@@ -136,9 +151,11 @@
   margin: 0;
   color: #77736b;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .pa-enquiry-card {
+  min-width: 0;
   padding: 20px;
   background: #fff;
   border: 1px solid #e8e4dc;
@@ -157,23 +174,27 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.7px;
+  overflow-wrap: anywhere;
 }
 
 .pa-enquiry-card-top h3 {
   margin: 7px 0 4px;
   font-size: 18px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .pa-enquiry-listing {
   margin: 0 0 4px;
   font-size: 14px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .pa-enquiry-location {
   color: #817c72;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .pa-enquiry-card-badges {
@@ -242,6 +263,10 @@
   border-bottom: 1px solid #efede8;
 }
 
+.pa-enquiry-summary > div {
+  min-width: 0;
+}
+
 .pa-enquiry-summary strong {
   display: block;
   margin-top: 5px;
@@ -286,6 +311,7 @@
 }
 
 .pa-enquiry-detail-section {
+  min-width: 0;
   padding: 16px;
   background: #faf9f6;
   border: 1px solid #eeebe4;
@@ -312,7 +338,7 @@
 
 .pa-enquiry-assignment-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 10px;
   margin-top: 12px;
 }
@@ -326,6 +352,7 @@
   display: block;
   margin: 10px 0;
   resize: vertical;
+  line-height: 1.5;
 }
 
 .pa-enquiry-save-note {
@@ -340,6 +367,7 @@
 }
 
 .pa-enquiry-history-item {
+  min-width: 0;
   padding: 12px;
   background: #fff;
   border: 1px solid #ece8df;
@@ -351,6 +379,7 @@
   color: #4f4b43;
   font-size: 13px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .pa-enquiry-history-item strong {
@@ -438,5 +467,24 @@
 
   .pa-enquiry-assignment-fields button {
     grid-column: auto;
+  }
+
+  .pa-enquiry-card-actions {
+    justify-content: stretch;
+  }
+
+  .pa-enquiry-expand-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-enquiries *,
+  .pa-enquiries *::before,
+  .pa-enquiries *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

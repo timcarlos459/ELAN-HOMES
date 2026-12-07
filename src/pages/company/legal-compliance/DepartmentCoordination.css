@@ -612,3 +612,93 @@
     text-align: left;
   }
 }
+/* Layout and overflow protection */
+.dc-page,
+.dc-page * {
+  box-sizing: border-box;
+}
+
+.dc-page {
+  min-width: 0;
+}
+
+.dc-heading > div,
+.dc-workflow,
+.dc-table-card,
+.dc-modal,
+.dc-form-grid,
+.dc-detail-grid {
+  min-width: 0;
+}
+
+.dc-notice,
+.dc-workflow-grid p,
+.dc-table td,
+.dc-detail-full p,
+.dc-history-item strong {
+  overflow-wrap: anywhere;
+}
+
+.dc-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+
+/* Feedback and disabled controls */
+.dc-page button:disabled,
+.dc-page input:disabled,
+.dc-page select:disabled,
+.dc-page textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Keyboard accessibility */
+.dc-page button:focus-visible,
+.dc-page input:focus-visible,
+.dc-page select:focus-visible,
+.dc-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* Modal scrolling */
+.dc-overlay {
+  overscroll-behavior: contain;
+}
+
+.dc-modal {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Mobile refinements */
+@media (max-width: 650px) {
+  .dc-heading {
+    align-items: stretch;
+  }
+
+  .dc-heading .dc-primary-btn {
+    width: 100%;
+  }
+
+  .dc-modal {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .dc-department-option {
+    min-width: 0;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .dc-page *,
+  .dc-page *::before,
+  .dc-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

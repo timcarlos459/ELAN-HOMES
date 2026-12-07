@@ -7,7 +7,7 @@ import {
 } from "../finance/financeBudgetStore";
 
 import {
-  readWeeklyReports,
+  readWeeklyReportsStrict,
   saveWeeklyReports,
   subscribeToWeeklyReportUpdates,
 } from "../finance/financeWeeklyReportsStore";
@@ -28,22 +28,29 @@ const EXPENSE_CATEGORIES = [
   "Other",
 ];
 
-const createExpense = () => ({
-  id: crypto.randomUUID(),
-  purpose: "",
-  category: "Advertising",
-  date: new Date().toISOString().slice(0, 10),
-  amount: "",
-  receiptName: "",
-});
-
-const createInitialExpense = () => ({
-  id: "initial-expense",
+const emptyExpense = {
+  id: "",
   purpose: "",
   category: "Advertising",
   date: "",
   amount: "",
   receiptName: "",
+};
+
+const createId = () => {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `marketing-expense-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+};
+
+const createExpense = () => ({
+  ...emptyExpense,
+  id: createId(),
+  date: new Date().toISOString().slice(0, 10),
 });
 
 const formatMoney = (amount) =>
@@ -55,59 +62,135 @@ const getBudgetAllocation = (budget) =>
 const getBudgetSpent = (budget) =>
   Number(budget?.spent ?? budget?.totalSpent ?? budget?.expenditure ?? 0);
 
-export default function WeeklyExpenditure() {
-  const [budgets, setBudgets] = useState(() => readDepartmentBudgets([]));
+const safeReadBudgets = () => {
+  try {
+    const result = readDepartmentBudgets([]);
 
-  const [reports, setReports] = useState(() => readWeeklyReports([]));
+    return {
+      data: Array.isArray(result) ? result : [],
+      error: !Array.isArray(result),
+    };
+  } catch {
+    return { data: [], error: true };
+  }
+};
+
+const safeReadReports = () => {
+  try {
+    const result = readWeeklyReportsStrict();
+
+    if (!Array.isArray(result)) {
+      throw new Error("Weekly report records are not in a valid format.");
+    }
+
+    return { data: result, error: false };
+  } catch {
+    return { data: [], error: true };
+  }
+};
+
+const formatDateTime = (value) => {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return date.toLocaleString("en-KE");
+};
+
+export default function WeeklyExpenditure() {
+  const [initialBudgets] = useState(() => safeReadBudgets());
+  const [initialReports] = useState(() => safeReadReports());
+
+  const [budgets, setBudgets] = useState(initialBudgets.data);
+  const [reports, setReports] = useState(initialReports.data);
+
+  const [budgetError, setBudgetError] = useState(initialBudgets.error);
+  const [reportError, setReportError] = useState(initialReports.error);
 
   const [weekStart, setWeekStart] = useState("");
   const [weekEnd, setWeekEnd] = useState("");
-  const [expenses, setExpenses] = useState([createInitialExpense()]);
+  const [expenses, setExpenses] = useState([emptyExpense]);
   const [submittedBy, setSubmittedBy] = useState("");
+
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
+    let unsubscribeFinance;
+    let unsubscribeReports;
+
     const refreshBudgets = () => {
-      setBudgets(readDepartmentBudgets([]));
+      const result = safeReadBudgets();
+
+      setBudgets(result.data);
+      setBudgetError(result.error);
     };
 
     const refreshReports = () => {
-      setReports(readWeeklyReports([]));
+      const result = safeReadReports();
+
+      setReports(result.data);
+      setReportError(result.error);
     };
 
-    const unsubscribeFinance = subscribeToFinanceUpdates(refreshBudgets);
+    try {
+      unsubscribeFinance = subscribeToFinanceUpdates(refreshBudgets);
+    } catch {
+      Promise.resolve().then(() => setBudgetError(true));
+    }
 
-    const unsubscribeReports = subscribeToWeeklyReportUpdates(refreshReports);
+    try {
+      unsubscribeReports = subscribeToWeeklyReportUpdates(refreshReports);
+    } catch {
+      Promise.resolve().then(() => setReportError(true));
+    }
 
     return () => {
-      unsubscribeFinance();
-      unsubscribeReports();
+      if (typeof unsubscribeFinance === "function") {
+        unsubscribeFinance();
+      }
+
+      if (typeof unsubscribeReports === "function") {
+        unsubscribeReports();
+      }
     };
   }, []);
 
   const departmentBudget = budgets.find(
     (budget) =>
-      budget.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
+      budget?.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
   );
 
-  const allocatedBudget = getBudgetAllocation(departmentBudget);
-  const budgetSpent = getBudgetSpent(departmentBudget);
+  const rawAllocation = getBudgetAllocation(departmentBudget);
+  const rawSpent = getBudgetSpent(departmentBudget);
+
+  const allocatedBudget =
+    Number.isFinite(rawAllocation) && rawAllocation >= 0 ? rawAllocation : 0;
+
+  const budgetSpent = Number.isFinite(rawSpent) && rawSpent >= 0 ? rawSpent : 0;
+
   const remainingBudget = Math.max(allocatedBudget - budgetSpent, 0);
 
   const departmentReports = reports
     .filter(
       (report) =>
-        report.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
+        report?.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase(),
     )
     .slice()
     .sort(
-      (a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0),
+      (a, b) =>
+        new Date(b.submittedAt || 0).getTime() -
+        new Date(a.submittedAt || 0).getTime(),
     );
 
-  const totalWeeklyExpenses = expenses.reduce(
-    (total, expense) => total + (Number(expense.amount) || 0),
-    0,
-  );
+  const totalWeeklyExpenses = expenses.reduce((total, expense) => {
+    const amount = Number(expense.amount);
+    return total + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
 
   const updateExpense = (id, field, value) => {
     setExpenses((previous) =>
@@ -115,72 +198,135 @@ export default function WeeklyExpenditure() {
         expense.id === id ? { ...expense, [field]: value } : expense,
       ),
     );
+
+    setFeedback(null);
   };
 
   const addExpense = () => {
     setExpenses((previous) => [...previous, createExpense()]);
+    setFeedback(null);
   };
 
   const removeExpense = (id) => {
     setExpenses((previous) => {
       const updated = previous.filter((expense) => expense.id !== id);
 
-      return updated.length > 0 ? updated : [createInitialExpense()];
+      return updated.length > 0 ? updated : [{ ...emptyExpense }];
     });
+
+    setFeedback(null);
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    if (isSubmitting) return;
+
+    if (reportError) {
+      setFeedback({
+        type: "error",
+        message:
+          "Weekly report records could not be read. No report has been submitted.",
+      });
+      return;
+    }
+
+    if (budgetError) {
+      setFeedback({
+        type: "error",
+        message:
+          "Finance budget records could not be read. Please refresh the workspace before submitting.",
+      });
+      return;
+    }
+
     if (!weekStart || !weekEnd) {
-      alert("Please select the reporting week.");
+      setFeedback({
+        type: "error",
+        message: "Please select both reporting week dates.",
+      });
       return;
     }
 
-    if (new Date(weekEnd) < new Date(weekStart)) {
-      alert("The week ending date cannot be earlier than the starting date.");
+    if (weekEnd < weekStart) {
+      setFeedback({
+        type: "error",
+        message:
+          "The week ending date cannot be earlier than the starting date.",
+      });
       return;
     }
 
-    const validExpenses = expenses.filter(
-      (expense) =>
-        expense.purpose.trim() && expense.date && Number(expense.amount) > 0,
+    if (submittedBy.trim().length > 120) {
+      setFeedback({
+        type: "error",
+        message: "The submitter name must not exceed 120 characters.",
+      });
+      return;
+    }
+
+    if (expenses.length === 0) {
+      setFeedback({
+        type: "error",
+        message: "Add at least one expense before submitting.",
+      });
+      return;
+    }
+
+    const incompleteExpense = expenses.some(
+      (expense) => !expense.purpose.trim() || !expense.date || !expense.amount,
     );
 
-    if (validExpenses.length === 0) {
-      alert("Please enter at least one complete expense.");
+    if (incompleteExpense) {
+      setFeedback({
+        type: "error",
+        message:
+          "Complete the purpose, date and amount for every expense entry.",
+      });
       return;
     }
 
-    const datesOutsidePeriod = validExpenses.some(
+    const invalidExpense = expenses.some((expense) => {
+      const amount = Number(expense.amount);
+
+      return (
+        !Number.isFinite(amount) ||
+        !Number.isSafeInteger(Math.round(amount * 100)) ||
+        amount <= 0 ||
+        expense.purpose.trim().length > 250 ||
+        expense.receiptName.trim().length > 150 ||
+        !EXPENSE_CATEGORIES.includes(expense.category)
+      );
+    });
+
+    if (invalidExpense) {
+      setFeedback({
+        type: "error",
+        message:
+          "Check the expense amounts, descriptions, categories and receipt references.",
+      });
+      return;
+    }
+
+    const datesOutsidePeriod = expenses.some(
       (expense) => expense.date < weekStart || expense.date > weekEnd,
     );
 
     if (datesOutsidePeriod) {
-      alert("Every expense date must fall within the selected reporting week.");
+      setFeedback({
+        type: "error",
+        message:
+          "Every expense date must fall within the selected reporting period.",
+      });
       return;
     }
 
-    const latestReports = readWeeklyReports([]);
-
-    const alreadySubmitted = latestReports.some(
-      (report) =>
-        report.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase() &&
-        report.weekStart === weekStart &&
-        report.weekEnd === weekEnd,
-    );
-
-    if (alreadySubmitted) {
-      alert("A report for this Marketing reporting period already exists.");
-      return;
-    }
-
-    const expenseRecords = validExpenses.map((expense) => ({
+    const expenseRecords = expenses.map((expense) => ({
       id: expense.id,
       purpose: expense.purpose.trim(),
       category: expense.category,
       date: expense.date,
-      amount: Number(expense.amount),
+      amount: Math.round(Number(expense.amount) * 100) / 100,
       receiptName: expense.receiptName.trim(),
     }));
 
@@ -189,40 +335,98 @@ export default function WeeklyExpenditure() {
       0,
     );
 
-    const newReport = {
-      id: crypto.randomUUID(),
-      department: DEPARTMENT_NAME,
-      status: "Submitted",
-      submittedBy: submittedBy.trim() || "Marketing Department",
-      weekStart,
-      weekEnd,
-      totalSpent,
-      allocatedBudget,
-      remainingBudget: Math.max(allocatedBudget - totalSpent, 0),
-      submittedAt: new Date().toISOString(),
-      expenses: expenseRecords,
-      reviewComment: "",
-      reviewedAt: null,
-      reviewedBy: "",
-    };
+    if (
+      !Number.isFinite(totalSpent) ||
+      !Number.isSafeInteger(Math.round(totalSpent * 100))
+    ) {
+      setFeedback({
+        type: "error",
+        message: "The total expense amount is outside the permitted range.",
+      });
+      return;
+    }
 
     setIsSubmitting(true);
+    setFeedback(null);
 
     try {
-      saveWeeklyReports([...latestReports, newReport]);
+      // Read the latest complete report store before making changes.
+      const latestReports = readWeeklyReportsStrict();
 
-      setReports((previous) => [...previous, newReport]);
+      if (!Array.isArray(latestReports)) {
+        throw new Error("The Finance report store is unavailable.");
+      }
+
+      const alreadySubmitted = latestReports.some(
+        (report) =>
+          report?.department?.toLowerCase() === DEPARTMENT_NAME.toLowerCase() &&
+          report.weekStart === weekStart &&
+          report.weekEnd === weekEnd,
+      );
+
+      if (alreadySubmitted) {
+        throw new Error(
+          "A Marketing report for this exact reporting period already exists.",
+        );
+      }
+
+      const submittedAt = new Date().toISOString();
+
+      const newReport = {
+        id: createId(),
+        department: DEPARTMENT_NAME,
+        status: "Submitted",
+        submittedBy: submittedBy.trim() || "Marketing Department",
+        weekStart,
+        weekEnd,
+        totalSpent,
+        allocatedBudget,
+        remainingBudget: Math.max(allocatedBudget - totalSpent, 0),
+        submittedAt,
+        expenses: expenseRecords,
+        reviewComment: "",
+        reviewedAt: null,
+        reviewedBy: "",
+      };
+
+      const nextReports = [...latestReports, newReport];
+
+      saveWeeklyReports(nextReports);
+
+      // Verify that the shared store contains the submitted report.
+      const savedReports = readWeeklyReportsStrict();
+
+      const savedReport = Array.isArray(savedReports)
+        ? savedReports.find(
+            (report) => String(report.id) === String(newReport.id),
+          )
+        : null;
+
+      if (!savedReport) {
+        throw new Error(
+          "The report could not be verified after saving. Please check the report history.",
+        );
+      }
+
+      setReports(savedReports);
+      setReportError(false);
 
       setWeekStart("");
       setWeekEnd("");
       setSubmittedBy("");
-      setExpenses([createInitialExpense()]);
+      setExpenses([{ ...emptyExpense }]);
 
-      alert("Marketing weekly expenditure report submitted to Finance.");
+      setFeedback({
+        type: "success",
+        message:
+          "Marketing weekly expenditure report submitted successfully to Finance.",
+      });
     } catch (error) {
-      alert(
-        error.message || "The report could not be saved. Please try again.",
-      );
+      setFeedback({
+        type: "error",
+        message:
+          error?.message || "The report could not be saved. Please try again.",
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -250,6 +454,29 @@ export default function WeeklyExpenditure() {
         </p>
       </div>
 
+      {budgetError && (
+        <div className="we-feedback we-error" role="alert">
+          Finance budget information could not be read. Budget figures may be
+          unavailable until the storage issue is resolved.
+        </div>
+      )}
+
+      {reportError && (
+        <div className="we-feedback we-error" role="alert">
+          Weekly report records could not be read. Report submission is disabled
+          to protect existing financial records.
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          className={`we-feedback we-${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
+          {feedback.message}
+        </div>
+      )}
+
       <div className="we-stats">
         <article>
           <span>Approved Allocation</span>
@@ -272,10 +499,10 @@ export default function WeeklyExpenditure() {
         </article>
       </div>
 
-      {!departmentBudget && (
+      {!departmentBudget && !budgetError && (
         <div className="we-warning">
           No approved Marketing allocation was found in the Finance budget
-          records. You can still record actual expenses, but Finance must
+          records. Actual expenses can still be recorded, but Finance must
           provide the approved allocation.
         </div>
       )}
@@ -292,8 +519,12 @@ export default function WeeklyExpenditure() {
             <input
               type="date"
               value={weekStart}
-              onChange={(event) => setWeekStart(event.target.value)}
+              onChange={(event) => {
+                setWeekStart(event.target.value);
+                setFeedback(null);
+              }}
               required
+              disabled={isSubmitting || reportError}
             />
           </label>
 
@@ -303,8 +534,12 @@ export default function WeeklyExpenditure() {
               type="date"
               value={weekEnd}
               min={weekStart || undefined}
-              onChange={(event) => setWeekEnd(event.target.value)}
+              onChange={(event) => {
+                setWeekEnd(event.target.value);
+                setFeedback(null);
+              }}
               required
+              disabled={isSubmitting || reportError}
             />
           </label>
 
@@ -313,8 +548,13 @@ export default function WeeklyExpenditure() {
             <input
               type="text"
               value={submittedBy}
-              onChange={(event) => setSubmittedBy(event.target.value)}
+              onChange={(event) => {
+                setSubmittedBy(event.target.value);
+                setFeedback(null);
+              }}
               placeholder="Enter employee name or department representative"
+              maxLength={120}
+              disabled={isSubmitting || reportError}
             />
           </label>
         </div>
@@ -325,18 +565,27 @@ export default function WeeklyExpenditure() {
             <h3>Marketing Expenses</h3>
           </div>
 
-          <button type="button" className="we-add-button" onClick={addExpense}>
+          <button
+            type="button"
+            className="we-add-button"
+            onClick={addExpense}
+            disabled={isSubmitting || reportError}
+          >
             + ADD EXPENSE
           </button>
         </div>
 
         <div className="we-expense-list">
           {expenses.map((expense, index) => (
-            <article className="we-expense-card" key={expense.id}>
+            <article className="we-expense-card" key={expense.id || index}>
               <div className="we-expense-top">
                 <strong>Expense {index + 1}</strong>
 
-                <button type="button" onClick={() => removeExpense(expense.id)}>
+                <button
+                  type="button"
+                  onClick={() => removeExpense(expense.id)}
+                  disabled={isSubmitting || reportError}
+                >
                   REMOVE
                 </button>
               </div>
@@ -351,6 +600,8 @@ export default function WeeklyExpenditure() {
                       updateExpense(expense.id, "purpose", event.target.value)
                     }
                     placeholder="Describe the expense"
+                    maxLength={250}
+                    disabled={isSubmitting || reportError}
                   />
                 </label>
 
@@ -361,9 +612,12 @@ export default function WeeklyExpenditure() {
                     onChange={(event) =>
                       updateExpense(expense.id, "category", event.target.value)
                     }
+                    disabled={isSubmitting || reportError}
                   >
                     {EXPENSE_CATEGORIES.map((category) => (
-                      <option key={category}>{category}</option>
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -378,6 +632,7 @@ export default function WeeklyExpenditure() {
                     onChange={(event) =>
                       updateExpense(expense.id, "date", event.target.value)
                     }
+                    disabled={isSubmitting || reportError}
                   />
                 </label>
 
@@ -392,6 +647,7 @@ export default function WeeklyExpenditure() {
                       updateExpense(expense.id, "amount", event.target.value)
                     }
                     placeholder="Enter amount"
+                    disabled={isSubmitting || reportError}
                   />
                 </label>
 
@@ -408,6 +664,8 @@ export default function WeeklyExpenditure() {
                       )
                     }
                     placeholder="Enter receipt number or file reference"
+                    maxLength={150}
+                    disabled={isSubmitting || reportError}
                   />
                 </label>
               </div>
@@ -424,7 +682,7 @@ export default function WeeklyExpenditure() {
           <button
             type="submit"
             className="we-submit-button"
-            disabled={isSubmitting}
+            disabled={isSubmitting || reportError}
           >
             {isSubmitting ? "SUBMITTING..." : "SUBMIT WEEKLY REPORT TO FINANCE"}
           </button>
@@ -448,9 +706,11 @@ export default function WeeklyExpenditure() {
                 <div className="we-report-top">
                   <div>
                     <span className="we-report-department">MARKETING</span>
+
                     <h3>
                       {report.weekStart} — {report.weekEnd}
                     </h3>
+
                     <p>
                       Submitted by:{" "}
                       {report.submittedBy || "Marketing Department"}
@@ -492,8 +752,11 @@ export default function WeeklyExpenditure() {
                   <strong>Expense Breakdown</strong>
 
                   {Array.isArray(report.expenses) &&
-                    report.expenses.map((expense) => (
-                      <div className="we-breakdown-row" key={expense.id}>
+                    report.expenses.map((expense, index) => (
+                      <div
+                        className="we-breakdown-row"
+                        key={expense.id || index}
+                      >
                         <span>
                           {expense.purpose} <small>({expense.category})</small>
                         </span>
@@ -515,22 +778,13 @@ export default function WeeklyExpenditure() {
                 )}
 
                 <p className="we-submitted-date">
-                  Submitted:{" "}
-                  {report.submittedAt
-                    ? new Date(report.submittedAt).toLocaleString("en-KE")
-                    : "Date unavailable"}
+                  Submitted: {formatDateTime(report.submittedAt)}
                 </p>
               </article>
             ))}
           </div>
         )}
       </section>
-
-      <p className="we-demo-note">
-        This frontend currently stores reports in browser storage. Finance can
-        access the same shared reports in this browser. Secure cross-device
-        submission and receipt uploads will be implemented with the backend.
-      </p>
     </div>
   );
 }

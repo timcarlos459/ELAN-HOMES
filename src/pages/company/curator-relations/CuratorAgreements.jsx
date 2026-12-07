@@ -1,13 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./CuratorAgreements.css";
 
 const CURATORS_KEY = "elanCurators";
 const AGREEMENTS_KEY = "elanCuratorAgreements";
 
+const emptyForm = {
+  curatorId: "",
+  agreementType: "Curator Service Agreement",
+  title: "",
+  reference: "",
+  startDate: "",
+  endDate: "",
+  renewalDate: "",
+  status: "Draft",
+  signedDate: "",
+  signedBy: "",
+  notes: "",
+};
+
 const readStorage = (key, fallback = []) => {
   try {
-    const saved = localStorage.getItem(key);
-    const parsed = saved ? JSON.parse(saved) : fallback;
+    if (typeof window === "undefined") return fallback;
+
+    const saved = window.localStorage.getItem(key);
+    if (!saved) return fallback;
+
+    const parsed = JSON.parse(saved);
     return Array.isArray(parsed) ? parsed : fallback;
   } catch {
     return fallback;
@@ -15,8 +33,19 @@ const readStorage = (key, fallback = []) => {
 };
 
 const saveAgreements = (records) => {
-  localStorage.setItem(AGREEMENTS_KEY, JSON.stringify(records));
-  window.dispatchEvent(new Event("elanCuratorAgreementsUpdated"));
+  try {
+    if (typeof window === "undefined") {
+      throw new Error("Storage is unavailable.");
+    }
+
+    window.localStorage.setItem(AGREEMENTS_KEY, JSON.stringify(records));
+
+    window.dispatchEvent(new Event("elanCuratorAgreementsUpdated"));
+
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const getCuratorName = (curator) =>
@@ -31,21 +60,62 @@ const getStatusClass = (status) =>
     .replace(/\s+/g, "-");
 
 const formatDate = (value) => {
-  if (!value) return "Not set";
+  if (!value || !isValidDate(value)) return "Not set";
 
-  const date = new Date(`${value}T00:00:00`);
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
 
-  return Number.isNaN(date.getTime())
-    ? "Not set"
-    : date.toLocaleDateString("en-KE", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
+  return date.toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const isValidDate = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+};
+
+const getDaysRemaining = (dateValue) => {
+  if (!isValidDate(dateValue)) return null;
+
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const end = Date.UTC(year, month - 1, day);
+  const today = new Date();
+
+  const todayUTC = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+
+  return Math.ceil((end - todayUTC) / 86400000);
+};
+
+const createRecordId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  throw new Error(
+    "A secure ID generator is unavailable. Please use a supported browser.",
+  );
 };
 
 function CuratorAgreements() {
   const [curators, setCurators] = useState(() => readStorage(CURATORS_KEY));
+
   const [agreements, setAgreements] = useState(() =>
     readStorage(AGREEMENTS_KEY),
   );
@@ -55,27 +125,18 @@ function CuratorAgreements() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [feedback, setFeedback] = useState("");
-
-  const emptyForm = {
-    curatorId: "",
-    agreementType: "Curator Service Agreement",
-    title: "",
-    reference: "",
-    startDate: "",
-    endDate: "",
-    renewalDate: "",
-    status: "Draft",
-    signedDate: "",
-    signedBy: "",
-    notes: "",
-  };
-
   const [formData, setFormData] = useState(emptyForm);
 
-  useEffect(() => {
-    const refreshCurators = () => setCurators(readStorage(CURATORS_KEY));
+  const closeButtonRef = useRef(null);
 
-    const refreshAgreements = () => setAgreements(readStorage(AGREEMENTS_KEY));
+  useEffect(() => {
+    const refreshCurators = () => {
+      setCurators(readStorage(CURATORS_KEY));
+    };
+
+    const refreshAgreements = () => {
+      setAgreements(readStorage(AGREEMENTS_KEY));
+    };
 
     window.addEventListener("storage", refreshCurators);
     window.addEventListener("elanCuratorsUpdated", refreshCurators);
@@ -92,7 +153,13 @@ function CuratorAgreements() {
   }, []);
 
   const curatorOptions = useMemo(
-    () => curators.filter((curator) => curator.curatorId),
+    () =>
+      curators.filter(
+        (curator) =>
+          curator.curatorId !== undefined &&
+          curator.curatorId !== null &&
+          String(curator.curatorId).trim() !== "",
+      ),
     [curators],
   );
 
@@ -100,7 +167,7 @@ function CuratorAgreements() {
     () =>
       agreements.map((agreement) => {
         const curator = curators.find(
-          (item) => item.curatorId === agreement.curatorId,
+          (item) => String(item.curatorId) === String(agreement.curatorId),
         );
 
         return {
@@ -113,30 +180,32 @@ function CuratorAgreements() {
     [agreements, curators],
   );
 
-  const filteredAgreements = enrichedAgreements.filter((agreement) => {
-    const query = search.trim().toLowerCase();
+  const filteredAgreements = useMemo(() => {
+    return enrichedAgreements.filter((agreement) => {
+      const query = search.trim().toLowerCase();
 
-    const matchesSearch =
-      !query ||
-      [
-        agreement.curatorName,
-        agreement.curatorId,
-        agreement.title,
-        agreement.reference,
-        agreement.agreementType,
-      ].some((value) =>
-        String(value || "")
-          .toLowerCase()
-          .includes(query),
-      );
+      const matchesSearch =
+        !query ||
+        [
+          agreement.curatorName,
+          agreement.curatorId,
+          agreement.title,
+          agreement.reference,
+          agreement.agreementType,
+        ].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(query),
+        );
 
-    const matchesFilter =
-      filter === "all" ||
-      String(agreement.status || "Draft").toLowerCase() ===
-        filter.toLowerCase();
+      const matchesFilter =
+        filter === "all" ||
+        String(agreement.status || "Draft").toLowerCase() ===
+          filter.toLowerCase();
 
-    return matchesSearch && matchesFilter;
-  });
+      return matchesSearch && matchesFilter;
+    });
+  }, [enrichedAgreements, search, filter]);
 
   const activeCount = agreements.filter(
     (item) => item.status === "Active",
@@ -147,16 +216,36 @@ function CuratorAgreements() {
   ).length;
 
   const expiringCount = agreements.filter((item) => {
-    if (!item.endDate || item.status !== "Active") return false;
+    if (item.status !== "Active") return false;
 
-    const daysRemaining = Math.ceil(
-      (new Date(`${item.endDate}T00:00:00`).getTime() -
-        new Date().setHours(0, 0, 0, 0)) /
-        86400000,
-    );
+    const daysRemaining = getDaysRemaining(item.endDate);
 
-    return daysRemaining >= 0 && daysRemaining <= 60;
+    return daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 60;
   }).length;
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setFormData(emptyForm);
+    setFeedback("");
+  };
+
+  useEffect(() => {
+    if (!showForm) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeForm();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    closeButtonRef.current?.focus();
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showForm]);
 
   const openNewForm = () => {
     setEditingId(null);
@@ -167,27 +256,48 @@ function CuratorAgreements() {
 
   const openEditForm = (agreement) => {
     setEditingId(agreement.id);
+
     setFormData({
       ...emptyForm,
       ...agreement,
+      curatorId: String(agreement.curatorId || ""),
     });
+
     setFeedback("");
     setShowForm(true);
   };
 
-  const closeForm = () => {
-    setShowForm(false);
-    setEditingId(null);
-    setFormData(emptyForm);
-    setFeedback("");
+  const handleFieldChange = (field, value) => {
+    setFormData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-
+  const validateForm = () => {
     if (!formData.curatorId || !formData.title.trim()) {
-      setFeedback("Select a curator and enter an agreement title.");
-      return;
+      return "Select a curator and enter an agreement title.";
+    }
+
+    const curatorExists = curatorOptions.some(
+      (curator) => String(curator.curatorId) === String(formData.curatorId),
+    );
+
+    if (!curatorExists) {
+      return "The selected curator is no longer available. Refresh the curator record and try again.";
+    }
+
+    const dateFields = [
+      ["Start date", formData.startDate],
+      ["End date", formData.endDate],
+      ["Renewal date", formData.renewalDate],
+      ["Signature date", formData.signedDate],
+    ];
+
+    for (const [label, value] of dateFields) {
+      if (value && !isValidDate(value)) {
+        return `${label} is invalid. Please select a valid date.`;
+      }
     }
 
     if (
@@ -195,8 +305,7 @@ function CuratorAgreements() {
       formData.endDate &&
       formData.endDate < formData.startDate
     ) {
-      setFeedback("The end date cannot be earlier than the start date.");
-      return;
+      return "The end date cannot be earlier than the start date.";
     }
 
     if (
@@ -204,25 +313,55 @@ function CuratorAgreements() {
       formData.endDate &&
       formData.renewalDate < formData.endDate
     ) {
-      setFeedback("The renewal date cannot be earlier than the end date.");
-      return;
+      return "The renewal date cannot be earlier than the end date.";
     }
 
     if (
       formData.status === "Active" &&
       (!formData.signedDate || !formData.signedBy.trim())
     ) {
+      return "Record the signature date and authorised signatory before marking an agreement Active.";
+    }
+
+    if (
+      formData.status === "Active" &&
+      formData.startDate &&
+      formData.signedDate < formData.startDate
+    ) {
+      return "The signature date cannot be earlier than the agreement start date.";
+    }
+
+    return "";
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    setFeedback("");
+
+    const validationError = validateForm();
+
+    if (validationError) {
+      setFeedback(validationError);
+      return;
+    }
+
+    const savedAgreements = readStorage(AGREEMENTS_KEY);
+
+    if (
+      editingId &&
+      !savedAgreements.some((agreement) => agreement.id === editingId)
+    ) {
       setFeedback(
-        "Record the signature date and authorised signatory before marking an agreement Active.",
+        "This agreement could not be found. Refresh the register before editing.",
       );
       return;
     }
 
-    const curator = curators.find(
-      (item) => item.curatorId === formData.curatorId,
+    const curator = curatorOptions.find(
+      (item) => String(item.curatorId) === String(formData.curatorId),
     );
 
-    const savedAgreements = readStorage(AGREEMENTS_KEY);
+    const now = new Date().toISOString();
 
     const agreementData = {
       ...formData,
@@ -231,35 +370,54 @@ function CuratorAgreements() {
       signedBy: formData.signedBy.trim(),
       notes: formData.notes.trim(),
       curatorName: curator ? getCuratorName(curator) : "",
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     };
 
     let updatedAgreements;
 
-    if (editingId) {
-      updatedAgreements = savedAgreements.map((agreement) =>
-        agreement.id === editingId
-          ? { ...agreement, ...agreementData }
-          : agreement,
-      );
-    } else {
-      updatedAgreements = [
-        {
+    try {
+      if (editingId) {
+        updatedAgreements = savedAgreements.map((agreement) =>
+          agreement.id === editingId
+            ? {
+                ...agreement,
+                ...agreementData,
+                id: agreement.id,
+              }
+            : agreement,
+        );
+      } else {
+        const newAgreement = {
           ...agreementData,
-          id: crypto.randomUUID(),
-          createdAt: new Date().toISOString(),
-        },
-        ...savedAgreements,
-      ];
+          id: createRecordId(),
+          createdAt: now,
+        };
+
+        updatedAgreements = [newAgreement, ...savedAgreements];
+      }
+    } catch (error) {
+      setFeedback(error.message || "Unable to prepare this agreement.");
+      return;
     }
 
-    saveAgreements(updatedAgreements);
+    if (!saveAgreements(updatedAgreements)) {
+      setFeedback(
+        "The agreement could not be saved. Check browser storage and try again.",
+      );
+      return;
+    }
+
     setAgreements(updatedAgreements);
     closeForm();
   };
 
   const updateStatus = (agreement, status) => {
-    if (status === "Active" && (!agreement.signedDate || !agreement.signedBy)) {
+    setFeedback("");
+
+    if (
+      status === "Active" &&
+      (!agreement.signedDate || !agreement.signedBy?.trim())
+    ) {
       setFeedback(
         "Edit this agreement and record its signature date and authorised signatory first.",
       );
@@ -267,6 +425,17 @@ function CuratorAgreements() {
     }
 
     const savedAgreements = readStorage(AGREEMENTS_KEY);
+
+    const existingAgreement = savedAgreements.find(
+      (item) => item.id === agreement.id,
+    );
+
+    if (!existingAgreement) {
+      setFeedback(
+        "This agreement could not be found. Refresh the register and try again.",
+      );
+      return;
+    }
 
     const updatedAgreements = savedAgreements.map((item) =>
       item.id === agreement.id
@@ -278,9 +447,14 @@ function CuratorAgreements() {
         : item,
     );
 
-    saveAgreements(updatedAgreements);
+    if (!saveAgreements(updatedAgreements)) {
+      setFeedback(
+        "Unable to update the agreement. Check browser storage and try again.",
+      );
+      return;
+    }
+
     setAgreements(updatedAgreements);
-    setFeedback("");
   };
 
   return (
@@ -368,7 +542,11 @@ function CuratorAgreements() {
           </select>
         </div>
 
-        {feedback && <p className="cag-feedback">{feedback}</p>}
+        {feedback && (
+          <p className="cag-feedback" role="alert">
+            {feedback}
+          </p>
+        )}
 
         {filteredAgreements.length === 0 ? (
           <div className="cag-empty">
@@ -417,7 +595,7 @@ function CuratorAgreements() {
                           agreement.status,
                         )}`}
                       >
-                        {agreement.status}
+                        {agreement.status || "Draft"}
                       </span>
                     </td>
 
@@ -471,15 +649,33 @@ function CuratorAgreements() {
       </section>
 
       {showForm && (
-        <div className="cag-modal-overlay">
-          <form className="cag-form-modal" onSubmit={handleSubmit}>
+        <div
+          className="cag-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeForm();
+            }
+          }}
+        >
+          <form
+            className="cag-form-modal"
+            onSubmit={handleSubmit}
+            aria-labelledby="cag-form-title"
+          >
             <div className="cag-modal-heading">
               <div>
                 <span>CURATOR RELATIONS</span>
-                <h2>{editingId ? "Edit Agreement" : "Add Agreement"}</h2>
+                <h2 id="cag-form-title">
+                  {editingId ? "Edit Agreement" : "Add Agreement"}
+                </h2>
               </div>
 
-              <button type="button" onClick={closeForm}>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={closeForm}
+                aria-label="Close agreement form"
+              >
                 ×
               </button>
             </div>
@@ -496,18 +692,16 @@ function CuratorAgreements() {
                     <select
                       value={formData.curatorId}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          curatorId: event.target.value,
-                        }))
+                        handleFieldChange("curatorId", event.target.value)
                       }
                       required
                     >
                       <option value="">Select curator</option>
+
                       {curatorOptions.map((curator) => (
                         <option
                           key={curator.curatorId}
-                          value={curator.curatorId}
+                          value={String(curator.curatorId)}
                         >
                           {getCuratorName(curator)} — {curator.curatorId}
                         </option>
@@ -520,10 +714,7 @@ function CuratorAgreements() {
                     <select
                       value={formData.agreementType}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          agreementType: event.target.value,
-                        }))
+                        handleFieldChange("agreementType", event.target.value)
                       }
                     >
                       <option>Curator Service Agreement</option>
@@ -539,10 +730,7 @@ function CuratorAgreements() {
                     <input
                       value={formData.title}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          title: event.target.value,
-                        }))
+                        handleFieldChange("title", event.target.value)
                       }
                       placeholder="Enter agreement title"
                       required
@@ -554,10 +742,7 @@ function CuratorAgreements() {
                     <input
                       value={formData.reference}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          reference: event.target.value,
-                        }))
+                        handleFieldChange("reference", event.target.value)
                       }
                       placeholder="Enter reference"
                     />
@@ -568,10 +753,7 @@ function CuratorAgreements() {
                     <select
                       value={formData.status}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          status: event.target.value,
-                        }))
+                        handleFieldChange("status", event.target.value)
                       }
                     >
                       <option>Draft</option>
@@ -588,10 +770,7 @@ function CuratorAgreements() {
                       type="date"
                       value={formData.startDate}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          startDate: event.target.value,
-                        }))
+                        handleFieldChange("startDate", event.target.value)
                       }
                     />
                   </label>
@@ -602,10 +781,7 @@ function CuratorAgreements() {
                       type="date"
                       value={formData.endDate}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          endDate: event.target.value,
-                        }))
+                        handleFieldChange("endDate", event.target.value)
                       }
                     />
                   </label>
@@ -616,10 +792,7 @@ function CuratorAgreements() {
                       type="date"
                       value={formData.renewalDate}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          renewalDate: event.target.value,
-                        }))
+                        handleFieldChange("renewalDate", event.target.value)
                       }
                     />
                   </label>
@@ -630,10 +803,7 @@ function CuratorAgreements() {
                       type="date"
                       value={formData.signedDate}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          signedDate: event.target.value,
-                        }))
+                        handleFieldChange("signedDate", event.target.value)
                       }
                     />
                   </label>
@@ -643,10 +813,7 @@ function CuratorAgreements() {
                     <input
                       value={formData.signedBy}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          signedBy: event.target.value,
-                        }))
+                        handleFieldChange("signedBy", event.target.value)
                       }
                       placeholder="Enter signatory name"
                     />
@@ -658,17 +825,18 @@ function CuratorAgreements() {
                       rows="3"
                       value={formData.notes}
                       onChange={(event) =>
-                        setFormData((previous) => ({
-                          ...previous,
-                          notes: event.target.value,
-                        }))
+                        handleFieldChange("notes", event.target.value)
                       }
                       placeholder="Add agreement notes..."
                     />
                   </label>
                 </div>
 
-                {feedback && <p className="cag-feedback">{feedback}</p>}
+                {feedback && (
+                  <p className="cag-feedback" role="alert">
+                    {feedback}
+                  </p>
+                )}
 
                 <div className="cag-form-actions">
                   <button

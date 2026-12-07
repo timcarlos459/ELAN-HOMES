@@ -11,6 +11,7 @@ const getListingId = (listing) => String(listing.id ?? listing.listingId ?? "");
 
 const getPhotos = (listing) => {
   const photos = listing.images || listing.photos || listing.gallery || [];
+
   const imageList = Array.isArray(photos) ? photos : [];
 
   const formattedPhotos = imageList
@@ -75,7 +76,8 @@ const isDemo = (listing) =>
 function LandManagement() {
   const [records, setRecords] = useState(() => {
     try {
-      return readLand();
+      const result = readLand();
+      return Array.isArray(result) ? result : [];
     } catch {
       return [];
     }
@@ -87,18 +89,28 @@ function LandManagement() {
   const [processingId, setProcessingId] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
 
-  // CURATOR ASSIGNMENT STATE
   const [editingCuratorId, setEditingCuratorId] = useState(null);
+
   const [curatorForm, setCuratorForm] = useState({
     curatorName: "",
     curatorId: "",
     assigned: false,
   });
 
+  // LOAD LAND RECORDS
   const loadLand = () => {
+    setLoading(true);
+
     try {
       setLoadError("");
-      setRecords(readLand());
+
+      const result = readLand();
+
+      if (!Array.isArray(result)) {
+        throw new Error("The land inventory has an invalid format.");
+      }
+
+      setRecords(result);
     } catch (error) {
       setLoadError(error.message || "Could not load land listings.");
     } finally {
@@ -106,10 +118,17 @@ function LandManagement() {
     }
   };
 
+  // LISTEN FOR INVENTORY UPDATES
   useEffect(() => {
     const unsubscribe = subscribeToLandUpdates(() => {
       try {
-        setRecords(readLand());
+        const result = readLand();
+
+        if (!Array.isArray(result)) {
+          throw new Error("The land inventory has an invalid format.");
+        }
+
+        setRecords(result);
         setLoadError("");
       } catch (error) {
         setLoadError(error.message || "Could not refresh land listings.");
@@ -119,14 +138,18 @@ function LandManagement() {
     return unsubscribe;
   }, []);
 
-  const manageableLand = records.filter(
-    (listing) => isApproved(listing) || isDemo(listing),
+  // INVENTORY STATISTICS
+  const manageableLand = records;
+
+  const approvedLand = manageableLand.filter(
+    (listing) => isApproved(listing) && !isDemo(listing),
   );
 
-  const approvedLand = manageableLand.filter(isApproved);
-
   const publishedLand = manageableLand.filter(
-    (listing) => listing.publicationStatus === "published",
+    (listing) =>
+      isApproved(listing) &&
+      !isDemo(listing) &&
+      listing.publicationStatus === "published",
   );
 
   const unpublishedLand = manageableLand.filter(
@@ -144,11 +167,17 @@ function LandManagement() {
         ? unpublishedLand
         : manageableLand;
 
+  // PUBLISH OR UNPUBLISH LAND
   const handlePublication = (listing, action) => {
     const id = getListingId(listing);
 
     if (!id) {
       setMessage("This land listing has no valid ID.");
+      return;
+    }
+
+    if (action === "publish" && (!isApproved(listing) || isDemo(listing))) {
+      setMessage("Only approved, non-demo land listings can be published.");
       return;
     }
 
@@ -160,8 +189,11 @@ function LandManagement() {
 
       updateLand(id, {
         publicationStatus: action === "publish" ? "published" : "unpublished",
+
         publishedAt: action === "publish" ? now : listing.publishedAt || null,
+
         publicationUpdatedAt: now,
+
         publicationUpdatedBy: "Property & Accommodation Department",
       });
 
@@ -170,6 +202,8 @@ function LandManagement() {
           ? "Land listing marked as published."
           : "Land listing unpublished successfully.",
       );
+
+      setRecords(readLand());
     } catch (error) {
       setMessage(error.message || "Could not update the land listing.");
     } finally {
@@ -180,6 +214,11 @@ function LandManagement() {
   // OPEN CURATOR EDITING
   const handleEditCurator = (listing) => {
     const id = getListingId(listing);
+
+    if (!id) {
+      setMessage("This land listing has no valid ID.");
+      return;
+    }
 
     setEditingCuratorId(id);
     setMessage("");
@@ -222,10 +261,14 @@ function LandManagement() {
         curatorAssigned: curatorForm.assigned,
 
         curatorUpdatedAt: new Date().toISOString(),
+
         curatorUpdatedBy: "Property & Accommodation Department",
       });
 
+      setRecords(readLand());
+
       setEditingCuratorId(null);
+
       setCuratorForm({
         curatorName: "",
         curatorId: "",
@@ -240,8 +283,10 @@ function LandManagement() {
     }
   };
 
+  // CANCEL CURATOR EDITING
   const handleCancelCuratorEdit = () => {
     setEditingCuratorId(null);
+
     setCuratorForm({
       curatorName: "",
       curatorId: "",
@@ -254,10 +299,12 @@ function LandManagement() {
       <div className="pa-section-heading">
         <div>
           <span className="pa-eyebrow">PROPERTY & ACCOMMODATION</span>
+
           <h2>Land Management</h2>
+
           <p>
-            Manage land in the central company inventory, curator assignments
-            and publication status.
+            Manage occasional land listings in the central company inventory,
+            curator assignments and publication status.
           </p>
         </div>
 
@@ -265,11 +312,13 @@ function LandManagement() {
           type="button"
           className="land-refresh-button"
           onClick={loadLand}
+          disabled={loading}
         >
-          Refresh listings
+          {loading ? "Refreshing..." : "Refresh listings"}
         </button>
       </div>
 
+      {/* LAND STATISTICS */}
       <div className="land-stat-grid">
         <article className="land-stat-card">
           <span>Approved Land</span>
@@ -292,12 +341,14 @@ function LandManagement() {
         </article>
       </div>
 
+      {/* LAND LISTINGS */}
       <div className="land-toolbar">
         <div>
           <h3>Land Listings</h3>
+
           <p>
-            Approved land listings and existing development records from the
-            central land inventory.
+            Review land submissions and manage approved records from the central
+            land inventory.
           </p>
         </div>
 
@@ -328,17 +379,27 @@ function LandManagement() {
         </div>
       </div>
 
-      {message && <div className="land-message">{message}</div>}
-      {loadError && <div className="land-error">{loadError}</div>}
+      {message && (
+        <div className="land-message" role="status">
+          {message}
+        </div>
+      )}
+
+      {loadError && (
+        <div className="land-error" role="alert">
+          {loadError}
+        </div>
+      )}
 
       {loading ? (
         <div className="land-empty-state">Loading land listings...</div>
       ) : visibleLand.length === 0 ? (
         <div className="land-empty-state">
           <h3>No land listings available</h3>
+
           <p>
-            When a curator submits land and ÉLAN HOMES approves it, the listing
-            will appear here for management.
+            Land submissions and existing land records will appear here for
+            review, management and publication.
           </p>
         </div>
       ) : (
@@ -346,8 +407,13 @@ function LandManagement() {
           {visibleLand.map((listing) => {
             const id = getListingId(listing);
             const photos = getPhotos(listing);
+
             const isPublished = listing.publicationStatus === "published";
+
             const demo = isDemo(listing);
+
+            const approved = isApproved(listing);
+
             const isEditingCurator = editingCuratorId === id;
 
             const title =
@@ -357,27 +423,34 @@ function LandManagement() {
               "Untitled land listing";
 
             return (
-              <article className="land-card" key={id}>
+              <article className="land-card" key={id || title}>
                 <div className="land-card-header">
                   <div>
                     <span className="land-category">LAND LISTING</span>
+
                     <h3>{title}</h3>
+
                     <p>{getLocation(listing) || "Location not provided"}</p>
                   </div>
 
                   <span
                     className={`land-status ${
-                      isPublished ? "published" : "unpublished"
+                      isPublished && approved && !demo
+                        ? "published"
+                        : "unpublished"
                     }`}
                   >
-                    {isPublished
-                      ? "Published"
-                      : demo
-                        ? "Demo Record"
-                        : "Not Published"}
+                    {demo
+                      ? "Demo Record"
+                      : !approved
+                        ? `Approval: ${listing.approvalStatus || "Pending"}`
+                        : isPublished
+                          ? "Published"
+                          : "Not Published"}
                   </span>
                 </div>
 
+                {/* LAND PHOTOS */}
                 {photos.length > 0 && (
                   <div className="land-photo-grid">
                     {photos.slice(0, 4).map((photo, index) => (
@@ -385,11 +458,13 @@ function LandManagement() {
                         key={`${id}-photo-${index}`}
                         src={photo}
                         alt={`${title} photo ${index + 1}`}
+                        loading="lazy"
                       />
                     ))}
                   </div>
                 )}
 
+                {/* LAND DETAILS */}
                 <div className="land-details-grid">
                   <div>
                     <span>Asking Price</span>
@@ -417,7 +492,7 @@ function LandManagement() {
 
                   <div>
                     <span>Listing ID</span>
-                    <strong>{id}</strong>
+                    <strong>{id || "Not provided"}</strong>
                   </div>
                 </div>
 
@@ -520,6 +595,7 @@ function LandManagement() {
                           <strong>
                             {listing.curatorName || "Name not provided"}
                           </strong>
+
                           <small>Curator ID: {listing.curatorId}</small>
                         </>
                       ) : (
@@ -531,6 +607,7 @@ function LandManagement() {
                   )}
                 </div>
 
+                {/* LAND INFORMATION */}
                 {(listing.titleDeed ||
                   listing.ownershipDocuments ||
                   listing.accessRoad ||
@@ -538,6 +615,7 @@ function LandManagement() {
                   listing.electricity) && (
                   <div className="land-description">
                     <span>Land Information</span>
+
                     <p>
                       Title deed: {listing.titleDeed || "Not provided"} |
                       Ownership documents:{" "}
@@ -563,6 +641,7 @@ function LandManagement() {
                   </div>
                 )}
 
+                {/* PUBLICATION ACTIONS */}
                 <div className="land-card-actions">
                   {isPublished ? (
                     <button
@@ -579,7 +658,12 @@ function LandManagement() {
                     <button
                       type="button"
                       className="land-publish-button"
-                      disabled={processingId === id}
+                      disabled={processingId === id || !approved || demo}
+                      title={
+                        !approved || demo
+                          ? "Only approved, non-demo listings can be published."
+                          : ""
+                      }
                       onClick={() => handlePublication(listing, "publish")}
                     >
                       {processingId === id
@@ -594,13 +678,14 @@ function LandManagement() {
         </div>
       )}
 
+      {/* FRONTEND PROTOTYPE NOTICE */}
       <div className="land-development-note">
         <strong>Development note:</strong> This workspace reads and updates the
-        central land inventory through landStore.js. Curator assignment and
+        central land inventory through landStore.js. Curator assignments and
         publication status are currently stored in this browser only. Curator
         IDs are manually entered and are not yet verified against the curator
-        account directory. Backend verification and public website publishing
-        will be connected later.
+        account directory. Backend verification, employee permissions and public
+        website publishing will be connected later.
       </div>
     </section>
   );

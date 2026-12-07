@@ -3,33 +3,7 @@ import "./EmployeeExit.css";
 
 const STORAGE_KEY = "elanHREmployeeExits";
 
-const initialRecords = [
-  {
-    id: "EXIT-001",
-    employeeName: "Sample Employee",
-    employeeId: "ELAN-001",
-    department: "Marketing",
-    role: "Marketing Officer",
-    exitType: "Resignation",
-    noticeDate: "2026-11-01",
-    lastWorkingDate: "2026-12-01",
-    reason: "Sample departure record.",
-    status: "In Progress",
-    clearance: {
-      handover: false,
-      companyProperty: false,
-      finance: false,
-      department: false,
-      hrInterview: false,
-    },
-    itRequest: "Not Requested",
-    itRequestDate: "",
-    itReference: "",
-    notes: "",
-    history: [],
-    createdAt: new Date().toISOString(),
-  },
-];
+const DEMO_RECORD_IDS = ["EXIT-001"];
 
 const departments = [
   "Property & Accommodation",
@@ -51,6 +25,9 @@ const clearanceItems = [
   { key: "hrInterview", label: "HR exit interview completed" },
 ];
 
+const exitStatuses = ["In Progress", "Confirmed", "Completed"];
+const itStatuses = ["Not Requested", "Requested"];
+
 const emptyForm = {
   employeeName: "",
   employeeId: "",
@@ -63,35 +40,199 @@ const emptyForm = {
   notes: "",
 };
 
-function readRecords() {
+const createId = () => {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `EXIT-${crypto.randomUUID().toUpperCase()}`;
+  }
+
+  return `EXIT-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 8)
+    .toUpperCase()}`;
+};
+
+const normaliseRecord = (record, index) => ({
+  ...record,
+  id: String(record.id || `EXIT-LEGACY-${index + 1}`),
+  employeeName: String(record.employeeName || ""),
+  employeeId: String(record.employeeId || ""),
+  department: String(record.department || ""),
+  role: String(record.role || ""),
+  exitType: String(record.exitType || "Other"),
+  noticeDate: String(record.noticeDate || ""),
+  lastWorkingDate: String(record.lastWorkingDate || ""),
+  reason: String(record.reason || ""),
+  notes: String(record.notes || ""),
+  status: exitStatuses.includes(record.status) ? record.status : "In Progress",
+  clearance: {
+    handover: Boolean(record.clearance?.handover),
+    companyProperty: Boolean(record.clearance?.companyProperty),
+    finance: Boolean(record.clearance?.finance),
+    department: Boolean(record.clearance?.department),
+    hrInterview: Boolean(record.clearance?.hrInterview),
+  },
+  itRequest: itStatuses.includes(record.itRequest)
+    ? record.itRequest
+    : "Not Requested",
+  itRequestDate: String(record.itRequestDate || ""),
+  itReference: String(record.itReference || ""),
+  history: Array.isArray(record.history)
+    ? record.history.filter(
+        (entry) => entry && typeof entry === "object" && !Array.isArray(entry),
+      )
+    : [],
+  createdAt: String(record.createdAt || ""),
+  updatedAt: String(record.updatedAt || ""),
+});
+
+const readRecords = () => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initialRecords;
-  } catch {
-    return initialRecords;
-  }
-}
 
-function EmployeeExit() {
-  const [records, setRecords] = useState(readRecords);
+    if (saved === null) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Exit records must be an array.");
+    }
+
+    const normalisedRecords = parsed
+      .filter(
+        (record) =>
+          record && typeof record === "object" && !Array.isArray(record),
+      )
+      .map(normaliseRecord);
+
+    const records = normalisedRecords.filter(
+      (record) => !DEMO_RECORD_IDS.includes(record.id),
+    );
+
+    const removedSamples = records.length !== normalisedRecords.length;
+
+    if (removedSamples) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch {
+        return { records, error: true };
+      }
+    }
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const EmployeeExit = () => {
+  const [initialRead] = useState(() => readRecords());
+  const [records, setRecords] = useState(initialRead.records);
+  const [storageError, setStorageError] = useState(initialRead.error);
+
   const [showForm, setShowForm] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm });
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  }, [records]);
+    const refreshRecords = () => {
+      const result = readRecords();
+
+      if (result.error) {
+        setStorageError(true);
+        return;
+      }
+
+      setRecords(result.records);
+      setStorageError(false);
+
+      setSelectedRecord((current) =>
+        current
+          ? result.records.find((record) => record.id === current.id) || null
+          : null,
+      );
+    };
+
+    window.addEventListener("storage", refreshRecords);
+    window.addEventListener("elanHREmployeeExitsUpdated", refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", refreshRecords);
+      window.removeEventListener("elanHREmployeeExitsUpdated", refreshRecords);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm && !selectedRecord) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setSelectedRecord(null);
+        setMessage("");
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedRecord]);
+
+  const showFeedback = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
+  const persistRecords = (updatedRecords) => {
+    if (storageError) {
+      showFeedback(
+        "Records cannot be changed because the saved data could not be read. Resolve the storage issue first.",
+        "error",
+      );
+      return false;
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecords));
+
+      setRecords(updatedRecords);
+      setStorageError(false);
+
+      window.dispatchEvent(new Event("elanHREmployeeExitsUpdated"));
+
+      return true;
+    } catch {
+      showFeedback(
+        "Unable to save the exit record. Check available browser storage and try again.",
+        "error",
+      );
+      return false;
+    }
+  };
 
   const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      const query = search.toLowerCase();
+    const query = search.trim().toLowerCase();
 
-      const matchesSearch =
-        record.employeeName?.toLowerCase().includes(query) ||
-        record.employeeId?.toLowerCase().includes(query) ||
-        record.department?.toLowerCase().includes(query);
+    return records.filter((record) => {
+      const matchesSearch = [
+        record.employeeName,
+        record.employeeId,
+        record.department,
+        record.role,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
 
       const matchesStatus =
         statusFilter === "All" || record.status === statusFilter;
@@ -100,69 +241,142 @@ function EmployeeExit() {
     });
   }, [records, search, statusFilter]);
 
+  const totalRecords = records.length;
+
+  const inProgress = records.filter(
+    (record) => record.status === "In Progress",
+  ).length;
+
+  const confirmed = records.filter(
+    (record) => record.status === "Confirmed",
+  ).length;
+
+  const completed = records.filter(
+    (record) => record.status === "Completed",
+  ).length;
+
   const updateRecord = (id, updates, historyEntry) => {
-    setRecords((previous) =>
-      previous.map((record) =>
-        record.id === id
-          ? {
-              ...record,
-              ...updates,
-              updatedAt: new Date().toISOString(),
-              history: historyEntry
-                ? [
-                    ...(record.history || []),
-                    {
-                      action: historyEntry,
-                      date: new Date().toISOString(),
-                    },
-                  ]
-                : record.history || [],
-            }
-          : record,
-      ),
+    const currentRecord = records.find((record) => record.id === id);
+
+    if (!currentRecord) {
+      showFeedback("The selected exit record could not be found.", "error");
+      return false;
+    }
+
+    if (currentRecord.status === "Completed") {
+      showFeedback(
+        "Completed exit records are read-only and cannot be changed.",
+        "error",
+      );
+      return false;
+    }
+
+    const timestamp = new Date().toISOString();
+
+    const updatedRecord = {
+      ...currentRecord,
+      ...updates,
+      updatedAt: timestamp,
+      history: historyEntry
+        ? [
+            ...currentRecord.history,
+            {
+              action: historyEntry,
+              date: timestamp,
+            },
+          ]
+        : currentRecord.history,
+    };
+
+    const updatedRecords = records.map((record) =>
+      record.id === id ? updatedRecord : record,
     );
 
-    setSelectedRecord((previous) =>
-      previous?.id === id
-        ? {
-            ...previous,
-            ...updates,
-            updatedAt: new Date().toISOString(),
-            history: historyEntry
-              ? [
-                  ...(previous.history || []),
-                  {
-                    action: historyEntry,
-                    date: new Date().toISOString(),
-                  },
-                ]
-              : previous.history || [],
-          }
-        : previous,
-    );
+    if (persistRecords(updatedRecords)) {
+      setSelectedRecord(updatedRecord);
+      return true;
+    }
+
+    return false;
+  };
+
+  const openNewForm = () => {
+    setForm({ ...emptyForm });
+    setShowForm(true);
+    setSelectedRecord(null);
+    showFeedback("");
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setForm({ ...emptyForm });
+    showFeedback("");
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    showFeedback("");
+
+    const cleanForm = {
+      employeeName: form.employeeName.trim(),
+      employeeId: form.employeeId.trim(),
+      department: form.department,
+      role: form.role.trim(),
+      exitType: form.exitType,
+      noticeDate: form.noticeDate,
+      lastWorkingDate: form.lastWorkingDate,
+      reason: form.reason.trim(),
+      notes: form.notes.trim(),
+    };
 
     if (
-      !form.employeeName.trim() ||
-      !form.employeeId.trim() ||
-      !form.department ||
-      !form.lastWorkingDate
+      !cleanForm.employeeName ||
+      !cleanForm.employeeId ||
+      !cleanForm.department ||
+      !cleanForm.lastWorkingDate
     ) {
-      alert("Please complete all required employee exit details.");
+      showFeedback(
+        "Please complete all required employee exit details.",
+        "error",
+      );
       return;
     }
 
-    if (form.noticeDate && form.lastWorkingDate < form.noticeDate) {
-      alert("Last working date cannot be earlier than the notice date.");
+    if (!departments.includes(cleanForm.department)) {
+      showFeedback("Please select a valid department.", "error");
       return;
     }
+
+    if (
+      cleanForm.noticeDate &&
+      cleanForm.lastWorkingDate < cleanForm.noticeDate
+    ) {
+      showFeedback(
+        "Last working date cannot be earlier than the notice date.",
+        "error",
+      );
+      return;
+    }
+
+    const duplicateRecord = records.some(
+      (record) =>
+        record.employeeId.trim().toLowerCase() ===
+          cleanForm.employeeId.toLowerCase() && record.status !== "Completed",
+    );
+
+    if (duplicateRecord) {
+      showFeedback(
+        "An open exit record already exists for this employee. Review that record before creating another.",
+        "error",
+      );
+      return;
+    }
+
+    const timestamp = new Date().toISOString();
 
     const newRecord = {
-      ...form,
-      id: `EXIT-${Date.now()}`,
+      ...cleanForm,
+      id: createId(),
       status: "In Progress",
       clearance: {
         handover: false,
@@ -177,48 +391,61 @@ function EmployeeExit() {
       history: [
         {
           action: "Employee exit record created",
-          date: new Date().toISOString(),
+          date: timestamp,
         },
       ],
-      createdAt: new Date().toISOString(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
     };
 
-    setRecords((previous) => [newRecord, ...previous]);
-    setShowForm(false);
-    setForm(emptyForm);
+    if (persistRecords([newRecord, ...records])) {
+      setShowForm(false);
+      setForm({ ...emptyForm });
+      showFeedback("Employee exit record created successfully.");
+    }
   };
 
   const toggleClearance = (record, key) => {
-    const updatedClearance = {
-      ...record.clearance,
-      [key]: !record.clearance[key],
-    };
+    if (record.status === "Completed") return;
+
+    const clearanceItem = clearanceItems.find((item) => item.key === key);
+
+    if (!clearanceItem) return;
+
+    const updatedValue = !record.clearance?.[key];
 
     updateRecord(
       record.id,
-      { clearance: updatedClearance },
-      `${clearanceItems.find((item) => item.key === key)?.label} ${
-        updatedClearance[key] ? "marked complete" : "reopened"
-      }`,
+      {
+        clearance: {
+          ...record.clearance,
+          [key]: updatedValue,
+        },
+      },
+      `${clearanceItem.label} ${updatedValue ? "marked complete" : "reopened"}`,
     );
   };
 
   const requestITAction = (record) => {
     if (record.status !== "Confirmed") {
-      alert(
-        "Confirm the employee's departure before requesting IT account deactivation.",
+      showFeedback(
+        "Confirm the employee's departure before recording the IT deactivation request.",
+        "error",
       );
       return;
     }
 
     if (record.itRequest !== "Not Requested") {
-      alert("An IT access request has already been recorded.");
+      showFeedback(
+        "An IT access deactivation request has already been recorded.",
+        "error",
+      );
       return;
     }
 
     const reference = `IT-EXIT-${Date.now()}`;
 
-    updateRecord(
+    const success = updateRecord(
       record.id,
       {
         itRequest: "Requested",
@@ -228,17 +455,21 @@ function EmployeeExit() {
       `IT account deactivation request recorded. Reference: ${reference}`,
     );
 
-    alert(
-      "The IT deactivation request has been recorded in this HR workspace. It has not been sent to the Technology & IT department.",
-    );
+    if (success) {
+      showFeedback(
+        "The IT deactivation request has been recorded locally. It has not been sent to Technology & IT.",
+      );
+    }
   };
 
   const confirmDeparture = (record) => {
-    const confirmed = window.confirm(
+    if (record.status !== "In Progress") return;
+
+    const confirmedByUser = window.confirm(
       "Confirm that this employee's departure has been formally approved?",
     );
 
-    if (!confirmed) return;
+    if (!confirmedByUser) return;
 
     updateRecord(
       record.id,
@@ -253,25 +484,34 @@ function EmployeeExit() {
     );
 
     if (!allComplete) {
-      alert("Complete all clearance steps before closing this exit record.");
+      showFeedback(
+        "Complete all clearance steps before closing this exit record.",
+        "error",
+      );
       return;
     }
 
     if (record.status !== "Confirmed") {
-      alert("Confirm the employee's departure before closing the record.");
+      showFeedback(
+        "Confirm the employee's departure before closing the record.",
+        "error",
+      );
       return;
     }
 
-    if (record.itRequest === "Not Requested") {
-      alert("Record the IT access deactivation request before closing.");
+    if (record.itRequest !== "Requested") {
+      showFeedback(
+        "Record the IT access deactivation request before closing.",
+        "error",
+      );
       return;
     }
 
-    const confirmed = window.confirm(
+    const confirmedByUser = window.confirm(
       "Close this HR exit record? Historical employee records must be retained.",
     );
 
-    if (!confirmed) return;
+    if (!confirmedByUser) return;
 
     updateRecord(
       record.id,
@@ -279,17 +519,6 @@ function EmployeeExit() {
       "HR exit and clearance process completed",
     );
   };
-
-  const totalRecords = records.length;
-  const inProgress = records.filter(
-    (record) => record.status === "In Progress",
-  ).length;
-  const confirmed = records.filter(
-    (record) => record.status === "Confirmed",
-  ).length;
-  const completed = records.filter(
-    (record) => record.status === "Completed",
-  ).length;
 
   return (
     <section className="hrex-exit">
@@ -304,15 +533,30 @@ function EmployeeExit() {
         </div>
 
         <button
+          type="button"
           className="hrex-primary-btn"
-          onClick={() => {
-            setForm(emptyForm);
-            setShowForm(true);
-          }}
+          onClick={openNewForm}
+          disabled={storageError}
         >
           + Record Employee Exit
         </button>
       </div>
+
+      {storageError && (
+        <div className="hrex-feedback error" role="alert">
+          Saved employee exit records could not be read correctly. Changes are
+          disabled to protect existing records.
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`hrex-feedback ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </div>
+      )}
 
       <div className="hrex-notice">
         <strong>HR and Technology & IT responsibilities</strong>
@@ -333,14 +577,17 @@ function EmployeeExit() {
           <span>Total Exit Records</span>
           <strong>{totalRecords}</strong>
         </div>
+
         <div className="hrex-stat">
           <span>In Progress</span>
           <strong>{inProgress}</strong>
         </div>
+
         <div className="hrex-stat">
           <span>Confirmed Departures</span>
           <strong>{confirmed}</strong>
         </div>
+
         <div className="hrex-stat">
           <span>Completed</span>
           <strong>{completed}</strong>
@@ -350,19 +597,23 @@ function EmployeeExit() {
       <div className="hrex-toolbar">
         <input
           type="search"
+          aria-label="Search employee exit records"
           placeholder="Search employee, ID or department..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter by exit status"
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
         >
           <option value="All">All Exit Statuses</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Confirmed">Confirmed</option>
-          <option value="Completed">Completed</option>
+          {exitStatuses.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -381,16 +632,20 @@ function EmployeeExit() {
           </thead>
 
           <tbody>
-            {filteredRecords.length ? (
+            {filteredRecords.length > 0 ? (
               filteredRecords.map((record) => (
                 <tr key={record.id}>
                   <td>
-                    <strong>{record.employeeName}</strong>
-                    <small>{record.employeeId}</small>
+                    <strong>
+                      {record.employeeName || "Name not recorded"}
+                    </strong>
+                    <small>{record.employeeId || "ID not recorded"}</small>
                   </td>
-                  <td>{record.department}</td>
+
+                  <td>{record.department || "Not recorded"}</td>
                   <td>{record.exitType}</td>
-                  <td>{record.lastWorkingDate}</td>
+                  <td>{record.lastWorkingDate || "Not recorded"}</td>
+
                   <td>
                     <span
                       className={`hrex-status hrex-${record.itRequest
@@ -400,6 +655,7 @@ function EmployeeExit() {
                       {record.itRequest}
                     </span>
                   </td>
+
                   <td>
                     <span
                       className={`hrex-status hrex-${record.status
@@ -409,10 +665,15 @@ function EmployeeExit() {
                       {record.status}
                     </span>
                   </td>
+
                   <td>
                     <button
+                      type="button"
                       className="hrex-view-btn"
-                      onClick={() => setSelectedRecord(record)}
+                      onClick={() => {
+                        setSelectedRecord(record);
+                        showFeedback("");
+                      }}
                     >
                       Manage
                     </button>
@@ -431,14 +692,31 @@ function EmployeeExit() {
       </div>
 
       {showForm && (
-        <div className="hrex-overlay">
-          <div className="hrex-modal">
+        <div
+          className="hrex-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <div
+            className="hrex-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrex-form-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hrex-modal-head">
               <div>
                 <span className="hrex-eyebrow">EMPLOYEE DEPARTURE</span>
-                <h2>Record Employee Exit</h2>
+                <h2 id="hrex-form-title">Record Employee Exit</h2>
               </div>
-              <button className="hrex-close" onClick={() => setShowForm(false)}>
+
+              <button
+                type="button"
+                className="hrex-close"
+                onClick={closeForm}
+                aria-label="Close employee exit form"
+              >
                 ×
               </button>
             </div>
@@ -450,7 +728,10 @@ function EmployeeExit() {
                   <input
                     value={form.employeeName}
                     onChange={(event) =>
-                      setForm({ ...form, employeeName: event.target.value })
+                      setForm({
+                        ...form,
+                        employeeName: event.target.value,
+                      })
                     }
                     required
                   />
@@ -461,7 +742,10 @@ function EmployeeExit() {
                   <input
                     value={form.employeeId}
                     onChange={(event) =>
-                      setForm({ ...form, employeeId: event.target.value })
+                      setForm({
+                        ...form,
+                        employeeId: event.target.value,
+                      })
                     }
                     required
                   />
@@ -528,6 +812,7 @@ function EmployeeExit() {
                   <input
                     type="date"
                     value={form.lastWorkingDate}
+                    min={form.noticeDate || undefined}
                     onChange={(event) =>
                       setForm({
                         ...form,
@@ -561,15 +846,29 @@ function EmployeeExit() {
                 </label>
               </div>
 
+              {message && (
+                <p
+                  className={`hrex-feedback ${messageType}`}
+                  role={messageType === "error" ? "alert" : "status"}
+                >
+                  {message}
+                </p>
+              )}
+
               <div className="hrex-actions">
                 <button
                   type="button"
                   className="hrex-secondary-btn"
-                  onClick={() => setShowForm(false)}
+                  onClick={closeForm}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="hrex-primary-btn">
+
+                <button
+                  type="submit"
+                  className="hrex-primary-btn"
+                  disabled={storageError}
+                >
                   Save Exit Record
                 </button>
               </div>
@@ -579,43 +878,77 @@ function EmployeeExit() {
       )}
 
       {selectedRecord && (
-        <div className="hrex-overlay">
-          <div className="hrex-modal hrex-detail-modal">
+        <div
+          className="hrex-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedRecord(null);
+              showFeedback("");
+            }
+          }}
+        >
+          <div
+            className="hrex-modal hrex-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrex-detail-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hrex-modal-head">
               <div>
                 <span className="hrex-eyebrow">EXIT MANAGEMENT</span>
-                <h2>{selectedRecord.employeeName}</h2>
+                <h2 id="hrex-detail-title">{selectedRecord.employeeName}</h2>
                 <p>{selectedRecord.employeeId}</p>
               </div>
+
               <button
+                type="button"
                 className="hrex-close"
-                onClick={() => setSelectedRecord(null)}
+                onClick={() => {
+                  setSelectedRecord(null);
+                  showFeedback("");
+                }}
+                aria-label="Close exit details"
               >
                 ×
               </button>
             </div>
+
+            {message && (
+              <p
+                className={`hrex-feedback ${messageType}`}
+                role={messageType === "error" ? "alert" : "status"}
+              >
+                {message}
+              </p>
+            )}
 
             <div className="hrex-detail-grid">
               <div>
                 <span>Department</span>
                 <strong>{selectedRecord.department}</strong>
               </div>
+
               <div>
                 <span>Job Title</span>
                 <strong>{selectedRecord.role || "—"}</strong>
               </div>
+
               <div>
                 <span>Exit Type</span>
                 <strong>{selectedRecord.exitType}</strong>
               </div>
+
               <div>
                 <span>Last Working Day</span>
                 <strong>{selectedRecord.lastWorkingDate}</strong>
               </div>
+
               <div>
                 <span>Notice Date</span>
                 <strong>{selectedRecord.noticeDate || "—"}</strong>
               </div>
+
               <div>
                 <span>Exit Status</span>
                 <strong>{selectedRecord.status}</strong>
@@ -624,12 +957,15 @@ function EmployeeExit() {
 
             <div className="hrex-section">
               <h3>Clearance Checklist</h3>
+
               {clearanceItems.map((item) => (
                 <label className="hrex-check" key={item.key}>
                   <input
                     type="checkbox"
                     checked={Boolean(selectedRecord.clearance?.[item.key])}
-                    disabled={selectedRecord.status === "Completed"}
+                    disabled={
+                      selectedRecord.status === "Completed" || storageError
+                    }
                     onChange={() => toggleClearance(selectedRecord, item.key)}
                   />
                   <span>{item.label}</span>
@@ -639,25 +975,38 @@ function EmployeeExit() {
 
             <div className="hrex-section hrex-it-box">
               <h3>Technology & IT Access Request</h3>
+
               <p>
                 HR records the request after departure confirmation. IT must
                 perform and verify account suspension and access revocation.
               </p>
+
               <div className="hrex-it-details">
                 <span>Request Status</span>
                 <strong>{selectedRecord.itRequest}</strong>
+
                 <span>Request Reference</span>
                 <strong>{selectedRecord.itReference || "Not assigned"}</strong>
+
+                <span>Request Date</span>
+                <strong>
+                  {selectedRecord.itRequestDate
+                    ? new Date(selectedRecord.itRequestDate).toLocaleString()
+                    : "Not recorded"}
+                </strong>
               </div>
 
-              {selectedRecord.itRequest === "Not Requested" && (
-                <button
-                  className="hrex-secondary-btn"
-                  onClick={() => requestITAction(selectedRecord)}
-                >
-                  Record IT Deactivation Request
-                </button>
-              )}
+              {selectedRecord.itRequest === "Not Requested" &&
+                selectedRecord.status === "Confirmed" && (
+                  <button
+                    type="button"
+                    className="hrex-secondary-btn"
+                    disabled={storageError}
+                    onClick={() => requestITAction(selectedRecord)}
+                  >
+                    Record IT Deactivation Request
+                  </button>
+                )}
             </div>
 
             {selectedRecord.reason && (
@@ -677,7 +1026,9 @@ function EmployeeExit() {
             <div className="hrex-actions hrex-detail-actions">
               {selectedRecord.status === "In Progress" && (
                 <button
+                  type="button"
                   className="hrex-primary-btn"
+                  disabled={storageError}
                   onClick={() => confirmDeparture(selectedRecord)}
                 >
                   Confirm Departure
@@ -686,7 +1037,9 @@ function EmployeeExit() {
 
               {selectedRecord.status === "Confirmed" && (
                 <button
+                  type="button"
                   className="hrex-primary-btn"
+                  disabled={storageError}
                   onClick={() => closeExit(selectedRecord)}
                 >
                   Complete Exit Process
@@ -694,8 +1047,12 @@ function EmployeeExit() {
               )}
 
               <button
+                type="button"
                 className="hrex-secondary-btn"
-                onClick={() => setSelectedRecord(null)}
+                onClick={() => {
+                  setSelectedRecord(null);
+                  showFeedback("");
+                }}
               >
                 Close
               </button>
@@ -703,11 +1060,19 @@ function EmployeeExit() {
 
             <div className="hrex-section">
               <h3>Exit History</h3>
-              {selectedRecord.history?.length ? (
+
+              {selectedRecord.history.length > 0 ? (
                 selectedRecord.history.map((entry, index) => (
-                  <div className="hrex-history-item" key={index}>
-                    <strong>{entry.action}</strong>
-                    <small>{new Date(entry.date).toLocaleString()}</small>
+                  <div
+                    className="hrex-history-item"
+                    key={`${entry.date}-${index}`}
+                  >
+                    <strong>{entry.action || "Record updated"}</strong>
+                    <small>
+                      {entry.date && !Number.isNaN(Date.parse(entry.date))
+                        ? new Date(entry.date).toLocaleString()
+                        : "Date not recorded"}
+                    </small>
                   </div>
                 ))
               ) : (
@@ -719,6 +1084,6 @@ function EmployeeExit() {
       )}
     </section>
   );
-}
+};
 
 export default EmployeeExit;

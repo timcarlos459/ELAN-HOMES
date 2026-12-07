@@ -1,5 +1,11 @@
+.cr-communication,
+.cr-communication * {
+  box-sizing: border-box;
+}
+
 .cr-communication {
   width: 100%;
+  min-width: 0;
   color: #25231f;
 }
 
@@ -9,6 +15,10 @@
   align-items: center;
   gap: 20px;
   margin-bottom: 25px;
+}
+
+.cr-communication-header > div {
+  min-width: 0;
 }
 
 .cr-communication-eyebrow {
@@ -22,6 +32,7 @@
   margin: 8px 0;
   color: #24221e;
   font-size: 25px;
+  overflow-wrap: anywhere;
 }
 
 .cr-communication-header p,
@@ -41,12 +52,19 @@
   border-radius: 5px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.cr-communication-primary {
+  flex-shrink: 0;
 }
 
 .cr-communication-primary:hover,
 .cr-communication-form-actions button:last-child:hover {
   background: #967744;
+  border-color: #967744;
 }
 
 .cr-communication-message {
@@ -57,6 +75,20 @@
   color: #6f5932;
   border-radius: 5px;
   font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cr-communication-message.success {
+  border-color: #c8dfce;
+  background: #f0f8f1;
+  color: #28623a;
+}
+
+.cr-communication-message.error {
+  border-color: #edcaca;
+  background: #fff3f2;
+  color: #a33333;
 }
 
 .cr-communication-stats {
@@ -67,6 +99,7 @@
 }
 
 .cr-communication-stats > div {
+  min-width: 0;
   padding: 20px;
   border: 1px solid #e9e4da;
   border-radius: 7px;
@@ -84,9 +117,11 @@
   display: block;
   color: #292721;
   font-size: 27px;
+  overflow-wrap: anywhere;
 }
 
 .cr-communication-form {
+  min-width: 0;
   padding: 23px;
   margin-bottom: 25px;
   border: 1px solid #e7dfd0;
@@ -112,6 +147,7 @@
 
 .cr-communication-form-grid label {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 8px;
   color: #49453e;
@@ -149,6 +185,7 @@
 
 .cr-communication-form-grid textarea {
   resize: vertical;
+  line-height: 1.6;
 }
 
 .cr-communication-form-actions {
@@ -166,6 +203,19 @@
   color: #514d45;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.cr-communication-form-actions button:first-child:hover {
+  background: #f5f2ec;
+  border-color: #b99a62;
+}
+
+.cr-communication button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .cr-communication-toolbar {
@@ -191,6 +241,9 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .cr-communication-tabs button.active {
@@ -205,6 +258,7 @@
 
 .cr-communication-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
   border: 1px solid #e9e4da;
   border-radius: 7px;
@@ -233,6 +287,7 @@
   color: #514d45;
   font-size: 12px;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .cr-communication-table tbody tr:hover {
@@ -254,12 +309,17 @@
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .cr-communication-view:hover {
   background: #b99a62;
   color: #fff;
 }
+
+/* RECORD DETAILS MODAL */
 
 .cr-communication-modal-overlay {
   position: fixed;
@@ -276,7 +336,9 @@
   width: 100%;
   max-width: 650px;
   max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
@@ -291,6 +353,10 @@
   border-bottom: 1px solid #eee9df;
 }
 
+.cr-communication-modal-header > div {
+  min-width: 0;
+}
+
 .cr-communication-modal-header span {
   color: #a78a53;
   font-size: 10px;
@@ -302,9 +368,11 @@
   margin: 7px 0 0;
   color: #292721;
   font-size: 20px;
+  overflow-wrap: anywhere;
 }
 
 .cr-communication-modal-header button {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border: 0;
@@ -317,6 +385,7 @@
 
 .cr-communication-details {
   padding: 22px;
+  min-width: 0;
 }
 
 .cr-communication-details > p {
@@ -334,6 +403,7 @@
 .cr-communication-description,
 .cr-communication-shared-data,
 .cr-communication-history {
+  min-width: 0;
   padding: 16px;
   margin-top: 17px;
   border: 1px solid #eee9df;
@@ -352,6 +422,7 @@
 }
 
 .cr-communication-shared-data pre {
+  max-width: 100%;
   margin: 12px 0 0;
   padding: 13px;
   overflow-x: auto;
@@ -371,6 +442,7 @@
   padding: 12px 0;
   border-bottom: 1px solid #eee9df;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .cr-communication-history > div:last-child {
@@ -380,6 +452,18 @@
 .cr-communication-history small {
   color: #89847b;
 }
+
+/* KEYBOARD ACCESSIBILITY */
+
+.cr-communication button:focus-visible,
+.cr-communication input:focus-visible,
+.cr-communication select:focus-visible,
+.cr-communication textarea:focus-visible {
+  outline: 2px solid #967744;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE LAYOUT */
 
 @media (max-width: 760px) {
   .cr-communication-header {
@@ -404,6 +488,10 @@
 @media (max-width: 520px) {
   .cr-communication-header h2 {
     font-size: 21px;
+  }
+
+  .cr-communication-primary {
+    width: 100%;
   }
 
   .cr-communication-form {
@@ -433,5 +521,18 @@
   .cr-communication-modal-header,
   .cr-communication-details {
     padding: 16px;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-communication *,
+  .cr-communication *::before,
+  .cr-communication *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

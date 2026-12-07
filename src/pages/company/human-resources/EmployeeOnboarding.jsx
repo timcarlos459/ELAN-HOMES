@@ -1,37 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./EmployeeOnboarding.css";
 
-const initialOnboarding = [
-  {
-    id: "ONB-001",
-    name: "Sample New Employee",
-    email: "newemployee@example.com",
-    department: "Marketing",
-    position: "Marketing Assistant",
-    startDate: "2026-12-01",
-    status: "In Progress",
-    tasks: {
-      offer: true,
-      contract: true,
-      documents: false,
-      orientation: false,
-      policies: false,
-      department: false,
-      it: false,
-    },
-    notes: "",
-  },
-];
-
-const onboardingTasks = [
-  { id: "offer", label: "Employment offer accepted" },
-  { id: "contract", label: "Employment contract completed" },
-  { id: "documents", label: "Required documents collected" },
-  { id: "orientation", label: "Company orientation completed" },
-  { id: "policies", label: "Company policies acknowledged" },
-  { id: "department", label: "Department induction completed" },
-  { id: "it", label: "Technology & IT account setup requested" },
-];
+const STORAGE_KEY = "elanHROnboarding";
 
 const departments = [
   "Property & Accommodation",
@@ -45,36 +15,173 @@ const departments = [
   "Legal & Compliance",
 ];
 
-function EmployeeOnboarding() {
-  const [records, setRecords] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanHROnboarding");
-      return saved ? JSON.parse(saved) : initialOnboarding;
-    } catch {
-      return initialOnboarding;
+const onboardingTasks = [
+  { id: "offer", label: "Employment offer accepted" },
+  { id: "contract", label: "Employment contract completed" },
+  { id: "documents", label: "Required documents collected" },
+  { id: "orientation", label: "Company orientation completed" },
+  { id: "policies", label: "Company policies acknowledged" },
+  { id: "department", label: "Department induction completed" },
+  { id: "it", label: "Technology & IT account setup requested" },
+];
+
+const emptyForm = {
+  name: "",
+  email: "",
+  department: "",
+  position: "",
+  startDate: "",
+  notes: "",
+};
+
+const createId = () => {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `ONB-${crypto.randomUUID().toUpperCase()}`;
+  }
+
+  return `ONB-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 8)
+    .toUpperCase()}`;
+};
+
+const createEmptyTasks = () =>
+  Object.fromEntries(onboardingTasks.map((task) => [task.id, false]));
+
+const readRecords = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved === null) {
+      return { records: [], error: false };
     }
-  });
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Onboarding records must be an array.");
+    }
+
+    const records = parsed
+      .filter(
+        (record) =>
+          record && typeof record === "object" && !Array.isArray(record),
+      )
+      .map((record, index) => {
+        const tasks =
+          record.tasks && typeof record.tasks === "object" ? record.tasks : {};
+
+        const normalisedTasks = Object.fromEntries(
+          onboardingTasks.map((task) => [task.id, Boolean(tasks[task.id])]),
+        );
+
+        const allComplete = onboardingTasks.every(
+          (task) => normalisedTasks[task.id],
+        );
+
+        return {
+          ...record,
+          id: String(record.id || `ONB-LEGACY-${index + 1}`),
+          name: String(record.name || ""),
+          email: String(record.email || ""),
+          department: String(record.department || ""),
+          position: String(record.position || ""),
+          startDate: String(record.startDate || ""),
+          notes: String(record.notes || ""),
+          tasks: normalisedTasks,
+          status: allComplete ? "Completed" : "In Progress",
+          createdAt: String(record.createdAt || ""),
+          updatedAt: String(record.updatedAt || ""),
+        };
+      });
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+function EmployeeOnboarding() {
+  const [initialRead] = useState(() => readRecords());
+  const [records, setRecords] = useState(initialRead.records);
+  const [storageError, setStorageError] = useState(initialRead.error);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
   const [showForm, setShowForm] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
-  const [message, setMessage] = useState("");
+  const [formData, setFormData] = useState({ ...emptyForm });
 
-  const emptyForm = {
-    name: "",
-    email: "",
-    department: "",
-    position: "",
-    startDate: "",
-    notes: "",
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+
+  useEffect(() => {
+    const refreshRecords = () => {
+      const result = readRecords();
+      setRecords(result.records);
+      setStorageError(result.error);
+    };
+
+    window.addEventListener("storage", refreshRecords);
+    window.addEventListener("elanHROnboardingUpdated", refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", refreshRecords);
+      window.removeEventListener("elanHROnboardingUpdated", refreshRecords);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm && !selectedRecord) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setSelectedRecord(null);
+        setMessage("");
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedRecord]);
+
+  const showFeedback = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
   };
 
-  const [formData, setFormData] = useState(emptyForm);
+  const saveRecords = (updatedRecords) => {
+    if (storageError) {
+      showFeedback(
+        "Records cannot be changed because the saved data could not be read. Resolve the storage issue first.",
+        "error",
+      );
+      return false;
+    }
 
-  const saveRecords = (updated) => {
-    setRecords(updated);
-    localStorage.setItem("elanHROnboarding", JSON.stringify(updated));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecords));
+
+      setRecords(updatedRecords);
+      setStorageError(false);
+
+      window.dispatchEvent(new Event("elanHROnboardingUpdated"));
+
+      return true;
+    } catch {
+      showFeedback(
+        "Unable to save onboarding records. Check available browser storage and try again.",
+        "error",
+      );
+      return false;
+    }
   };
 
   const completeCount = records.filter(
@@ -86,6 +193,8 @@ function EmployeeOnboarding() {
   ).length;
 
   const filteredRecords = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return records.filter((record) => {
       const matchesSearch = [
         record.name,
@@ -96,7 +205,7 @@ function EmployeeOnboarding() {
       ]
         .join(" ")
         .toLowerCase()
-        .includes(search.toLowerCase());
+        .includes(query);
 
       const matchesStatus =
         statusFilter === "All Statuses" || record.status === statusFilter;
@@ -106,65 +215,136 @@ function EmployeeOnboarding() {
   }, [records, search, statusFilter]);
 
   const getProgress = (record) => {
-    const completed = onboardingTasks.filter(
+    const completedTasks = onboardingTasks.filter(
       (task) => record.tasks?.[task.id],
     ).length;
 
-    return Math.round((completed / onboardingTasks.length) * 100);
+    return Math.round((completedTasks / onboardingTasks.length) * 100);
   };
 
   const updateTask = (recordId, taskId, checked) => {
-    const updated = records.map((record) => {
-      if (record.id !== recordId) return record;
+    if (storageError) return;
 
-      const tasks = {
-        ...record.tasks,
-        [taskId]: checked,
-      };
+    const currentRecord = records.find((record) => record.id === recordId);
 
-      const allComplete = onboardingTasks.every((task) => tasks[task.id]);
+    if (!currentRecord || currentRecord.status === "Completed") {
+      return;
+    }
 
-      return {
-        ...record,
-        tasks,
-        status: allComplete ? "Completed" : "In Progress",
-        updatedAt: new Date().toISOString(),
-      };
-    });
+    if (!onboardingTasks.some((task) => task.id === taskId)) {
+      return;
+    }
 
-    saveRecords(updated);
+    const updatedTasks = {
+      ...currentRecord.tasks,
+      [taskId]: checked,
+    };
 
-    setSelectedRecord(updated.find((record) => record.id === recordId));
+    const allComplete = onboardingTasks.every((task) => updatedTasks[task.id]);
+
+    const updatedRecord = {
+      ...currentRecord,
+      tasks: updatedTasks,
+      status: allComplete ? "Completed" : "In Progress",
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updatedRecords = records.map((record) =>
+      record.id === recordId ? updatedRecord : record,
+    );
+
+    if (saveRecords(updatedRecords)) {
+      setSelectedRecord(updatedRecord);
+
+      if (allComplete) {
+        showFeedback("All onboarding requirements have been completed.");
+      } else {
+        showFeedback("Onboarding checklist updated.");
+      }
+    }
+  };
+
+  const openForm = () => {
+    setFormData({ ...emptyForm });
+    setSelectedRecord(null);
+    setShowForm(true);
+    showFeedback("");
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setFormData({ ...emptyForm });
+    showFeedback("");
+  };
+
+  const closeChecklist = () => {
+    setSelectedRecord(null);
+    showFeedback("");
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    const cleanForm = {
+      name: formData.name.trim(),
+      email: formData.email.trim().toLowerCase(),
+      department: formData.department,
+      position: formData.position.trim(),
+      startDate: formData.startDate,
+      notes: formData.notes.trim(),
+    };
+
     if (
-      !formData.name.trim() ||
-      !formData.email.trim() ||
-      !formData.department ||
-      !formData.position.trim() ||
-      !formData.startDate
+      !cleanForm.name ||
+      !cleanForm.email ||
+      !cleanForm.department ||
+      !cleanForm.position ||
+      !cleanForm.startDate
     ) {
-      setMessage("Please complete all required fields.");
+      showFeedback("Please complete all required fields.", "error");
       return;
     }
 
+    if (!departments.includes(cleanForm.department)) {
+      showFeedback("Please select a valid department.", "error");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanForm.email)) {
+      showFeedback("Enter a valid employee email address.", "error");
+      return;
+    }
+
+    const duplicateRecord = records.some(
+      (record) =>
+        record.email.trim().toLowerCase() === cleanForm.email &&
+        record.status !== "Completed",
+    );
+
+    if (duplicateRecord) {
+      showFeedback(
+        "An active onboarding record already exists for this email address.",
+        "error",
+      );
+      return;
+    }
+
+    const timestamp = new Date().toISOString();
+
     const newRecord = {
-      ...formData,
-      id: `ONB-${Date.now()}`,
+      ...cleanForm,
+      id: createId(),
       status: "In Progress",
-      tasks: Object.fromEntries(
-        onboardingTasks.map((task) => [task.id, false]),
-      ),
-      createdAt: new Date().toISOString(),
+      tasks: createEmptyTasks(),
+      createdAt: timestamp,
+      updatedAt: timestamp,
     };
 
-    saveRecords([newRecord, ...records]);
-    setFormData(emptyForm);
-    setShowForm(false);
-    setMessage("");
+    if (saveRecords([newRecord, ...records])) {
+      setFormData({ ...emptyForm });
+      setShowForm(false);
+      showFeedback("New employee onboarding record created successfully.");
+    }
   };
 
   return (
@@ -180,36 +360,50 @@ function EmployeeOnboarding() {
         </div>
 
         <button
+          type="button"
           className="hro-onboarding-primary"
-          onClick={() => {
-            setMessage("");
-            setFormData(emptyForm);
-            setShowForm(true);
-          }}
+          onClick={openForm}
+          disabled={storageError}
         >
           + Start Onboarding
         </button>
       </div>
 
+      {storageError && (
+        <div className="hro-onboarding-message error" role="alert">
+          Saved onboarding records could not be read correctly. Changes are
+          disabled to protect existing records.
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`hro-onboarding-message ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </div>
+      )}
+
       <div className="hro-onboarding-stats">
-        <div>
+        <div className="hro-onboarding-stat">
           <span>Total Onboarding</span>
           <strong>{records.length}</strong>
         </div>
 
-        <div>
+        <div className="hro-onboarding-stat">
           <span>In Progress</span>
           <strong>{inProgressCount}</strong>
         </div>
 
-        <div>
+        <div className="hro-onboarding-stat">
           <span>Completed</span>
           <strong>{completeCount}</strong>
         </div>
 
-        <div>
+        <div className="hro-onboarding-stat">
           <span>Awaiting Completion</span>
-          <strong>{records.length - completeCount}</strong>
+          <strong>{inProgressCount}</strong>
         </div>
       </div>
 
@@ -224,12 +418,14 @@ function EmployeeOnboarding() {
         <div className="hro-onboarding-filters">
           <input
             type="search"
+            aria-label="Search onboarding records"
             placeholder="Search employee, department or ID..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter onboarding status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
@@ -254,50 +450,66 @@ function EmployeeOnboarding() {
             </thead>
 
             <tbody>
-              {filteredRecords.map((record) => {
-                const progress = getProgress(record);
+              {filteredRecords.length > 0 ? (
+                filteredRecords.map((record) => {
+                  const progress = getProgress(record);
 
-                return (
-                  <tr key={record.id}>
-                    <td>
-                      <strong>{record.name}</strong>
-                      <small>{record.id}</small>
-                    </td>
-                    <td>{record.department}</td>
-                    <td>{record.position}</td>
-                    <td>{record.startDate}</td>
-                    <td>
-                      <div className="hro-onboarding-progress">
-                        <div>
-                          <span style={{ width: `${progress}%` }} />
+                  return (
+                    <tr key={record.id}>
+                      <td>
+                        <strong>{record.name || "Name not recorded"}</strong>
+                        <small>{record.id}</small>
+                        <small>{record.email}</small>
+                      </td>
+
+                      <td>{record.department}</td>
+                      <td>{record.position}</td>
+                      <td>{record.startDate}</td>
+
+                      <td>
+                        <div className="hro-onboarding-progress">
+                          <div
+                            role="progressbar"
+                            aria-label={`${record.name} onboarding progress`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={progress}
+                          >
+                            <span style={{ width: `${progress}%` }} />
+                          </div>
+                          <small>{progress}%</small>
                         </div>
-                        <small>{progress}%</small>
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`hro-onboarding-status ${
-                          record.status === "Completed"
-                            ? "completed"
-                            : "progress"
-                        }`}
-                      >
-                        {record.status}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        className="hro-onboarding-view"
-                        onClick={() => setSelectedRecord(record)}
-                      >
-                        Manage
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
 
-              {filteredRecords.length === 0 && (
+                      <td>
+                        <span
+                          className={`hro-onboarding-status ${
+                            record.status === "Completed"
+                              ? "completed"
+                              : "in-progress"
+                          }`}
+                        >
+                          {record.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="hro-onboarding-view"
+                          onClick={() => {
+                            setSelectedRecord(record);
+                            setShowForm(false);
+                            showFeedback("");
+                          }}
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
                 <tr>
                   <td colSpan="7" className="hro-onboarding-empty">
                     No onboarding records found.
@@ -310,18 +522,31 @@ function EmployeeOnboarding() {
       </div>
 
       {showForm && (
-        <div className="hro-onboarding-overlay">
-          <form className="hro-onboarding-modal" onSubmit={handleSubmit}>
+        <div
+          className="hro-onboarding-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <form
+            className="hro-onboarding-modal"
+            onSubmit={handleSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hro-onboarding-form-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hro-onboarding-modal-heading">
               <div>
                 <p className="hro-onboarding-eyebrow">NEW EMPLOYEE</p>
-                <h3>Start Onboarding</h3>
+                <h3 id="hro-onboarding-form-title">Start Onboarding</h3>
               </div>
 
               <button
                 type="button"
                 className="hro-onboarding-close"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
+                aria-label="Close onboarding form"
               >
                 ×
               </button>
@@ -371,7 +596,9 @@ function EmployeeOnboarding() {
                 >
                   <option value="">Select department</option>
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -421,18 +648,29 @@ function EmployeeOnboarding() {
               </label>
             </div>
 
-            {message && <p className="hro-onboarding-message">{message}</p>}
+            {message && (
+              <p
+                className={`hro-onboarding-message ${messageType}`}
+                role={messageType === "error" ? "alert" : "status"}
+              >
+                {message}
+              </p>
+            )}
 
             <div className="hro-onboarding-actions">
               <button
                 type="button"
                 className="hro-onboarding-secondary"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
               >
                 Cancel
               </button>
 
-              <button type="submit" className="hro-onboarding-primary">
+              <button
+                type="submit"
+                className="hro-onboarding-primary"
+                disabled={storageError}
+              >
                 Create Onboarding Record
               </button>
             </div>
@@ -441,22 +679,44 @@ function EmployeeOnboarding() {
       )}
 
       {selectedRecord && (
-        <div className="hro-onboarding-overlay">
-          <div className="hro-onboarding-modal">
+        <div
+          className="hro-onboarding-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeChecklist();
+          }}
+        >
+          <div
+            className="hro-onboarding-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hro-onboarding-detail-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hro-onboarding-modal-heading">
               <div>
                 <p className="hro-onboarding-eyebrow">ONBOARDING CHECKLIST</p>
-                <h3>{selectedRecord.name}</h3>
+                <h3 id="hro-onboarding-detail-title">{selectedRecord.name}</h3>
                 <p>{selectedRecord.department}</p>
               </div>
 
               <button
+                type="button"
                 className="hro-onboarding-close"
-                onClick={() => setSelectedRecord(null)}
+                onClick={closeChecklist}
+                aria-label="Close onboarding checklist"
               >
                 ×
               </button>
             </div>
+
+            {message && (
+              <p
+                className={`hro-onboarding-message ${messageType}`}
+                role={messageType === "error" ? "alert" : "status"}
+              >
+                {message}
+              </p>
+            )}
 
             <div className="hro-onboarding-checklist">
               {onboardingTasks.map((task) => (
@@ -464,6 +724,9 @@ function EmployeeOnboarding() {
                   <input
                     type="checkbox"
                     checked={Boolean(selectedRecord.tasks?.[task.id])}
+                    disabled={
+                      storageError || selectedRecord.status === "Completed"
+                    }
                     onChange={(event) =>
                       updateTask(
                         selectedRecord.id,
@@ -478,20 +741,41 @@ function EmployeeOnboarding() {
             </div>
 
             <div className="hro-onboarding-detail-progress">
-              <span>Completion</span>
-              <strong>{getProgress(selectedRecord)}%</strong>
+              <div>
+                <span>Completion</span>
+                <strong>{getProgress(selectedRecord)}%</strong>
+              </div>
+
+              <div className="hro-onboarding-progress">
+                <div
+                  role="progressbar"
+                  aria-label="Employee onboarding completion"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={getProgress(selectedRecord)}
+                >
+                  <span
+                    style={{
+                      width: `${getProgress(selectedRecord)}%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             <p className="hro-onboarding-security">
               Technology & IT remains responsible for creating employee accounts
               and company email access. HR records the onboarding request but
-              does not independently grant system access.
+              does not independently grant system access. Completing the IT
+              checklist item records that the request was made; it does not
+              confirm that an account was created.
             </p>
 
             <div className="hro-onboarding-actions">
               <button
+                type="button"
                 className="hro-onboarding-primary"
-                onClick={() => setSelectedRecord(null)}
+                onClick={closeChecklist}
               >
                 Close Checklist
               </button>

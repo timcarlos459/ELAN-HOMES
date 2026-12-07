@@ -397,3 +397,26 @@
     animation-duration: 0.01ms !important;
   }
 }
+/* FORM FEEDBACK */
+
+.income-feedback {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid #d9c9a8;
+  border-radius: 4px;
+  background: #fcfaf5;
+  color: #806638;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.income-feedback[role="status"] {
+  overflow-wrap: anywhere;
+}
+
+.income-demo-notice[role="alert"] {
+  margin-bottom: 18px;
+  border-color: #c98b75;
+  color: #995b45;
+  background: #fff8f5;
+}

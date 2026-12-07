@@ -866,3 +866,142 @@
   background: #e9eef8;
   color: #405d91;
 }
+/* SECURITY MONITORING — FINAL REFINEMENTS */
+
+.security-monitoring,
+.security-monitoring * {
+  box-sizing: border-box;
+}
+
+.security-monitoring,
+.security-header,
+.security-layout,
+.security-main,
+.security-panel,
+.security-panel-heading,
+.security-form,
+.security-disclaimer {
+  min-width: 0;
+}
+
+.security-monitoring h2,
+.security-monitoring h3,
+.security-monitoring h4,
+.security-monitoring p,
+.security-monitoring strong,
+.security-monitoring td,
+.security-monitoring label {
+  overflow-wrap: anywhere;
+}
+
+.security-sidebar {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.security-sidebar button {
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.security-sidebar button:focus-visible,
+.security-monitoring button:focus-visible,
+.security-monitoring input:focus-visible,
+.security-monitoring select:focus-visible,
+.security-monitoring textarea:focus-visible {
+  outline: 2px solid var(--security-gold);
+  outline-offset: 3px;
+}
+
+.security-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.security-table th,
+.security-table td {
+  overflow-wrap: anywhere;
+}
+
+.security-monitoring button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.security-form button {
+  justify-self: start;
+}
+
+.security-demo-status {
+  white-space: normal;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Empty states */
+.security-empty {
+  line-height: 1.7;
+}
+
+/* Proposed policies — not yet enforced */
+.protection-policy {
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.protection-policy > div {
+  min-width: 0;
+}
+
+.protection-policy p {
+  overflow-wrap: anywhere;
+}
+
+/* Mobile refinements */
+@media (max-width: 760px) {
+  .security-sidebar {
+    max-height: none;
+  }
+
+  .security-header {
+    align-items: stretch;
+  }
+
+  .security-demo-status {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 520px) {
+  .security-panel-heading {
+    align-items: stretch;
+  }
+
+  .security-form button,
+  .security-actions button {
+    width: 100%;
+  }
+
+  .protection-policy {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .security-setting {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .security-monitoring *,
+  .security-monitoring *::before,
+  .security-monitoring *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

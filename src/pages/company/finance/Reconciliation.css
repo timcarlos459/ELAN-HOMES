@@ -3,195 +3,248 @@
 ========================================= */
 
 .finance-reconciliation {
+  --rec-gold: #b99a62;
+  --rec-gold-dark: #967744;
+  --rec-black: #171717;
+  --rec-text: #292929;
+  --rec-muted: #77736c;
+  --rec-border: #e8e2d8;
+  --rec-cream: #faf8f4;
+  --rec-white: #ffffff;
+
   width: 100%;
   min-width: 0;
-  color: #292720;
-  animation: reconciliationFade 0.4s ease;
+  padding: 28px;
+  color: var(--rec-text);
+  font-family: inherit;
+  box-sizing: border-box;
 }
 
-@keyframes reconciliationFade {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.finance-reconciliation *,
+.finance-reconciliation *::before,
+.finance-reconciliation *::after {
+  box-sizing: border-box;
 }
 
-/* HEADER */
+/* =========================================
+   HEADER
+========================================= */
 
-.reconciliation-header,
-.reconciliation-register-heading,
-.reconciliation-form-heading {
+.reconciliation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 30px;
+  padding-bottom: 25px;
+  border-bottom: 1px solid var(--rec-border);
+}
+
+.finance-reconciliation .finance-eyebrow {
+  display: inline-block;
+  margin-bottom: 9px;
+  color: var(--rec-gold-dark);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  line-height: 1.5;
+}
+
+.reconciliation-header h2 {
+  margin: 0 0 9px;
+  color: var(--rec-black);
+  font-size: clamp(25px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.8px;
+}
+
+.reconciliation-header p,
+.reconciliation-register-heading p {
+  max-width: 700px;
+  margin: 0;
+  color: var(--rec-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.finance-reconciliation button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid var(--rec-border);
+  border-radius: 5px;
+  background: var(--rec-white);
+  color: var(--rec-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.finance-reconciliation button:hover:not(:disabled) {
+  border-color: var(--rec-gold);
+  background: var(--rec-cream);
+}
+
+.finance-reconciliation button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.finance-reconciliation button:focus-visible,
+.finance-reconciliation input:focus-visible,
+.finance-reconciliation select:focus-visible {
+  outline: 2px solid var(--rec-gold);
+  outline-offset: 3px;
+}
+
+.finance-reconciliation .reconciliation-primary-btn {
+  border-color: var(--rec-black);
+  background: var(--rec-black);
+  color: var(--rec-white);
+}
+
+.finance-reconciliation .reconciliation-primary-btn:hover:not(:disabled) {
+  border-color: var(--rec-gold);
+  background: var(--rec-gold-dark);
+  color: var(--rec-white);
+}
+
+.finance-reconciliation .reconciliation-export-btn {
+  border-color: var(--rec-gold);
+  background: transparent;
+  color: var(--rec-gold-dark);
+}
+
+.finance-reconciliation .reconciliation-export-btn:hover:not(:disabled) {
+  background: var(--rec-gold);
+  color: var(--rec-white);
+}
+
+/* =========================================
+   FEEDBACK MESSAGES
+========================================= */
+
+.reconciliation-message {
+  margin: 0 0 20px;
+  padding: 14px 17px;
+  border: 1px solid #e6d8bb;
+  border-left: 4px solid var(--rec-gold);
+  border-radius: 5px;
+  background: #fbf7ee;
+  color: #665435;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-message strong {
+  color: #49391d;
+}
+
+/* =========================================
+   SECTIONS AND REGISTERS
+========================================= */
+
+.reconciliation-register {
+  margin-bottom: 30px;
+  padding: 24px;
+  border: 1px solid var(--rec-border);
+  border-radius: 8px;
+  background: var(--rec-white);
+  box-shadow: 0 4px 18px rgba(25, 22, 16, 0.035);
+}
+
+.reconciliation-register-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  margin-bottom: 23px;
 }
 
-.reconciliation-header {
-  margin-bottom: 28px;
-}
-
-.reconciliation-header h2 {
-  margin: 0;
-  color: #25241f;
-  font-family: Georgia, serif;
-  font-size: 29px;
-  font-weight: 500;
-}
-
-.reconciliation-header p {
-  margin: 9px 0 0;
-  color: #858176;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.finance-eyebrow {
-  display: block;
-  margin-bottom: 8px;
-  color: #a78a55;
-  font-size: 10px;
+.reconciliation-register-heading h3,
+.reconciliation-form-heading h3 {
+  margin: 0 0 7px;
+  color: var(--rec-black);
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: 2px;
+  letter-spacing: -0.3px;
 }
 
-.reconciliation-primary-btn {
-  min-height: 43px;
-  padding: 0 20px;
-  border: 1px solid #b99a62;
-  border-radius: 3px;
-  background: #25241f;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.25s ease;
+.reconciliation-register-heading p {
+  max-width: 650px;
 }
 
-.reconciliation-primary-btn:hover {
-  background: #a78a55;
-  border-color: #a78a55;
-}
-
-/* MESSAGE */
-
-.reconciliation-message {
-  margin-bottom: 20px;
-  padding: 13px 16px;
-  border: 1px solid #d8c7a3;
-  border-left: 3px solid #a78a55;
-  background: #f8f5ee;
-  color: #675331;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-/* SUMMARY */
+/* =========================================
+   SUMMARY CARDS
+========================================= */
 
 .reconciliation-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin-bottom: 25px;
 }
 
 .reconciliation-summary-card {
   min-width: 0;
-  padding: 21px 18px;
-  border: 1px solid #e9e5dc;
-  border-radius: 4px;
-  background: #fff;
-  box-shadow: 0 3px 14px rgba(35, 31, 22, 0.025);
+  padding: 21px;
+  border: 1px solid var(--rec-border);
+  border-top: 3px solid var(--rec-gold);
+  border-radius: 6px;
+  background: var(--rec-cream);
 }
 
 .reconciliation-summary-card span {
   display: block;
-  margin-bottom: 13px;
-  color: #827e73;
+  margin-bottom: 12px;
+  color: var(--rec-muted);
   font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .reconciliation-summary-card h3 {
-  margin: 0;
-  color: #282720;
-  font-family: Georgia, serif;
-  font-size: 21px;
-  font-weight: 500;
+  margin: 0 0 9px;
+  color: var(--rec-black);
+  font-size: clamp(20px, 2.3vw, 27px);
+  font-weight: 750;
   overflow-wrap: anywhere;
 }
 
 .reconciliation-summary-card small {
   display: block;
-  margin-top: 9px;
-  color: #a29d91;
-  font-size: 10px;
-  line-height: 1.5;
-}
-
-/* VARIANCE */
-
-.reconciliation-variance {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 30px;
-  padding: 18px 20px;
-  border: 1px solid #e8e1d2;
-  background: #f8f6f1;
-}
-
-.reconciliation-variance div {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.reconciliation-variance span {
-  color: #827b6e;
+  color: var(--rec-muted);
   font-size: 11px;
+  line-height: 1.6;
 }
 
-.reconciliation-variance strong {
-  color: #302e26;
-  font-family: Georgia, serif;
-  font-size: 22px;
-  font-weight: 500;
-}
-
-.reconciliation-variance p {
-  max-width: 440px;
-  margin: 0;
-  color: #898476;
-  font-size: 11px;
-  line-height: 1.7;
-}
-
-/* FORM */
+/* =========================================
+   FORMS
+========================================= */
 
 .reconciliation-form {
-  margin-bottom: 30px;
-  padding: 25px;
-  border: 1px solid #e7e1d5;
-  border-radius: 4px;
-  background: #fff;
+  margin: 22px 0 26px;
+  padding: 24px;
+  border: 1px solid var(--rec-border);
+  border-radius: 7px;
+  background: var(--rec-cream);
 }
 
 .reconciliation-form-heading {
-  margin-bottom: 22px;
-}
-
-.reconciliation-form-heading h3,
-.reconciliation-register-heading h3 {
-  margin: 0;
-  color: #292720;
-  font-family: Georgia, serif;
-  font-size: 21px;
-  font-weight: 500;
+  margin-bottom: 23px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rec-border);
 }
 
 .reconciliation-form-grid {
@@ -202,340 +255,365 @@
 
 .reconciliation-form-grid label {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 8px;
-  color: #625e54;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.reconciliation-form-grid input,
-.reconciliation-form-grid select {
-  width: 100%;
-  min-height: 43px;
-  padding: 0 12px;
-  border: 1px solid #e5e0d6;
-  border-radius: 3px;
-  outline: none;
-  background: #fcfbf8;
-  color: #302e27;
-  font-family: inherit;
+  color: var(--rec-text);
   font-size: 12px;
-  transition: border-color 0.2s ease;
+  font-weight: 700;
 }
 
-.reconciliation-form-grid input:focus,
-.reconciliation-form-grid select:focus {
-  border-color: #b99a62;
-  box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.1);
+.finance-reconciliation input,
+.finance-reconciliation select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid #ddd6ca;
+  border-radius: 4px;
+  background: var(--rec-white);
+  color: var(--rec-text);
+  font-family: inherit;
+  font-size: 13px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.reconciliation-form-grid input::placeholder {
-  color: #aaa598;
+.finance-reconciliation input::placeholder {
+  color: #aaa49a;
+  font-size: 12px;
+}
+
+.finance-reconciliation input:focus,
+.finance-reconciliation select:focus {
+  border-color: var(--rec-gold);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
 }
 
 .reconciliation-form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 24px;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-top: 23px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rec-border);
 }
 
-.reconciliation-form-actions button {
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid #ded8cc;
-  border-radius: 3px;
-  background: #fff;
-  color: #625e54;
-  font-size: 11px;
-  cursor: pointer;
+/* =========================================
+   SELECTED INVOICE / VARIANCE PANEL
+========================================= */
+
+.reconciliation-variance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 22px 0;
+  padding: 19px 21px;
+  border: 1px solid #e8dfce;
+  border-radius: 5px;
+  background: #f8f5ee;
 }
 
-.reconciliation-form-actions .reconciliation-primary-btn {
-  border-color: #b99a62;
-  background: #25241f;
-  color: #fff;
+.reconciliation-variance > div {
+  display: flex;
+  min-width: 130px;
+  flex-direction: column;
+  gap: 7px;
 }
 
-/* REGISTER */
-
-.reconciliation-register {
-  padding: 24px;
-  border: 1px solid #e9e5dc;
-  border-radius: 4px;
-  background: #fff;
-}
-
-.reconciliation-register-heading {
-  margin-bottom: 22px;
-}
-
-.reconciliation-export-btn {
-  min-height: 38px;
-  padding: 0 15px;
-  border: 1px solid #d9c9a9;
-  border-radius: 3px;
-  background: #faf8f2;
-  color: #826a41;
+.reconciliation-variance span {
+  color: var(--rec-muted);
   font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.2s ease;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
 }
 
-.reconciliation-export-btn:hover {
-  background: #eee5d4;
+.reconciliation-variance strong {
+  color: var(--rec-black);
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
-/* FILTERS */
+.reconciliation-variance p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--rec-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.reconciliation-note {
+  margin: 18px 0 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--rec-gold);
+  background: #f6f3ed;
+  color: #6e675b;
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+/* =========================================
+   FILTERS
+========================================= */
 
 .reconciliation-filters {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) 180px 180px;
+  grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
 
-.reconciliation-filters input,
-.reconciliation-filters select {
-  width: 100%;
-  min-width: 0;
-  min-height: 41px;
-  padding: 0 12px;
-  border: 1px solid #e8e3d9;
-  border-radius: 3px;
-  outline: none;
-  background: #fcfbf8;
-  color: #514e44;
-  font-family: inherit;
-  font-size: 11px;
-}
-
-.reconciliation-filters input:focus,
-.reconciliation-filters select:focus {
-  border-color: #b99a62;
-}
-
-/* TABLE */
+/* =========================================
+   TABLES
+========================================= */
 
 .reconciliation-table-wrapper {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid #eeeae2;
+  border: 1px solid var(--rec-border);
+  border-radius: 6px;
+  background: var(--rec-white);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rec-gold) #f1eee8;
 }
 
 .reconciliation-table {
   width: 100%;
-  min-width: 1050px;
+  min-width: 780px;
   border-collapse: collapse;
   text-align: left;
 }
 
-.reconciliation-table thead {
-  background: #f7f5f0;
-}
-
 .reconciliation-table th {
-  padding: 14px 13px;
-  border-bottom: 1px solid #e9e4d9;
-  color: #777266;
-  font-size: 9px;
-  font-weight: 700;
+  padding: 15px 14px;
+  border-bottom: 1px solid #ded7ca;
+  background: #f4f1eb;
+  color: #655b4b;
+  font-size: 10px;
+  font-weight: 800;
   letter-spacing: 0.7px;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .reconciliation-table td {
-  padding: 15px 13px;
-  border-bottom: 1px solid #f0ede7;
-  color: #575449;
-  font-size: 11px;
+  padding: 15px 14px;
+  border-bottom: 1px solid #eeeae3;
+  color: var(--rec-text);
+  font-size: 12px;
+  line-height: 1.55;
   vertical-align: middle;
-  white-space: nowrap;
-}
-
-.reconciliation-table tbody tr:hover {
-  background: #fcfbf8;
 }
 
 .reconciliation-table tbody tr:last-child td {
   border-bottom: none;
 }
 
+.reconciliation-table tbody tr:hover {
+  background: #fcfaf6;
+}
+
 .reconciliation-table td strong {
   display: block;
-  color: #302e27;
-  font-size: 11px;
+  color: var(--rec-black);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .reconciliation-table td small {
   display: block;
   margin-top: 5px;
-  color: #999487;
-  font-size: 9px;
+  color: var(--rec-muted);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-/* VARIANCE VALUES */
-
-.reconciliation-zero {
-  color: #557451 !important;
-  font-weight: 700;
+.reconciliation-empty {
+  padding: 35px 18px !important;
+  color: var(--rec-muted) !important;
+  text-align: center;
+  font-size: 12px !important;
 }
 
-.reconciliation-positive {
-  color: #557451 !important;
-  font-weight: 700;
-}
-
-.reconciliation-negative {
-  color: #a45e4d !important;
-  font-weight: 700;
-}
-
-/* STATUS BADGES */
+/* =========================================
+   PAYMENT STATUS
+========================================= */
 
 .reconciliation-status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 9px;
-  border-radius: 20px;
-  font-size: 9px;
-  font-weight: 600;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.3;
   white-space: nowrap;
 }
 
+.reconciliation-status.paid,
 .reconciliation-status.matched {
-  background: #eaf3e9;
-  color: #50784e;
+  border-color: #cce4d4;
+  background: #edf7f0;
+  color: #34744a;
 }
 
+.reconciliation-status.unpaid,
 .reconciliation-status.unmatched {
-  background: #f7ece8;
-  color: #a45e4d;
+  border-color: #ead9b6;
+  background: #fbf5e9;
+  color: #936e2f;
 }
 
+.reconciliation-status.partially-paid,
 .reconciliation-status.difference {
-  background: #f8f1df;
-  color: #967536;
+  border-color: #ead4bc;
+  background: #fbf1e7;
+  color: #a46a36;
 }
 
 .reconciliation-status.overpaid {
-  background: #edf0f6;
-  color: #65728e;
+  border-color: #e8c9c5;
+  background: #fbefed;
+  color: #a34840;
 }
 
-/* ACTIONS */
+/* =========================================
+   VARIANCE COLOURS
+========================================= */
+
+.reconciliation-zero {
+  color: #39764e !important;
+  font-weight: 700;
+}
+
+.reconciliation-positive {
+  color: #39764e !important;
+  font-weight: 700;
+}
+
+.reconciliation-negative {
+  color: #b34c43 !important;
+  font-weight: 700;
+}
+
+/* =========================================
+   TABLE ACTIONS
+========================================= */
 
 .reconciliation-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
 }
 
 .reconciliation-actions button {
-  min-height: 30px;
-  padding: 0 9px;
-  border: 1px solid #d9c9a9;
-  border-radius: 3px;
-  background: #faf8f2;
-  color: #826a41;
-  font-size: 9px;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.reconciliation-actions button:hover:not(:disabled) {
-  background: #eee5d4;
-}
-
-.reconciliation-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* EMPTY STATE */
-
-.reconciliation-empty {
-  padding: 35px !important;
-  color: #999487 !important;
-  text-align: center;
-}
-
-/* NOTE */
-
-.reconciliation-note {
-  margin: 18px 0 0;
-  color: #999487;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 4px;
   font-size: 10px;
-  line-height: 1.7;
 }
 
-/* RESPONSIVE */
+.reconciliation-actions button:first-child {
+  border-color: #ded3bd;
+  color: #80653a;
+}
 
-@media (max-width: 1100px) {
+.reconciliation-actions button:last-child {
+  border-color: #d7d2c8;
+  background: #f5f3ee;
+  color: #555047;
+}
+
+/* =========================================
+   RESPONSIVE — TABLET
+========================================= */
+
+@media (max-width: 1050px) {
+  .finance-reconciliation {
+    padding: 22px;
+  }
+
   .reconciliation-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .reconciliation-register {
+    padding: 20px;
+  }
 }
 
-@media (max-width: 760px) {
+/* =========================================
+   RESPONSIVE — MOBILE
+========================================= */
+
+@media (max-width: 650px) {
+  .finance-reconciliation {
+    padding: 14px;
+  }
+
   .reconciliation-header {
     align-items: flex-start;
     flex-direction: column;
+    gap: 17px;
+    margin-bottom: 22px;
+    padding-bottom: 20px;
   }
 
-  .reconciliation-filters {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .reconciliation-filters input {
-    grid-column: 1 / -1;
-  }
-
-  .reconciliation-variance {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .reconciliation-form,
-  .reconciliation-register {
-    padding: 18px;
-  }
-}
-
-@media (max-width: 520px) {
   .reconciliation-header h2 {
     font-size: 25px;
   }
 
+  .reconciliation-header .reconciliation-primary-btn {
+    width: 100%;
+  }
+
+  .reconciliation-register {
+    padding: 15px;
+    margin-bottom: 20px;
+  }
+
+  .reconciliation-register-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .reconciliation-register-heading > button {
+    width: 100%;
+  }
+
   .reconciliation-summary-grid {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 11px;
   }
 
   .reconciliation-summary-card {
     padding: 17px;
   }
 
+  .reconciliation-summary-card h3 {
+    font-size: 23px;
+  }
+
+  .reconciliation-form {
+    padding: 16px;
+  }
+
   .reconciliation-form-grid {
     grid-template-columns: 1fr;
     gap: 15px;
-  }
-
-  .reconciliation-filters {
-    grid-template-columns: 1fr;
-  }
-
-  .reconciliation-filters input {
-    grid-column: auto;
-  }
-
-  .reconciliation-register-heading {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .reconciliation-form-actions {
@@ -546,25 +624,31 @@
     width: 100%;
   }
 
-  .reconciliation-primary-btn {
+  .reconciliation-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .reconciliation-variance {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+    padding: 16px;
+  }
+
+  .reconciliation-variance > div {
     width: 100%;
   }
-}
 
-/* ACCESSIBILITY */
+  .reconciliation-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.finance-reconciliation button:focus-visible,
-.finance-reconciliation input:focus-visible,
-.finance-reconciliation select:focus-visible {
-  outline: 2px solid #b99a62;
-  outline-offset: 3px;
-}
+  .reconciliation-actions button {
+    width: 100%;
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .finance-reconciliation,
-  .finance-reconciliation * {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  .reconciliation-table {
+    min-width: 760px;
   }
 }

@@ -311,3 +311,94 @@
     gap: 10px;
   }
 }
+/* =========================================
+   ACCESSIBILITY & RESPONSIVE REFINEMENTS
+========================================= */
+
+.marketing-dashboard,
+.marketing-dashboard * {
+  box-sizing: border-box;
+}
+
+.marketing-main,
+.marketing-content,
+.marketing-sidebar {
+  min-width: 0;
+}
+
+.marketing-breadcrumb,
+.marketing-nav-item,
+.marketing-sidebar-footer {
+  overflow-wrap: anywhere;
+}
+
+/* Keyboard accessibility */
+
+.marketing-nav-item:focus-visible,
+.marketing-menu-toggle:focus-visible,
+.marketing-sidebar-overlay:focus-visible {
+  outline: 2px solid var(--marketing-gold);
+  outline-offset: 3px;
+}
+
+/* Active navigation */
+
+.marketing-nav-item.active {
+  box-shadow: inset 3px 0 0 var(--marketing-gold);
+  border-left: none;
+}
+
+/* Disabled controls */
+
+.marketing-dashboard button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Sidebar scrolling */
+
+.marketing-sidebar {
+  overscroll-behavior: contain;
+}
+
+.marketing-navigation {
+  overscroll-behavior: contain;
+}
+
+/* Mobile layout refinements */
+
+@media (max-width: 760px) {
+  .marketing-sidebar {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .marketing-navigation {
+    flex: 1 0 auto;
+  }
+
+  .marketing-topbar {
+    flex-wrap: nowrap;
+  }
+
+  .marketing-breadcrumb {
+    min-width: 0;
+  }
+
+  .marketing-content {
+    overflow-x: hidden;
+  }
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing-dashboard *,
+  .marketing-dashboard *::before,
+  .marketing-dashboard *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

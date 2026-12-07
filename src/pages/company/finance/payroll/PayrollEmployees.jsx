@@ -7,27 +7,28 @@ const formatCurrency = (amount) =>
     style: "currency",
     currency: "KES",
     maximumFractionDigits: 0,
-  }).format(amount || 0);
+  }).format(Number(amount) || 0);
 
 function PayrollEmployees() {
-  const [records, setRecords] = useState(payrollRecords);
+  const [records] = useState(payrollRecords);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [selectedRecord, setSelectedRecord] = useState(null);
-  const [paymentReference, setPaymentReference] = useState("");
-  const [paymentDate, setPaymentDate] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
 
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
       const search = searchTerm.toLowerCase();
 
       const matchesSearch =
-        record.employeeName.toLowerCase().includes(search) ||
-        record.employeeReference.toLowerCase().includes(search) ||
-        record.id.toLowerCase().includes(search);
+        String(record.employeeName || "")
+          .toLowerCase()
+          .includes(search) ||
+        String(record.employeeReference || "")
+          .toLowerCase()
+          .includes(search) ||
+        String(record.id || "")
+          .toLowerCase()
+          .includes(search);
 
       const matchesDepartment =
         selectedDepartment === "all" ||
@@ -42,51 +43,13 @@ function PayrollEmployees() {
 
   const paidTotal = records
     .filter((record) => record.paymentStatus === "paid")
-    .reduce((sum, record) => sum + record.netSalary, 0);
+    .reduce((sum, record) => sum + (Number(record.netSalary) || 0), 0);
 
   const outstandingTotal = records
-    .filter((record) => record.paymentStatus === "outstanding")
-    .reduce((sum, record) => sum + record.netSalary, 0);
+    .filter((record) => record.paymentStatus !== "paid")
+    .reduce((sum, record) => sum + (Number(record.netSalary) || 0), 0);
 
-  const openPaymentForm = (record) => {
-    setSelectedRecord(record);
-    setPaymentReference(record.paymentReference || "");
-    setPaymentDate(new Date().toISOString().slice(0, 10));
-  };
-
-  const recordPayment = (event) => {
-    event.preventDefault();
-
-    if (!selectedRecord || !paymentReference.trim() || !paymentDate) {
-      window.alert("Please enter the payment date and payment reference.");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Record a demonstration payment of ${formatCurrency(
-        selectedRecord.netSalary,
-      )} for ${selectedRecord.employeeName}?`,
-    );
-
-    if (!confirmed) return;
-
-    setRecords((previousRecords) =>
-      previousRecords.map((record) =>
-        record.id === selectedRecord.id
-          ? {
-              ...record,
-              paymentStatus: "paid",
-              paymentDate,
-              paymentReference: paymentReference.trim(),
-            }
-          : record,
-      ),
-    );
-
-    setSelectedRecord(null);
-    setPaymentReference("");
-    window.alert("Demonstration payment record updated.");
-  };
+  const hasRecords = records.length > 0;
 
   return (
     <section className="payroll-employees">
@@ -99,8 +62,6 @@ function PayrollEmployees() {
             the company.
           </p>
         </div>
-
-        <span className="payroll-employees-demo">DEMONSTRATION DATA</span>
       </div>
 
       {/* SUMMARY */}
@@ -108,17 +69,17 @@ function PayrollEmployees() {
       <div className="payroll-employee-summary">
         <article>
           <span>Total Salary Paid</span>
-          <h3>{formatCurrency(paidTotal)}</h3>
+          <h3>{hasRecords ? formatCurrency(paidTotal) : "—"}</h3>
         </article>
 
         <article>
           <span>Outstanding Salaries</span>
-          <h3>{formatCurrency(outstandingTotal)}</h3>
+          <h3>{hasRecords ? formatCurrency(outstandingTotal) : "—"}</h3>
         </article>
 
         <article>
           <span>Employee Records</span>
-          <h3>{records.length}</h3>
+          <h3>{records.length || "—"}</h3>
         </article>
       </div>
 
@@ -180,7 +141,6 @@ function PayrollEmployees() {
               <th>Net Salary</th>
               <th>Status</th>
               <th>Payment Details</th>
-              <th>Action</th>
             </tr>
           </thead>
 
@@ -199,14 +159,16 @@ function PayrollEmployees() {
                     </td>
 
                     <td>{department?.name || "Unassigned"}</td>
-                    <td>{record.period}</td>
+                    <td>{record.period || "—"}</td>
                     <td>{formatCurrency(record.grossSalary)}</td>
                     <td>{formatCurrency(record.deductions)}</td>
                     <td>{formatCurrency(record.netSalary)}</td>
 
                     <td>
                       <span
-                        className={`payroll-employee-status ${record.paymentStatus}`}
+                        className={`payroll-employee-status ${
+                          record.paymentStatus || "outstanding"
+                        }`}
                       >
                         {record.paymentStatus === "paid"
                           ? "Paid"
@@ -217,28 +179,12 @@ function PayrollEmployees() {
                     <td>
                       {record.paymentStatus === "paid" ? (
                         <>
-                          <strong>{record.paymentDate}</strong>
-                          <small>{record.paymentReference}</small>
+                          <strong>{record.paymentDate || "—"}</strong>
+                          <small>{record.paymentReference || "—"}</small>
                         </>
                       ) : (
                         <span className="payroll-no-payment">
                           Awaiting payment
-                        </span>
-                      )}
-                    </td>
-
-                    <td>
-                      {record.paymentStatus === "outstanding" ? (
-                        <button
-                          type="button"
-                          className="payroll-record-payment"
-                          onClick={() => openPaymentForm(record)}
-                        >
-                          Record Payment
-                        </button>
-                      ) : (
-                        <span className="payroll-payment-complete">
-                          Recorded
                         </span>
                       )}
                     </td>
@@ -247,8 +193,10 @@ function PayrollEmployees() {
               })
             ) : (
               <tr>
-                <td colSpan="9" className="payroll-employee-empty">
-                  No employee payroll records match your search.
+                <td colSpan="8" className="payroll-employee-empty">
+                  {records.length === 0
+                    ? "No employee payroll records have been added yet."
+                    : "No employee payroll records match your search."}
                 </td>
               </tr>
             )}
@@ -256,77 +204,10 @@ function PayrollEmployees() {
         </table>
       </div>
 
-      {/* PAYMENT FORM */}
-
-      {selectedRecord && (
-        <div className="payroll-payment-overlay">
-          <form className="payroll-payment-form" onSubmit={recordPayment}>
-            <button
-              type="button"
-              className="payroll-payment-close"
-              onClick={() => setSelectedRecord(null)}
-              aria-label="Close payment form"
-            >
-              ×
-            </button>
-
-            <span>PAYROLL PAYMENT RECORD</span>
-            <h3>Record Employee Payment</h3>
-
-            <div className="payroll-payment-employee">
-              <strong>{selectedRecord.employeeName}</strong>
-              <small>{selectedRecord.employeeReference}</small>
-              <h2>{formatCurrency(selectedRecord.netSalary)}</h2>
-              <small>Net salary payable</small>
-            </div>
-
-            <div className="payroll-payment-field">
-              <label htmlFor="payroll-payment-date">Payment date</label>
-              <input
-                id="payroll-payment-date"
-                type="date"
-                value={paymentDate}
-                onChange={(event) => setPaymentDate(event.target.value)}
-                required
-              />
-            </div>
-
-            <div className="payroll-payment-field">
-              <label htmlFor="payroll-payment-reference">
-                Payment reference
-              </label>
-              <input
-                id="payroll-payment-reference"
-                type="text"
-                placeholder="Enter bank or M-Pesa reference"
-                value={paymentReference}
-                onChange={(event) => setPaymentReference(event.target.value)}
-                required
-              />
-            </div>
-
-            <div className="payroll-payment-warning">
-              This is a demonstration record only. It does not transfer money or
-              verify a bank or M-Pesa payment.
-            </div>
-
-            <button type="submit" className="payroll-payment-submit">
-              Save Demonstration Record
-            </button>
-
-            <button
-              type="button"
-              className="payroll-payment-cancel"
-              onClick={() => setSelectedRecord(null)}
-            >
-              Cancel
-            </button>
-          </form>
-        </div>
-      )}
+      {/* FINANCIAL RECORD PROTECTION */}
 
       <div className="payroll-employee-note">
-        <strong>Financial record protection</strong>
+        <strong>Financial Record Protection</strong>
         <p>
           Paid payroll records must not be permanently deleted. Corrections and
           reversals should preserve the original payment history and follow the

@@ -7,7 +7,7 @@ import {
 } from "../finance/financeBudgetStore";
 
 import {
-  readWeeklyReports,
+  readWeeklyReportsStrict,
   saveWeeklyReports,
   subscribeToWeeklyReportUpdates,
 } from "../finance/financeWeeklyReportsStore";
@@ -25,8 +25,16 @@ const EXPENSE_CATEGORIES = [
   "Other",
 ];
 
+const createId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+};
+
 const createExpense = () => ({
-  id: crypto.randomUUID(),
+  id: createId(),
   purpose: "",
   category: "Customer Communication",
   date: new Date().toISOString().slice(0, 10),
@@ -43,12 +51,27 @@ const createInitialExpense = () => ({
   receiptName: "",
 });
 
+const normaliseStatus = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+
+const formatStatus = (value) => {
+  const status = normaliseStatus(value);
+
+  if (!status) return "Submitted";
+
+  return status.replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
+
 const formatMoney = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
     maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
+  }).format(Number.isFinite(Number(amount)) ? Number(amount) : 0);
 
 const formatDate = (value) => {
   if (!value) return "—";
@@ -64,6 +87,57 @@ const formatDate = (value) => {
   });
 };
 
+const readReportsSafely = () => {
+  try {
+    const records = readWeeklyReportsStrict();
+
+    if (!Array.isArray(records)) {
+      return { success: false, records: [] };
+    }
+
+    return {
+      success: true,
+      records: records.filter(
+        (record) =>
+          record && typeof record === "object" && !Array.isArray(record),
+      ),
+    };
+  } catch {
+    return { success: false, records: [] };
+  }
+};
+
+const readBudgetsSafely = () => {
+  try {
+    const records = readDepartmentBudgets();
+
+    if (!Array.isArray(records)) return [];
+
+    return records.filter(
+      (record) =>
+        record && typeof record === "object" && !Array.isArray(record),
+    );
+  } catch {
+    return [];
+  }
+};
+
+const getDepartmentReports = (records) =>
+  records.filter((report) => report.department === DEPARTMENT);
+
+const getApprovedBudgets = (records) =>
+  records.filter(
+    (budget) =>
+      budget.department === DEPARTMENT &&
+      normaliseStatus(budget.status) === "approved",
+  );
+
+const getValidAmount = (value) => {
+  const amount = Number(value);
+
+  return Number.isFinite(amount) ? amount : 0;
+};
+
 function StatCard({ label, value, description }) {
   return (
     <div className="we-stat-card">
@@ -75,15 +149,14 @@ function StatCard({ label, value, description }) {
 }
 
 function WeeklyExpenditure() {
+  const [initialReportResult] = useState(() => readReportsSafely());
+
   const [reports, setReports] = useState(() =>
-    readWeeklyReports().filter((report) => report.department === DEPARTMENT),
+    getDepartmentReports(initialReportResult.records),
   );
 
   const [budgets, setBudgets] = useState(() =>
-    readDepartmentBudgets().filter(
-      (budget) =>
-        budget.department === DEPARTMENT && budget.status === "Approved",
-    ),
+    getApprovedBudgets(readBudgetsSafely()),
   );
 
   const [weekStart, setWeekStart] = useState("");
@@ -92,25 +165,26 @@ function WeeklyExpenditure() {
   const [expenses, setExpenses] = useState([createInitialExpense()]);
 
   const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [dataError, setDataError] = useState(!initialReportResult.success);
 
   useEffect(() => {
     const refreshData = () => {
-      setReports(
-        readWeeklyReports().filter(
-          (report) => report.department === DEPARTMENT,
-        ),
-      );
+      const reportResult = readReportsSafely();
 
-      setBudgets(
-        readDepartmentBudgets().filter(
-          (budget) =>
-            budget.department === DEPARTMENT && budget.status === "Approved",
-        ),
-      );
+      if (reportResult.success) {
+        setReports(getDepartmentReports(reportResult.records));
+        setDataError(false);
+      } else {
+        setDataError(true);
+      }
+
+      setBudgets(getApprovedBudgets(readBudgetsSafely()));
     };
 
     const unsubscribeReports = subscribeToWeeklyReportUpdates(refreshData);
-
     const unsubscribeBudgets = subscribeToFinanceUpdates(refreshData);
 
     return () => {
@@ -120,16 +194,23 @@ function WeeklyExpenditure() {
   }, []);
 
   const allocatedBudget = budgets.reduce(
-    (total, budget) => total + (Number(budget.amount) || 0),
+    (total, budget) => total + getValidAmount(budget.amount),
     0,
   );
 
   const totalSpent = expenses.reduce(
-    (total, expense) => total + (Number(expense.amount) || 0),
+    (total, expense) => total + getValidAmount(expense.amount),
     0,
   );
 
   const remainingBudget = allocatedBudget - totalSpent;
+
+  const exceedsBudget = allocatedBudget > 0 && totalSpent > allocatedBudget;
+
+  const updateFeedback = (message, type = "error") => {
+    setFeedback(message);
+    setFeedbackType(type);
+  };
 
   const updateExpense = (expenseId, field, value) => {
     setExpenses((currentExpenses) =>
@@ -153,29 +234,47 @@ function WeeklyExpenditure() {
 
   const handleSubmitReport = (event) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setFeedback("");
+    setFeedbackType("");
 
     if (!weekStart || !weekEnd) {
-      setFeedback("Select the beginning and end of the reporting week.");
+      updateFeedback("Select the beginning and end of the reporting week.");
       return;
     }
 
     if (weekEnd < weekStart) {
-      setFeedback("The week ending date cannot be before the starting date.");
+      updateFeedback(
+        "The week ending date cannot be before the starting date.",
+      );
       return;
     }
 
-    const incompleteExpense = expenses.some(
-      (expense) =>
-        !expense.purpose.trim() ||
-        !expense.category ||
+    if (!Array.isArray(expenses) || expenses.length === 0) {
+      updateFeedback("Add at least one expense before submitting.");
+      return;
+    }
+
+    const incompleteExpense = expenses.some((expense) => {
+      if (!expense || typeof expense !== "object") {
+        return true;
+      }
+
+      const amount = Number(expense.amount);
+
+      return (
+        !String(expense.purpose || "").trim() ||
+        !EXPENSE_CATEGORIES.includes(expense.category) ||
         !expense.date ||
-        !Number.isFinite(Number(expense.amount)) ||
-        Number(expense.amount) <= 0,
-    );
+        !Number.isFinite(amount) ||
+        amount <= 0
+      );
+    });
 
     if (incompleteExpense) {
-      setFeedback(
+      updateFeedback(
         "Complete the purpose, category, date and valid amount for every expense.",
       );
       return;
@@ -186,13 +285,25 @@ function WeeklyExpenditure() {
     );
 
     if (outsideWeek) {
-      setFeedback(
+      updateFeedback(
         "Every expense date must fall within the selected reporting week.",
       );
       return;
     }
 
-    const savedReports = readWeeklyReports();
+    const reportResult = readReportsSafely();
+
+    if (!reportResult.success) {
+      setDataError(true);
+
+      updateFeedback(
+        "Existing Finance reports could not be read. No report was submitted. Please resolve the storage issue before trying again.",
+      );
+
+      return;
+    }
+
+    const savedReports = reportResult.records;
 
     const duplicateReport = savedReports.some(
       (report) =>
@@ -202,19 +313,20 @@ function WeeklyExpenditure() {
     );
 
     if (duplicateReport) {
-      setFeedback(
+      updateFeedback(
         "A report for this department and reporting period has already been submitted.",
       );
       return;
     }
 
-    const submittedAt = new Date().toISOString();
-
     const cleanExpenses = expenses.map((expense) => ({
       ...expense,
-      purpose: expense.purpose.trim(),
+      id: expense.id || createId(),
+      purpose: String(expense.purpose).trim(),
+      category: expense.category,
+      date: expense.date,
       amount: Number(expense.amount),
-      receiptName: expense.receiptName.trim(),
+      receiptName: String(expense.receiptName || "").trim(),
     }));
 
     const reportTotal = cleanExpenses.reduce(
@@ -222,8 +334,10 @@ function WeeklyExpenditure() {
       0,
     );
 
+    const submittedAt = new Date().toISOString();
+
     const newReport = {
-      id: `WER-${crypto.randomUUID()}`,
+      id: `WER-${createId()}`,
       department: DEPARTMENT,
       status: "Submitted",
       submittedBy: DEPARTMENT,
@@ -239,20 +353,62 @@ function WeeklyExpenditure() {
       reviewedBy: "",
     };
 
-    saveWeeklyReports([...savedReports, newReport]);
+    setIsSubmitting(true);
 
-    setWeekStart("");
-    setWeekEnd("");
-    setExpenses([createExpense()]);
-    setFeedback("Weekly expenditure report submitted to Finance successfully.");
+    try {
+      saveWeeklyReports([...savedReports, newReport]);
+
+      const verification = readReportsSafely();
+
+      const savedSuccessfully =
+        verification.success &&
+        verification.records.some(
+          (report) =>
+            report.id === newReport.id && report.department === DEPARTMENT,
+        );
+
+      if (!savedSuccessfully) {
+        throw new Error("The report could not be verified after saving.");
+      }
+
+      setReports(getDepartmentReports(verification.records));
+
+      setWeekStart("");
+      setWeekEnd("");
+      setExpenses([createExpense()]);
+
+      setDataError(false);
+
+      updateFeedback(
+        exceedsBudget
+          ? "Weekly report submitted successfully. Please note that the reported expenditure exceeds the approved departmental budget."
+          : "Weekly expenditure report submitted to Finance successfully.",
+        exceedsBudget ? "warning" : "success",
+      );
+    } catch {
+      updateFeedback(
+        "The report could not be saved or verified. Please check storage availability before trying again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const pendingReports = reports.filter(
     (report) =>
-      !["Approved", "Reviewed", "Completed", "Rejected"].includes(
-        report.status,
+      !["approved", "reviewed", "completed", "rejected"].includes(
+        normaliseStatus(report.status),
       ),
   );
+
+  const sortedReports = reports.slice().sort((a, b) => {
+    const dateA = new Date(a.submittedAt || 0).getTime();
+    const dateB = new Date(b.submittedAt || 0).getTime();
+
+    return (
+      (Number.isNaN(dateB) ? 0 : dateB) - (Number.isNaN(dateA) ? 0 : dateA)
+    );
+  });
 
   return (
     <section className="we-section">
@@ -268,6 +424,13 @@ function WeeklyExpenditure() {
           </p>
         </div>
       </div>
+
+      {dataError && (
+        <p className="we-feedback error" role="alert">
+          Some existing Finance records could not be read. Check the shared
+          storage before making further submissions.
+        </p>
+      )}
 
       <div className="we-stat-grid">
         <StatCard
@@ -485,12 +648,29 @@ function WeeklyExpenditure() {
           </p>
         )}
 
-        <button type="submit" className="we-submit-button">
-          Submit Weekly Report to Finance
+        {exceedsBudget && (
+          <p className="we-warning">
+            Current expenses exceed the approved budget by{" "}
+            {formatMoney(totalSpent - allocatedBudget)}. The report can still be
+            submitted, but Finance should review the overrun.
+          </p>
+        )}
+
+        <button
+          type="submit"
+          className="we-submit-button"
+          disabled={isSubmitting || dataError}
+        >
+          {isSubmitting
+            ? "Submitting Report..."
+            : "Submit Weekly Report to Finance"}
         </button>
 
         {feedback && (
-          <p className="we-feedback" role="status">
+          <p
+            className={`we-feedback ${feedbackType}`}
+            role={feedbackType === "error" ? "alert" : "status"}
+          >
             {feedback}
           </p>
         )}
@@ -516,14 +696,26 @@ function WeeklyExpenditure() {
           </div>
         ) : (
           <div className="we-report-list">
-            {reports
-              .slice()
-              .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
-              .map((report) => (
-                <article className="we-report-card" key={report.id}>
+            {sortedReports.map((report, index) => {
+              const reportExpenses = Array.isArray(report.expenses)
+                ? report.expenses.filter(
+                    (expense) =>
+                      expense &&
+                      typeof expense === "object" &&
+                      !Array.isArray(expense),
+                  )
+                : [];
+
+              return (
+                <article
+                  className="we-report-card"
+                  key={report.id || `report-${index}`}
+                >
                   <div className="we-report-header">
                     <div>
-                      <span className="we-reference">{report.id}</span>
+                      <span className="we-reference">
+                        {report.id || "Report reference unavailable"}
+                      </span>
 
                       <h4>
                         {formatDate(report.weekStart)} –{" "}
@@ -531,7 +723,9 @@ function WeeklyExpenditure() {
                       </h4>
                     </div>
 
-                    <span className="we-status">{report.status}</span>
+                    <span className="we-status">
+                      {formatStatus(report.status)}
+                    </span>
                   </div>
 
                   <div className="we-report-values">
@@ -552,41 +746,40 @@ function WeeklyExpenditure() {
 
                     <div>
                       <span>Expenses Recorded</span>
-                      <strong>
-                        {Array.isArray(report.expenses)
-                          ? report.expenses.length
-                          : 0}
-                      </strong>
+                      <strong>{reportExpenses.length}</strong>
                     </div>
                   </div>
 
-                  {Array.isArray(report.expenses) &&
-                    report.expenses.length > 0 && (
-                      <div className="we-report-expenses">
-                        <strong>Expense Breakdown</strong>
+                  {reportExpenses.length > 0 && (
+                    <div className="we-report-expenses">
+                      <strong>Expense Breakdown</strong>
 
-                        {report.expenses.map((expense) => (
-                          <div
-                            className="we-report-expense-row"
-                            key={expense.id}
-                          >
-                            <div>
-                              <strong>{expense.purpose}</strong>
+                      {reportExpenses.map((expense, expenseIndex) => (
+                        <div
+                          className="we-report-expense-row"
+                          key={expense.id || `expense-${expenseIndex}`}
+                        >
+                          <div>
+                            <strong>
+                              {expense.purpose ||
+                                "Expense description unavailable"}
+                            </strong>
 
-                              <span>
-                                {expense.category} · {formatDate(expense.date)}
-                              </span>
+                            <span>
+                              {expense.category || "Uncategorised"} ·{" "}
+                              {formatDate(expense.date)}
+                            </span>
 
-                              {expense.receiptName && (
-                                <small>Receipt: {expense.receiptName}</small>
-                              )}
-                            </div>
-
-                            <strong>{formatMoney(expense.amount)}</strong>
+                            {expense.receiptName && (
+                              <small>Receipt: {expense.receiptName}</small>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
+
+                          <strong>{formatMoney(expense.amount)}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="we-submission-date">
                     Submitted: {formatDate(report.submittedAt)}
@@ -609,7 +802,8 @@ function WeeklyExpenditure() {
                     </div>
                   )}
                 </article>
-              ))}
+              );
+            })}
           </div>
         )}
       </div>

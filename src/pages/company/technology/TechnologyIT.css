@@ -1119,3 +1119,23 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* TECHNOLOGY WORKSPACE REFINEMENTS */
+
+.technology-workspace {
+  width: 100%;
+  min-width: 0;
+}
+
+.technology-workspace > * {
+  min-width: 0;
+}
+
+.technology-it-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.technology-table-wrapper {
+  max-width: 100%;
+}

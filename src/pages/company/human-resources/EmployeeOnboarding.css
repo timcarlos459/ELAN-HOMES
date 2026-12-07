@@ -1,9 +1,17 @@
+.hro-onboarding,
+.hro-onboarding * {
+  box-sizing: border-box;
+}
+
 .hro-onboarding {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
   color: #292720;
 }
+
+/* HEADER */
 
 .hro-onboarding-header {
   display: flex;
@@ -11,21 +19,22 @@
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .hro-onboarding-eyebrow {
+  margin-bottom: 8px;
   color: #a58a56;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
-  margin-bottom: 8px;
 }
 
 .hro-onboarding-header h2 {
   margin: 0;
-  font-size: 25px;
   color: #25241f;
+  font-size: 25px;
 }
 
 .hro-onboarding-header p {
@@ -35,6 +44,8 @@
   line-height: 1.6;
 }
 
+/* STATISTICS */
+
 .hro-onboarding-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -42,17 +53,18 @@
 }
 
 .hro-onboarding-stat {
-  background: #fff;
+  min-width: 0;
+  padding: 19px;
   border: 1px solid #e9e4d9;
   border-radius: 12px;
-  padding: 19px;
+  background: #fff;
 }
 
 .hro-onboarding-stat span {
   display: block;
+  margin-bottom: 10px;
   color: #77746b;
   font-size: 12px;
-  margin-bottom: 10px;
 }
 
 .hro-onboarding-stat strong {
@@ -61,18 +73,38 @@
   font-size: 27px;
 }
 
+/* MAIN PANEL */
+
 .hro-onboarding-panel {
-  background: #fff;
+  min-width: 0;
+  padding: 22px;
   border: 1px solid #e9e4d9;
   border-radius: 12px;
-  padding: 22px;
+  background: #fff;
 }
 
-.hro-onboarding-panel h3 {
-  margin: 0 0 17px;
+.hro-onboarding-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.hro-onboarding-panel-heading h3 {
+  margin: 0 0 6px;
   color: #292720;
   font-size: 16px;
 }
+
+.hro-onboarding-panel-heading p {
+  margin: 0;
+  color: #77746b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* SEARCH AND FILTERS */
 
 .hro-onboarding-filters {
   display: flex;
@@ -107,15 +139,34 @@
   box-shadow: 0 0 0 3px rgba(185, 154, 98, 0.12);
 }
 
+/* ACCESSIBILITY */
+
+.hro-onboarding button:focus-visible,
+.hro-onboarding input:focus-visible,
+.hro-onboarding select:focus-visible,
+.hro-onboarding textarea:focus-visible {
+  outline: 2px solid #a58a56;
+  outline-offset: 3px;
+}
+
+.hro-onboarding button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* TABLE */
+
 .hro-onboarding-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .hro-onboarding-table {
   width: 100%;
-  border-collapse: collapse;
   min-width: 760px;
+  border-collapse: collapse;
 }
 
 .hro-onboarding-table th {
@@ -136,26 +187,57 @@
   color: #555249;
   font-size: 12px;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .hro-onboarding-table td strong {
+  display: block;
+  margin-bottom: 4px;
   color: #292720;
 }
 
+.hro-onboarding-table td small {
+  display: block;
+  margin-top: 3px;
+  color: #898579;
+  font-size: 10px;
+}
+
+/* PROGRESS BAR */
+
 .hro-onboarding-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 110px;
+  height: auto;
+  overflow: visible;
+}
+
+.hro-onboarding-progress [role="progressbar"] {
+  flex: 1;
+  min-width: 0;
   height: 7px;
   overflow: hidden;
   border-radius: 20px;
   background: #eeeae1;
 }
 
-.hro-onboarding-progress span {
+.hro-onboarding-progress [role="progressbar"] span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: #b99a62;
+  transition: width 0.2s ease;
 }
+
+.hro-onboarding-progress small {
+  flex-shrink: 0;
+  color: #77746b;
+  font-size: 10px;
+}
+
+/* STATUS */
 
 .hro-onboarding-status {
   display: inline-flex;
@@ -184,6 +266,8 @@
   color: #466487;
 }
 
+/* MODAL OVERLAY */
+
 .hro-onboarding-overlay {
   position: fixed;
   inset: 0;
@@ -200,11 +284,14 @@
   max-width: 700px;
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 27px;
   border-radius: 13px;
   background: #fff;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
+
+/* MODAL HEADER */
 
 .hro-onboarding-modal-heading {
   display: flex;
@@ -218,6 +305,7 @@
   margin: 0;
   color: #292720;
   font-size: 20px;
+  overflow-wrap: anywhere;
 }
 
 .hro-onboarding-modal-heading p {
@@ -228,6 +316,7 @@
 }
 
 .hro-onboarding-close {
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
   border: 1px solid #e7e2d8;
@@ -237,6 +326,12 @@
   font-size: 20px;
   cursor: pointer;
 }
+
+.hro-onboarding-close:hover {
+  background: #f1eee7;
+}
+
+/* FORM */
 
 .hro-onboarding-form-grid {
   display: grid;
@@ -248,6 +343,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
   color: #555249;
   font-size: 12px;
   font-weight: 600;
@@ -257,7 +353,7 @@
 .hro-onboarding-form-grid select,
 .hro-onboarding-form-grid textarea {
   width: 100%;
-  box-sizing: border-box;
+  min-width: 0;
   padding: 11px 12px;
   border: 1px solid #ded9ce;
   border-radius: 7px;
@@ -276,6 +372,8 @@
 .hro-onboarding-full {
   grid-column: 1 / -1;
 }
+
+/* CHECKLIST */
 
 .hro-onboarding-checklist {
   display: flex;
@@ -304,10 +402,13 @@
 }
 
 .hro-onboarding-checklist input {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   accent-color: #a58a56;
 }
+
+/* DETAIL PROGRESS */
 
 .hro-onboarding-detail-progress {
   margin: 18px 0;
@@ -316,6 +417,7 @@
 .hro-onboarding-detail-progress > div:first-child {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 9px;
   color: #77746b;
   font-size: 12px;
@@ -323,8 +425,14 @@
 
 .hro-onboarding-detail-progress .hro-onboarding-progress {
   width: 100%;
+  height: auto;
+}
+
+.hro-onboarding-detail-progress .hro-onboarding-progress [role="progressbar"] {
   height: 9px;
 }
+
+/* SECURITY NOTE */
 
 .hro-onboarding-security {
   margin-top: 18px;
@@ -335,7 +443,10 @@
   color: #655b47;
   font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
+
+/* BUTTONS */
 
 .hro-onboarding-actions {
   display: flex;
@@ -353,7 +464,9 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .hro-onboarding-primary {
@@ -362,7 +475,7 @@
   color: #fff;
 }
 
-.hro-onboarding-primary:hover {
+.hro-onboarding-primary:hover:not(:disabled) {
   background: #484437;
 }
 
@@ -372,7 +485,7 @@
   color: #555249;
 }
 
-.hro-onboarding-secondary:hover {
+.hro-onboarding-secondary:hover:not(:disabled) {
   background: #f7f5ef;
 }
 
@@ -383,9 +496,11 @@
   color: #80683e;
 }
 
-.hro-onboarding-view:hover {
+.hro-onboarding-view:hover:not(:disabled) {
   background: #f8f5ed;
 }
+
+/* FEEDBACK MESSAGES */
 
 .hro-onboarding-message {
   padding: 12px 14px;
@@ -394,7 +509,22 @@
   color: #80683e;
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
+
+.hro-onboarding-message.success {
+  border: 1px solid #c9dfcc;
+  background: #edf6ee;
+  color: #326b3d;
+}
+
+.hro-onboarding-message.error {
+  border: 1px solid #edcaca;
+  background: #fff0f0;
+  color: #9b3e3e;
+}
+
+/* EMPTY STATE */
 
 .hro-onboarding-empty {
   padding: 35px 15px;
@@ -403,11 +533,15 @@
   font-size: 13px;
 }
 
+/* TABLET */
+
 @media (max-width: 900px) {
   .hro-onboarding-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* MOBILE */
 
 @media (max-width: 600px) {
   .hro-onboarding {
@@ -442,11 +576,34 @@
     grid-column: auto;
   }
 
+  .hro-onboarding-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
   .hro-onboarding-modal {
+    max-height: calc(100vh - 24px);
     padding: 19px;
   }
 
   .hro-onboarding-actions > button {
     flex: 1;
+  }
+
+  .hro-onboarding-filters input {
+    min-width: 100%;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .hro-onboarding *,
+  .hro-onboarding *::before,
+  .hro-onboarding *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

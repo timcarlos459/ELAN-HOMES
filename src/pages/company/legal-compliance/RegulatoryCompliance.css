@@ -497,3 +497,135 @@
     width: 100%;
   }
 }
+/* =========================================
+   FINAL RESPONSIVE & ACCESSIBILITY REFINEMENTS
+========================================= */
+
+.lrc-page,
+.lrc-page * {
+  box-sizing: border-box;
+}
+
+.lrc-page {
+  min-width: 0;
+}
+
+.lrc-header > div,
+.lrc-panel-heading > div,
+.lrc-modal-heading > div {
+  min-width: 0;
+}
+
+.lrc-page p,
+.lrc-page strong,
+.lrc-page td,
+.lrc-detail-section p {
+  overflow-wrap: anywhere;
+}
+
+/* BUTTON STATES */
+
+.lrc-page button:disabled,
+.lrc-page input:disabled,
+.lrc-page select:disabled,
+.lrc-page textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.lrc-page button:focus-visible,
+.lrc-page input:focus-visible,
+.lrc-page select:focus-visible,
+.lrc-page textarea:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.4);
+  outline-offset: 3px;
+}
+
+/* FEEDBACK MESSAGES */
+
+.lrc-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lrc-feedback.success {
+  border-color: #cce3d0;
+  background: #edf6ef;
+  color: #376d43;
+}
+
+.lrc-feedback.error {
+  border-color: #edcfca;
+  background: #fbefed;
+  color: #963f39;
+}
+
+.lrc-feedback button {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+/* TABLE OVERFLOW */
+
+.lrc-table-wrapper {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* MODAL SCROLLING */
+
+.lrc-backdrop {
+  overscroll-behavior: contain;
+}
+
+.lrc-modal {
+  overscroll-behavior: contain;
+}
+
+.lrc-detail-grid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .lrc-feedback {
+    align-items: flex-start;
+  }
+
+  .lrc-header .lrc-primary-button {
+    width: 100%;
+  }
+
+  .lrc-modal-heading h2 {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .lrc-page *,
+  .lrc-page *::before,
+  .lrc-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

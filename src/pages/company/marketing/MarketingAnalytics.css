@@ -441,3 +441,76 @@
     width: 100%;
   }
 }
+
+/* CLEANUP & ACCESSIBILITY */
+
+.ma-workspace,
+.ma-workspace * {
+  box-sizing: border-box;
+}
+
+.ma-workspace {
+  min-width: 0;
+}
+
+.ma-report-card,
+.ma-report-top > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ma-feedback {
+  padding: 13px 16px;
+  border: 1px solid #e9e4da;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ma-success {
+  background: #edf5ed;
+  color: #386b40;
+}
+
+.ma-error {
+  background: #fbefed;
+  color: #98483f;
+  border-color: #e8c9c4;
+}
+
+.ma-workspace button:disabled,
+.ma-workspace select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ma-workspace button:focus-visible,
+.ma-workspace input:focus-visible,
+.ma-workspace select:focus-visible,
+.ma-workspace textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 2px;
+}
+
+.ma-report-notes,
+.ma-notice {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .ma-report-metrics {
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-workspace *,
+  .ma-workspace *::before,
+  .ma-workspace *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

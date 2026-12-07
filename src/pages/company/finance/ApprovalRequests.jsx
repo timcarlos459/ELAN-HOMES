@@ -9,51 +9,6 @@ import {
   subscribeToFinanceUpdates,
 } from "./financeBudgetStore";
 
-const initialRequests = [
-  {
-    id: "APR001",
-    department: "Marketing",
-    requestedBy: "Marketing Department Head",
-    requestType: "Budget Increase",
-    currentAmount: 350000,
-    proposedAmount: 420000,
-    reason: "Additional marketing campaigns and property promotion.",
-    submittedAt: "30 Nov 2026",
-    status: "Pending Finance Review",
-    financeComment: "",
-    directorComment: "",
-    ceoComment: "",
-    history: [
-      {
-        action: "Request submitted",
-        by: "Marketing Department Head",
-        date: "30 Nov 2026",
-      },
-    ],
-  },
-  {
-    id: "APR002",
-    department: "Technology & IT",
-    requestedBy: "Technology & IT Department Head",
-    requestType: "Budget Reduction",
-    currentAmount: 300000,
-    proposedAmount: 260000,
-    reason: "Reduced expenditure requirements for this period.",
-    submittedAt: "30 Nov 2026",
-    status: "Pending Finance Review",
-    financeComment: "",
-    directorComment: "",
-    ceoComment: "",
-    history: [
-      {
-        action: "Request submitted",
-        by: "Technology & IT Department Head",
-        date: "30 Nov 2026",
-      },
-    ],
-  },
-];
-
 const reviewerRoles = ["Finance & Accounts", "Company Director", "CEO"];
 
 const OPEN_REQUEST_STATUSES = [
@@ -73,23 +28,18 @@ const formatCurrency = (amount) =>
 const getToday = () => new Date().toLocaleDateString("en-GB");
 
 const ApprovalRequests = () => {
-  const [requests, setRequests] = useState(() =>
-    readBudgetChangeRequests(initialRequests),
-  );
+  const [requests, setRequests] = useState(() => readBudgetChangeRequests([]));
 
   const [reviewerRole, setReviewerRole] = useState("Finance & Accounts");
 
-  const [selectedRequestId, setSelectedRequestId] = useState(
-    () => readBudgetChangeRequests(initialRequests)[0]?.id || "",
-  );
-
+  const [selectedRequestId, setSelectedRequestId] = useState("");
   const [comment, setComment] = useState("");
   const [message, setMessage] = useState("");
 
-  // Refresh requests when another finance module changes shared records.
+  // Refresh requests when another Finance module changes shared records.
   useEffect(() => {
     const refreshRequests = () => {
-      setRequests(readBudgetChangeRequests(initialRequests));
+      setRequests(readBudgetChangeRequests([]));
     };
 
     return subscribeToFinanceUpdates(refreshRequests);
@@ -115,8 +65,7 @@ const ApprovalRequests = () => {
     (request) => request.status === "Rejected",
   ).length;
 
-  // Save request updates without performing side effects inside a
-  // React state updater.
+  // Persist first, then update the React state.
   const updateRequest = (requestId, updates, historyEntry) => {
     const updatedRequests = requests.map((request) =>
       request.id === requestId
@@ -134,11 +83,13 @@ const ApprovalRequests = () => {
         : request,
     );
 
-    setRequests(updatedRequests);
     saveBudgetChangeRequests(updatedRequests);
+    setRequests(updatedRequests);
+
+    return updatedRequests;
   };
 
-  // Keep the matching department budget's request status synchronised.
+  // Keep a linked department budget's request status synchronised.
   const updateLinkedBudgetRequest = (request, updates) => {
     if (!request.budgetId) return;
 
@@ -148,7 +99,9 @@ const ApprovalRequests = () => {
       (budget) => budget.id === request.budgetId,
     );
 
-    if (!matchingBudget) return;
+    if (!matchingBudget) {
+      throw new Error("The linked department budget could not be found.");
+    }
 
     const updatedBudgets = budgets.map((budget) =>
       budget.id === request.budgetId
@@ -180,120 +133,121 @@ const ApprovalRequests = () => {
     const cleanComment = comment.trim();
     const decisionDate = new Date().toISOString();
 
-    if (
-      reviewerRole === "Finance & Accounts" &&
-      request.status === "Pending Finance Review"
-    ) {
-      if (action !== "forward") return;
+    try {
+      if (
+        reviewerRole === "Finance & Accounts" &&
+        request.status === "Pending Finance Review"
+      ) {
+        if (action !== "forward") return;
 
-      updateRequest(
-        request.id,
-        {
+        const updates = {
           status: "Under Director Review",
           financeComment: cleanComment,
-        },
-        {
+        };
+
+        updateLinkedBudgetRequest(request, {
+          status: updates.status,
+          financeComment: cleanComment,
+          financeReviewedAt: decisionDate,
+        });
+
+        updateRequest(request.id, updates, {
           action: "Reviewed and forwarded to Company Director",
           by: "Finance & Accounts",
           comment: cleanComment,
-        },
-      );
+        });
 
-      updateLinkedBudgetRequest(request, {
-        status: "Under Director Review",
-        financeComment: cleanComment,
-        financeReviewedAt: decisionDate,
-      });
+        setMessage("Request forwarded to the Company Director.");
+      } else if (
+        reviewerRole === "Company Director" &&
+        request.status === "Under Director Review"
+      ) {
+        if (action !== "forward") return;
 
-      setMessage("Request forwarded to the Company Director.");
-    } else if (
-      reviewerRole === "Company Director" &&
-      request.status === "Under Director Review"
-    ) {
-      if (action !== "forward") return;
-
-      updateRequest(
-        request.id,
-        {
+        const updates = {
           status: "Awaiting CEO Approval",
           directorComment: cleanComment,
-        },
-        {
+        };
+
+        updateLinkedBudgetRequest(request, {
+          status: updates.status,
+          directorComment: cleanComment,
+          directorReviewedAt: decisionDate,
+        });
+
+        updateRequest(request.id, updates, {
           action: "Reviewed and forwarded to CEO",
           by: "Company Director",
           comment: cleanComment,
-        },
-      );
+        });
 
-      updateLinkedBudgetRequest(request, {
-        status: "Awaiting CEO Approval",
-        directorComment: cleanComment,
-        directorReviewedAt: decisionDate,
-      });
-
-      setMessage("Request forwarded to the CEO for final decision.");
-    } else if (
-      reviewerRole === "CEO" &&
-      request.status === "Awaiting CEO Approval"
-    ) {
-      if (action === "approve") {
-        updateRequest(
-          request.id,
-          {
+        setMessage("Request forwarded to the CEO for final decision.");
+      } else if (
+        reviewerRole === "CEO" &&
+        request.status === "Awaiting CEO Approval"
+      ) {
+        if (action === "approve") {
+          const updates = {
             status: "Approved - Awaiting Finance Update",
             ceoComment: cleanComment,
             approvedAmount: request.proposedAmount,
             approvedAt: decisionDate,
-          },
-          {
+          };
+
+          updateLinkedBudgetRequest(request, {
+            status: updates.status,
+            ceoComment: cleanComment,
+            approvedAt: decisionDate,
+          });
+
+          updateRequest(request.id, updates, {
             action: "Final budget adjustment approved",
             by: "CEO",
             comment: cleanComment,
-          },
-        );
+          });
 
-        updateLinkedBudgetRequest(request, {
-          status: "Approved - Awaiting Finance Update",
-          ceoComment: cleanComment,
-          approvedAt: decisionDate,
-        });
-
-        setMessage(
-          "CEO approval recorded. Finance can now update the official budget.",
-        );
-      } else if (action === "reject") {
-        updateRequest(
-          request.id,
-          {
+          setMessage(
+            "CEO approval recorded. Finance can now update the official budget.",
+          );
+        } else if (action === "reject") {
+          const updates = {
             status: "Rejected",
             ceoComment: cleanComment,
             rejectedAt: decisionDate,
-          },
-          {
+          };
+
+          updateLinkedBudgetRequest(request, {
+            status: updates.status,
+            ceoComment: cleanComment,
+            rejectedAt: decisionDate,
+          });
+
+          updateRequest(request.id, updates, {
             action: "Budget adjustment rejected",
             by: "CEO",
             comment: cleanComment,
-          },
-        );
+          });
 
-        updateLinkedBudgetRequest(request, {
-          status: "Rejected",
-          ceoComment: cleanComment,
-          rejectedAt: decisionDate,
-        });
-
+          setMessage(
+            "Request rejected. The original approved budget remains unchanged.",
+          );
+        } else {
+          return;
+        }
+      } else {
         setMessage(
-          "Request rejected. The original approved budget remains unchanged.",
+          "This request is not currently awaiting action from the selected reviewer.",
         );
+        return;
       }
-    } else {
-      setMessage(
-        "This request is not currently awaiting action from the selected reviewer.",
-      );
-      return;
-    }
 
-    setComment("");
+      setComment("");
+    } catch (error) {
+      setMessage(
+        error.message ||
+          "The review could not be saved. Please check the stored Finance records.",
+      );
+    }
   };
 
   // Finance applies an adjustment only after final CEO approval.
@@ -312,81 +266,85 @@ const ApprovalRequests = () => {
 
     if (!request.budgetId) {
       setMessage(
-        "This demonstration request is not linked to a budget record. It cannot update an official allocation.",
+        "This request is not linked to a budget record. It cannot update an official allocation.",
       );
       return;
     }
 
-    const budgets = readDepartmentBudgets([]);
+    try {
+      const budgets = readDepartmentBudgets([]);
 
-    const matchingBudget = budgets.find(
-      (budget) => budget.id === request.budgetId,
-    );
+      const matchingBudget = budgets.find(
+        (budget) => budget.id === request.budgetId,
+      );
 
-    if (!matchingBudget) {
-      setMessage("The original budget record could not be found.");
-      return;
-    }
+      if (!matchingBudget) {
+        throw new Error("The original budget record could not be found.");
+      }
 
-    if (matchingBudget.status !== "Approved") {
-      setMessage("Only an approved budget can receive this adjustment.");
-      return;
-    }
+      if (matchingBudget.status !== "Approved") {
+        throw new Error("Only an approved budget can receive this adjustment.");
+      }
 
-    if (
-      matchingBudget.changeRequest?.id &&
-      matchingBudget.changeRequest.id !== request.id
-    ) {
+      if (
+        matchingBudget.changeRequest?.id &&
+        matchingBudget.changeRequest.id !== request.id
+      ) {
+        throw new Error(
+          "The budget is linked to a different adjustment request. Finance must review the records before proceeding.",
+        );
+      }
+
+      const appliedAt = new Date().toISOString();
+
+      const updatedBudgets = budgets.map((budget) =>
+        budget.id === request.budgetId
+          ? {
+              ...budget,
+              amount: Number(request.proposedAmount),
+              changeRequest: {
+                ...(budget.changeRequest || {}),
+                id: request.id,
+                proposedAmount: request.proposedAmount,
+                reason: request.reason,
+                status: "Completed",
+                appliedAt,
+                appliedBy: "Finance & Accounts",
+              },
+            }
+          : budget,
+      );
+
+      saveDepartmentBudgets(updatedBudgets);
+
+      updateRequest(
+        request.id,
+        {
+          status: "Applied",
+          appliedAt,
+          appliedBy: "Finance & Accounts",
+        },
+        {
+          action: "Approved adjustment applied to official budget",
+          by: "Finance & Accounts",
+        },
+      );
+
       setMessage(
-        "The budget is linked to a different adjustment request. Finance must review the records before proceeding.",
+        "The approved adjustment has been applied to the official department budget.",
       );
-      return;
+    } catch (error) {
+      setMessage(
+        error.message || "The approved budget adjustment could not be applied.",
+      );
     }
-
-    const appliedAt = new Date().toISOString();
-
-    const updatedBudgets = budgets.map((budget) =>
-      budget.id === request.budgetId
-        ? {
-            ...budget,
-            amount: Number(request.proposedAmount),
-            changeRequest: {
-              ...(budget.changeRequest || {}),
-              id: request.id,
-              proposedAmount: request.proposedAmount,
-              reason: request.reason,
-              status: "Completed",
-              appliedAt,
-              appliedBy: "Finance & Accounts",
-            },
-          }
-        : budget,
-    );
-
-    saveDepartmentBudgets(updatedBudgets);
-
-    updateRequest(
-      request.id,
-      {
-        status: "Applied",
-        appliedAt,
-        appliedBy: "Finance & Accounts",
-      },
-      {
-        action: "Approved adjustment applied to official budget",
-        by: "Finance & Accounts",
-      },
-    );
-
-    setMessage(
-      "The approved adjustment has been applied to the official department budget.",
-    );
   };
 
   const getStatusClass = (status) => {
     switch (status) {
       case "Approved":
       case "Applied":
+      case "Approved - Awaiting Finance Update":
         return "approved";
 
       case "Rejected":
@@ -397,9 +355,6 @@ const ApprovalRequests = () => {
 
       case "Under Director Review":
         return "director";
-
-      case "Approved - Awaiting Finance Update":
-        return "approved";
 
       default:
         return "pending";
@@ -423,7 +378,9 @@ const ApprovalRequests = () => {
       <div className="approval-header">
         <div>
           <span className="approval-eyebrow">FINANCIAL GOVERNANCE</span>
+
           <h2>Budget Approval Requests</h2>
+
           <p>
             Review and track departmental budget adjustment requests through the
             company's approval process.
@@ -488,7 +445,8 @@ const ApprovalRequests = () => {
 
           {requests.length === 0 ? (
             <p className="approval-empty">
-              No budget adjustment requests have been submitted.
+              No budget adjustment requests have been submitted yet. Requests
+              created through Department Budgets will appear here.
             </p>
           ) : (
             requests.map((request) => (
@@ -533,7 +491,8 @@ const ApprovalRequests = () => {
         <section className="approval-request-details">
           {!selectedRequest ? (
             <div className="approval-empty">
-              Select a request to view its details.
+              Select a request to view its details. New requests will appear
+              here when submitted.
             </div>
           ) : (
             <>
@@ -558,17 +517,17 @@ const ApprovalRequests = () => {
               <div className="approval-request-information">
                 <div>
                   <span>Submitted By</span>
-                  <strong>{selectedRequest.requestedBy}</strong>
+                  <strong>{selectedRequest.requestedBy || "—"}</strong>
                 </div>
 
                 <div>
                   <span>Request Type</span>
-                  <strong>{selectedRequest.requestType}</strong>
+                  <strong>{selectedRequest.requestType || "—"}</strong>
                 </div>
 
                 <div>
                   <span>Submission Date</span>
-                  <strong>{selectedRequest.submittedAt}</strong>
+                  <strong>{selectedRequest.submittedAt || "—"}</strong>
                 </div>
 
                 {selectedRequest.period && (
@@ -599,8 +558,8 @@ const ApprovalRequests = () => {
                   <strong>
                     {formatCurrency(
                       Math.abs(
-                        selectedRequest.proposedAmount -
-                          selectedRequest.currentAmount,
+                        Number(selectedRequest.proposedAmount || 0) -
+                          Number(selectedRequest.currentAmount || 0),
                       ),
                     )}
                   </strong>
@@ -609,7 +568,7 @@ const ApprovalRequests = () => {
 
               <div className="approval-reason">
                 <h4>Reason for Adjustment</h4>
-                <p>{selectedRequest.reason}</p>
+                <p>{selectedRequest.reason || "No reason provided."}</p>
               </div>
 
               <div className="approval-review-comments">
@@ -754,6 +713,12 @@ const ApprovalRequests = () => {
             </>
           )}
         </section>
+      </div>
+
+      <div className="approval-demo-notice">
+        Frontend demonstration only. The reviewer selector does not enforce
+        actual employee permissions. Approval records are stored locally and are
+        not a secure or multi-user approval system.
       </div>
     </div>
   );

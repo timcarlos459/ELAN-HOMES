@@ -525,3 +525,162 @@
     flex-direction: column;
   }
 }
+/* ACCESSIBILITY AND INTERACTION */
+.em-workspace button:focus-visible,
+.em-workspace a:focus-visible,
+.em-workspace input:focus-visible,
+.em-workspace select:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+.em-table-wrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c9b58f #f5f2ec;
+}
+
+.em-table-wrap::-webkit-scrollbar {
+  height: 7px;
+}
+
+.em-table-wrap::-webkit-scrollbar-track {
+  background: #f5f2ec;
+}
+
+.em-table-wrap::-webkit-scrollbar-thumb {
+  background: #c9b58f;
+  border-radius: 10px;
+}
+
+/* BUTTON INTERACTIONS */
+.em-primary-btn,
+.em-secondary-btn,
+.em-view-btn,
+.em-close-btn {
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.em-primary-btn:active,
+.em-secondary-btn:active,
+.em-view-btn:active {
+  transform: translateY(1px);
+}
+
+/* TABLE AND PANEL REFINEMENTS */
+.em-panel,
+.em-stat-card,
+.em-department-card,
+.em-administration-card {
+  min-width: 0;
+}
+
+.em-table tbody tr:hover {
+  background: #fdfbf7;
+}
+
+.em-table td {
+  overflow-wrap: anywhere;
+}
+
+.em-empty {
+  line-height: 1.7;
+}
+
+/* MODAL REFINEMENTS */
+.em-modal-overlay {
+  overflow-y: auto;
+}
+
+.em-modal {
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+
+.em-close-btn {
+  flex-shrink: 0;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.em-close-btn:hover {
+  color: #9a7b45;
+}
+
+/* RESPONSIVE REFINEMENTS */
+@media (max-width: 700px) {
+  .em-header {
+    gap: 16px;
+  }
+
+  .em-header-actions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .em-header-actions a,
+  .em-header-actions button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .em-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .em-record-count {
+    white-space: normal;
+  }
+
+  .em-modal {
+    padding: 19px;
+    max-height: 85vh;
+  }
+}
+
+@media (max-width: 430px) {
+  .em-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .em-stat-card {
+    padding: 12px;
+  }
+
+  .em-stat-card strong {
+    font-size: 21px;
+  }
+
+  .em-department-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .em-profile-details {
+    grid-template-columns: 1fr;
+  }
+
+  .em-modal-overlay {
+    padding: 10px;
+  }
+
+  .em-modal {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .em-workspace *,
+  .em-workspace *::before,
+  .em-workspace *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

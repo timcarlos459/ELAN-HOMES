@@ -10,7 +10,7 @@ import {
 } from "../finance/financeBudgetStore";
 
 import {
-  readWeeklyReports,
+  readWeeklyReportsStrict,
   saveWeeklyReports,
   subscribeToWeeklyReportUpdates,
 } from "../finance/financeWeeklyReportsStore";
@@ -18,36 +18,23 @@ import {
 const DEPARTMENT = "Technology & IT";
 const BUDGET_KEY = "elanTechnologyITExpenses";
 
-const INITIAL_BUDGET = [
-  {
-    id: 6,
-    department: DEPARTMENT,
-    period: "November 2026",
-    amount: 300000,
-    spent: 190000,
-    status: "Approved",
-    changeRequest: null,
-  },
+const EXPENSE_CATEGORIES = [
+  "Software & Subscriptions",
+  "Hardware & Equipment",
+  "Website & Hosting",
+  "Internet & Communication",
+  "Repairs & Maintenance",
+  "Cybersecurity",
+  "IT Support & Services",
+  "Other",
 ];
 
-const readExpenses = () => {
-  try {
-    return JSON.parse(localStorage.getItem(BUDGET_KEY) || "[]");
-  } catch {
-    return [];
-  }
-};
-
-const saveExpenses = (expenses) => {
-  localStorage.setItem(BUDGET_KEY, JSON.stringify(expenses));
-};
-
-const money = (value) =>
-  new Intl.NumberFormat("en-KE", {
-    style: "currency",
-    currency: "KES",
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+const OPEN_CHANGE_STATUSES = [
+  "Pending Finance Review",
+  "Under Director Review",
+  "Awaiting CEO Approval",
+  "Approved - Awaiting Finance Update",
+];
 
 const today = () => {
   const date = new Date();
@@ -57,8 +44,198 @@ const today = () => {
 
   return `${year}-${month}-${day}`;
 };
+
+const createId = (prefix) => {
+  const uniqueId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  return `${prefix}-${uniqueId}`;
+};
+
+const money = (value) =>
+  new Intl.NumberFormat("en-KE", {
+    style: "currency",
+    currency: "KES",
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
+const readExpenses = () => {
+  try {
+    const stored = localStorage.getItem(BUDGET_KEY);
+
+    if (stored === null) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    return {
+      records: parsed.filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          item.department === DEPARTMENT &&
+          item.id,
+      ),
+      error: false,
+    };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const saveExpenses = (records) => {
+  try {
+    if (!Array.isArray(records)) return false;
+
+    localStorage.setItem(BUDGET_KEY, JSON.stringify(records));
+
+    const saved = JSON.parse(localStorage.getItem(BUDGET_KEY) || "null");
+
+    if (!Array.isArray(saved) || saved.length !== records.length) {
+      return false;
+    }
+
+    return records.every((record) => {
+      const matchingRecord = saved.find((item) => item.id === record.id);
+
+      return (
+        matchingRecord &&
+        JSON.stringify(matchingRecord) === JSON.stringify(record)
+      );
+    });
+  } catch {
+    return false;
+  }
+};
+
+const readBudgets = () => {
+  try {
+    const records = readDepartmentBudgets([]);
+
+    return Array.isArray(records)
+      ? { records, error: false }
+      : { records: [], error: true };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const readReports = () => {
+  try {
+    const records = readWeeklyReportsStrict();
+
+    return Array.isArray(records)
+      ? { records, error: false }
+      : { records: [], error: true };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const readChangeRequests = () => {
+  try {
+    const records = readBudgetChangeRequests([]);
+
+    return Array.isArray(records)
+      ? { records, error: false }
+      : { records: [], error: true };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const persistBudgets = (records) => {
+  try {
+    if (!Array.isArray(records)) return false;
+
+    const result = saveDepartmentBudgets(records);
+
+    if (result === false) return false;
+
+    const saved = readBudgets();
+
+    if (saved.error || saved.records.length !== records.length) {
+      return false;
+    }
+
+    return records.every((record) => {
+      const item = saved.records.find((entry) => entry.id === record.id);
+
+      return (
+        item &&
+        Number(item.amount) === Number(record.amount) &&
+        Number(item.spent) === Number(record.spent) &&
+        item.status === record.status &&
+        item.changeRequest?.id === record.changeRequest?.id
+      );
+    });
+  } catch {
+    return false;
+  }
+};
+
+const persistReports = (records) => {
+  try {
+    if (!Array.isArray(records)) return false;
+
+    saveWeeklyReports(records);
+
+    const saved = readReports();
+
+    if (saved.error || saved.records.length !== records.length) {
+      return false;
+    }
+
+    return records.every((record) => {
+      const item = saved.records.find((entry) => entry.id === record.id);
+
+      return item && JSON.stringify(item) === JSON.stringify(record);
+    });
+  } catch {
+    return false;
+  }
+};
+
+const persistChangeRequests = (records) => {
+  try {
+    if (!Array.isArray(records)) return false;
+
+    const result = saveBudgetChangeRequests(records);
+
+    if (result === false) return false;
+
+    const saved = readChangeRequests();
+
+    if (saved.error || saved.records.length !== records.length) {
+      return false;
+    }
+
+    return records.every((record) => {
+      const item = saved.records.find((entry) => entry.id === record.id);
+
+      return item && JSON.stringify(item) === JSON.stringify(record);
+    });
+  } catch {
+    return false;
+  }
+};
+
 const getWeekRange = (dateValue) => {
+  if (!dateValue) return { start: "", end: "" };
+
   const date = new Date(`${dateValue}T12:00:00`);
+
+  if (Number.isNaN(date.getTime())) {
+    return { start: "", end: "" };
+  }
+
   const day = date.getDay();
   const difference = day === 0 ? -6 : 1 - day;
 
@@ -72,6 +249,7 @@ const getWeekRange = (dateValue) => {
     const year = item.getFullYear();
     const month = String(item.getMonth() + 1).padStart(2, "0");
     const dayNumber = String(item.getDate()).padStart(2, "0");
+
     return `${year}-${month}-${dayNumber}`;
   };
 
@@ -81,40 +259,66 @@ const getWeekRange = (dateValue) => {
   };
 };
 
-const formatDate = (value) =>
-  value
-    ? new Date(`${value}T12:00:00`).toLocaleDateString("en-KE", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "—";
+const formatDate = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(`${value}T12:00:00`);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const getPeriodTimestamp = (period) => {
+  if (!period) return 0;
+
+  const timestamp = new Date(`1 ${period}`).getTime();
+
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+};
+
+const getCurrentApprovedBudget = (records) => {
+  return (
+    [...records]
+      .filter(
+        (item) => item.department === DEPARTMENT && item.status === "Approved",
+      )
+      .sort(
+        (a, b) => getPeriodTimestamp(b.period) - getPeriodTimestamp(a.period),
+      )[0] || null
+  );
+};
+
+const emptyExpenseForm = () => ({
+  date: today(),
+  purpose: "",
+  category: "Software & Subscriptions",
+  amount: "",
+  receiptReference: "",
+  receiptName: "",
+});
 
 const TechnologyBudget = () => {
-  const [budgets, setBudgets] = useState(() =>
-    readDepartmentBudgets(INITIAL_BUDGET),
-  );
-
-  const [expenses, setExpenses] = useState(readExpenses);
-  const [weeklyReports, setWeeklyReports] = useState(() =>
-    readWeeklyReports([]),
+  const [budgets, setBudgets] = useState(() => readBudgets().records);
+  const [expenses, setExpenses] = useState(() => readExpenses().records);
+  const [weeklyReports, setWeeklyReports] = useState(
+    () => readReports().records,
   );
 
   const [activeView, setActiveView] = useState("overview");
   const [staffRole, setStaffRole] = useState("Department Head");
+
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("info");
+  const [storageError, setStorageError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [expenseForm, setExpenseForm] = useState({
-    date: today(),
-    purpose: "",
-    category: "Software & Subscriptions",
-    amount: "",
-    receiptReference: "",
-    receiptName: "",
-  });
-
+  const [expenseForm, setExpenseForm] = useState(emptyExpenseForm);
   const [receiptFile, setReceiptFile] = useState(null);
-
   const [weekDate, setWeekDate] = useState(today());
 
   const [changeForm, setChangeForm] = useState({
@@ -123,44 +327,145 @@ const TechnologyBudget = () => {
   });
 
   const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const showFeedback = (text, type = "info") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
+  const refreshAllRecords = () => {
+    const expenseResult = readExpenses();
+    const budgetResult = readBudgets();
+    const reportResult = readReports();
+    const requestResult = readChangeRequests();
+
+    if (
+      expenseResult.error ||
+      budgetResult.error ||
+      reportResult.error ||
+      requestResult.error
+    ) {
+      setStorageError(true);
+      showFeedback(
+        "Some records could not be read. Review the browser storage before making financial changes.",
+        "error",
+      );
+      return false;
+    }
+
+    setExpenses(expenseResult.records);
+    setBudgets(budgetResult.records);
+    setWeeklyReports(reportResult.records);
+    setStorageError(false);
+
+    showFeedback("Financial records refreshed successfully.", "success");
+    return true;
+  };
+
+  const handleRefreshRecords = () => {
+    if (refreshing) return;
+
+    setRefreshing(true);
+
+    const success = refreshAllRecords();
+
+    setRefreshing(false);
+
+    if (!success) {
+      showFeedback(
+        "Refresh was unsuccessful. Financial changes remain blocked until records can be verified.",
+        "error",
+      );
+    }
+  };
 
   useEffect(() => {
+    const initialExpenses = readExpenses();
+    const initialBudgets = readBudgets();
+    const initialReports = readReports();
+    const initialRequests = readChangeRequests();
+    if (
+      initialBudgets.error ||
+      initialExpenses.error ||
+      initialReports.error ||
+      initialRequests.error
+    ) {
+      queueMicrotask(() => {
+        setStorageError(true);
+      });
+    }
+
     const refreshBudgets = () => {
-      setBudgets(readDepartmentBudgets(INITIAL_BUDGET));
+      const result = readBudgets();
+
+      if (!result.error) {
+        setBudgets(result.records);
+      } else {
+        setStorageError(true);
+      }
     };
 
     const refreshReports = () => {
-      setWeeklyReports(readWeeklyReports([]));
+      const result = readReports();
+
+      if (!result.error) {
+        setWeeklyReports(result.records);
+      } else {
+        setStorageError(true);
+      }
+    };
+
+    const refreshExpenses = (event) => {
+      if (event?.key && event.key !== BUDGET_KEY) return;
+
+      const result = readExpenses();
+
+      if (!result.error) {
+        setExpenses(result.records);
+      } else {
+        setStorageError(true);
+      }
     };
 
     const unsubscribeFinance = subscribeToFinanceUpdates(refreshBudgets);
+
     const unsubscribeReports = subscribeToWeeklyReportUpdates(refreshReports);
+
+    window.addEventListener("storage", refreshExpenses);
 
     return () => {
       unsubscribeFinance();
       unsubscribeReports();
+      window.removeEventListener("storage", refreshExpenses);
     };
   }, []);
 
-  const departmentBudgets = budgets.filter(
-    (item) => item.department === DEPARTMENT && item.status === "Approved",
+  const departmentBudgets = useMemo(
+    () =>
+      budgets
+        .filter(
+          (item) =>
+            item.department === DEPARTMENT && item.status === "Approved",
+        )
+        .sort(
+          (a, b) => getPeriodTimestamp(b.period) - getPeriodTimestamp(a.period),
+        ),
+    [budgets],
   );
 
-  const currentBudget = departmentBudgets.length
-    ? [...departmentBudgets].sort((a, b) => {
-        const dateA = new Date(`1 ${a.period}`);
-        const dateB = new Date(`1 ${b.period}`);
-
-        return dateB - dateA;
-      })[0]
-    : null;
+  const currentBudget = departmentBudgets[0] || null;
 
   const totalSpent = currentBudget ? Number(currentBudget.spent) || 0 : 0;
+
   const allocation = currentBudget ? Number(currentBudget.amount) || 0 : 0;
+
   const balance = allocation - totalSpent;
 
   const percentage =
-    allocation > 0 ? Math.min((totalSpent / allocation) * 100, 100) : 0;
+    allocation > 0
+      ? Math.min(Math.max((totalSpent / allocation) * 100, 0), 100)
+      : 0;
 
   const departmentExpenses = useMemo(
     () =>
@@ -177,27 +482,27 @@ const TechnologyBudget = () => {
   );
 
   const weeklyTotal = weeklyExpenses.reduce(
-    (sum, item) => sum + Number(item.amount || 0),
+    (sum, item) => sum + (Number(item.amount) || 0),
     0,
   );
 
-  const existingWeeklyReport = weeklyReports.find(
-    (report) =>
-      report.department === DEPARTMENT &&
-      report.weekStart === week.start &&
-      report.weekEnd === week.end,
+  const departmentReports = useMemo(
+    () =>
+      weeklyReports
+        .filter((item) => item.department === DEPARTMENT)
+        .sort((a, b) =>
+          String(b.submittedAt).localeCompare(String(a.submittedAt)),
+        ),
+    [weeklyReports],
   );
 
-  const openChangeStatuses = [
-    "Pending Finance Review",
-    "Under Director Review",
-    "Awaiting CEO Approval",
-    "Approved - Awaiting Finance Update",
-  ];
+  const existingWeeklyReport = departmentReports.find(
+    (report) => report.weekStart === week.start && report.weekEnd === week.end,
+  );
 
   const hasOpenChangeRequest = Boolean(
     currentBudget?.changeRequest?.status &&
-    openChangeStatuses.includes(currentBudget.changeRequest.status),
+    OPEN_CHANGE_STATUSES.includes(currentBudget.changeRequest.status),
   );
 
   const updateExpenseField = (event) => {
@@ -227,13 +532,13 @@ const TechnologyBudget = () => {
     ];
 
     if (!allowed.includes(file.type)) {
-      setMessage("Please select a PDF, JPG, PNG or WEBP receipt.");
+      showFeedback("Please select a PDF, JPG, PNG or WEBP receipt.", "error");
       event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setMessage("Receipt must not exceed 5MB.");
+      showFeedback("Receipt must not exceed 5MB.", "error");
       event.target.value = "";
       return;
     }
@@ -245,22 +550,54 @@ const TechnologyBudget = () => {
       receiptName: file.name,
     }));
 
-    setMessage("");
+    showFeedback("Receipt selected. The file itself is not uploaded yet.");
+  };
+
+  const resetExpenseForm = () => {
+    setExpenseForm(emptyExpenseForm());
+    setReceiptFile(null);
   };
 
   const handleAddExpense = (event) => {
     event.preventDefault();
 
-    if (staffRole !== "Department Head") {
-      setMessage(
-        "Only the Department Head can record departmental expenditure.",
+    if (submitting) return;
+
+    if (storageError) {
+      showFeedback(
+        "Refresh and verify financial records before recording expenditure.",
+        "error",
       );
       return;
     }
 
-    if (!currentBudget) {
-      setMessage(
-        "There is no approved Technology & IT budget for this period.",
+    if (staffRole !== "Department Head") {
+      showFeedback(
+        "Only the Department Head can record departmental expenditure.",
+        "error",
+      );
+      return;
+    }
+
+    const latestExpenses = readExpenses();
+    const latestBudgets = readBudgets();
+
+    if (latestExpenses.error || latestBudgets.error) {
+      setStorageError(true);
+      showFeedback(
+        "Saved financial records could not be read. No changes were made.",
+        "error",
+      );
+      return;
+    }
+
+    const latestBudget = getCurrentApprovedBudget(latestBudgets.records);
+
+    if (!latestBudget) {
+      setBudgets(latestBudgets.records);
+      showFeedback(
+        "Finance must approve a Technology & IT budget before expenditure can be recorded.",
+        "error",
       );
       return;
     }
@@ -270,19 +607,33 @@ const TechnologyBudget = () => {
     if (
       !expenseForm.purpose.trim() ||
       !expenseForm.date ||
-      !Number.isFinite(amount) ||
+      !Number.isSafeInteger(amount) ||
       amount <= 0
     ) {
-      setMessage("Enter a valid date, expense description and amount.");
+      showFeedback(
+        "Enter a valid date, expense description and whole-number amount.",
+        "error",
+      );
       return;
     }
 
+    if (expenseForm.date > today()) {
+      showFeedback("The expense date cannot be in the future.", "error");
+      return;
+    }
+
+    setSubmitting(true);
+
     const newExpense = {
-      id: `TIT-EXP-${Date.now()}`,
+      id: createId("TIT-EXP"),
       department: DEPARTMENT,
+      budgetId: latestBudget.id,
+      budgetPeriod: latestBudget.period || "",
       date: expenseForm.date,
       purpose: expenseForm.purpose.trim(),
-      category: expenseForm.category,
+      category: EXPENSE_CATEGORIES.includes(expenseForm.category)
+        ? expenseForm.category
+        : "Other",
       amount,
       receiptReference: expenseForm.receiptReference.trim(),
       receiptName: receiptFile?.name || expenseForm.receiptName || "",
@@ -290,9 +641,10 @@ const TechnologyBudget = () => {
       recordedAt: new Date().toISOString(),
     };
 
-    const nextExpenses = [...expenses, newExpense];
-    const nextBudgets = budgets.map((item) =>
-      item.id === currentBudget.id
+    const nextExpenses = [...latestExpenses.records, newExpense];
+
+    const nextBudgets = latestBudgets.records.map((item) =>
+      item.id === latestBudget.id
         ? {
             ...item,
             spent: (Number(item.spent) || 0) + amount,
@@ -300,63 +652,155 @@ const TechnologyBudget = () => {
         : item,
     );
 
-    saveExpenses(nextExpenses);
-    saveDepartmentBudgets(nextBudgets);
-
-    setExpenses(nextExpenses);
-    setBudgets(nextBudgets);
-
-    setExpenseForm({
-      date: today(),
-      purpose: "",
-      category: "Software & Subscriptions",
-      amount: "",
-      receiptReference: "",
-      receiptName: "",
-    });
-
-    setReceiptFile(null);
-    setShowExpenseForm(false);
-    setMessage("Expenditure recorded and the shared Finance budget updated.");
-  };
-
-  const handleSubmitWeeklyReport = () => {
-    if (staffRole !== "Department Head") {
-      setMessage("Only the Department Head can submit the weekly report.");
-      return;
-    }
-
-    if (!currentBudget) {
-      setMessage("No approved budget was found for Technology & IT.");
-      return;
-    }
-
-    if (weeklyExpenses.length === 0) {
-      setMessage("There are no recorded expenses for this reporting week.");
-      return;
-    }
-
-    if (existingWeeklyReport) {
-      setMessage(
-        `A report for ${week.start} to ${week.end} has already been submitted.`,
+    if (!persistBudgets(nextBudgets)) {
+      setSubmitting(false);
+      setStorageError(true);
+      showFeedback(
+        "The shared Finance budget could not be updated. No expense was recorded.",
+        "error",
       );
       return;
     }
 
-    const submittedAt = new Date().toISOString();
+    if (!saveExpenses(nextExpenses)) {
+      const expenseRollbackSucceeded = saveExpenses(latestExpenses.records);
+
+      const budgetRollbackSucceeded = persistBudgets(latestBudgets.records);
+
+      setSubmitting(false);
+      setStorageError(true);
+
+      showFeedback(
+        expenseRollbackSucceeded && budgetRollbackSucceeded
+          ? "The expense could not be saved. The attempted changes were reversed."
+          : "The expense could not be saved and rollback could not be confirmed. Finance must review the records.",
+        "error",
+      );
+      return;
+    }
+
+    setExpenses(nextExpenses);
+    setBudgets(nextBudgets);
+
+    resetExpenseForm();
+    setShowExpenseForm(false);
+    setSubmitting(false);
+
+    showFeedback(
+      "Expenditure recorded and the shared Finance budget updated.",
+      "success",
+    );
+  };
+
+  const handleSubmitWeeklyReport = () => {
+    if (submitting) return;
+
+    if (storageError) {
+      showFeedback(
+        "Refresh and verify financial records before submitting a report.",
+        "error",
+      );
+      return;
+    }
+
+    if (staffRole !== "Department Head") {
+      showFeedback(
+        "Only the Department Head can submit the weekly report.",
+        "error",
+      );
+      return;
+    }
+
+    if (!week.start || !week.end) {
+      showFeedback("Select a valid date for the reporting week.", "error");
+      return;
+    }
+
+    setSubmitting(true);
+
+    const latestReports = readReports();
+    const latestExpenses = readExpenses();
+    const latestBudgets = readBudgets();
+
+    if (latestReports.error || latestExpenses.error || latestBudgets.error) {
+      setStorageError(true);
+      setSubmitting(false);
+
+      showFeedback(
+        "Saved financial records could not be verified. The report was not submitted.",
+        "error",
+      );
+      return;
+    }
+
+    const latestBudget = getCurrentApprovedBudget(latestBudgets.records);
+
+    if (!latestBudget) {
+      setBudgets(latestBudgets.records);
+      setSubmitting(false);
+
+      showFeedback("No approved Technology & IT budget was found.", "error");
+      return;
+    }
+
+    const duplicate = latestReports.records.some(
+      (report) =>
+        report.department === DEPARTMENT &&
+        report.weekStart === week.start &&
+        report.weekEnd === week.end,
+    );
+
+    if (duplicate) {
+      setWeeklyReports(latestReports.records);
+      setSubmitting(false);
+
+      showFeedback(
+        `A report for ${week.start} to ${week.end} has already been submitted.`,
+        "error",
+      );
+      return;
+    }
+
+    const reportExpenses = latestExpenses.records.filter(
+      (item) =>
+        item.department === DEPARTMENT &&
+        item.date >= week.start &&
+        item.date <= week.end,
+    );
+
+    if (!reportExpenses.length) {
+      setSubmitting(false);
+
+      showFeedback(
+        "No saved expenses were found for this reporting week. Record expenditure first.",
+        "error",
+      );
+      return;
+    }
+
+    const reportTotal = reportExpenses.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0,
+    );
+
+    const latestAllocation = Number(latestBudget.amount) || 0;
+
+    const latestSpent = Number(latestBudget.spent) || 0;
 
     const report = {
-      id: `TIT-WEEK-${crypto.randomUUID()}`,
+      id: createId("TIT-WEEK"),
       department: DEPARTMENT,
+      budgetId: latestBudget.id,
+      budgetPeriod: latestBudget.period || "",
       status: "Submitted",
       submittedBy: "Department Head",
       weekStart: week.start,
       weekEnd: week.end,
-      totalSpent: weeklyTotal,
-      allocatedBudget: allocation,
-      remainingBudget: balance,
-      submittedAt,
-      expenses: weeklyExpenses.map((item) => ({
+      totalSpent: reportTotal,
+      allocatedBudget: latestAllocation,
+      remainingBudget: latestAllocation - latestSpent,
+      submittedAt: new Date().toISOString(),
+      expenses: reportExpenses.map((item) => ({
         id: item.id,
         purpose: item.purpose,
         category: item.category,
@@ -369,60 +813,138 @@ const TechnologyBudget = () => {
       reviewedBy: "",
     };
 
-    saveWeeklyReports([...weeklyReports, report]);
-    setWeeklyReports((previous) => [...previous, report]);
-    setMessage("Weekly expenditure report submitted to Finance successfully.");
+    const nextReports = [...latestReports.records, report];
+
+    if (!persistReports(nextReports)) {
+      setSubmitting(false);
+      setStorageError(true);
+
+      showFeedback(
+        "The weekly report could not be saved or verified. Review the records before retrying.",
+        "error",
+      );
+      return;
+    }
+
+    setWeeklyReports(nextReports);
+    setSubmitting(false);
+
+    showFeedback(
+      "Weekly expenditure report submitted to Finance successfully.",
+      "success",
+    );
   };
 
   const handleBudgetChangeRequest = (event) => {
     event.preventDefault();
 
+    if (submitting) return;
+
+    if (storageError) {
+      showFeedback(
+        "Refresh and verify financial records before submitting an adjustment request.",
+        "error",
+      );
+      return;
+    }
+
     if (staffRole !== "Department Head") {
-      setMessage("Only the Department Head can request a budget adjustment.");
-      return;
-    }
-
-    if (!currentBudget) {
-      setMessage("There is no approved budget to adjust.");
-      return;
-    }
-
-    if (hasOpenChangeRequest) {
-      setMessage("There is already a budget adjustment awaiting a decision.");
+      showFeedback(
+        "Only the Department Head can request a budget adjustment.",
+        "error",
+      );
       return;
     }
 
     const proposedAmount = Number(changeForm.proposedAmount);
     const reason = changeForm.reason.trim();
 
-    if (!Number.isFinite(proposedAmount) || proposedAmount <= 0 || !reason) {
-      setMessage("Enter a valid proposed amount and explain the reason.");
+    if (
+      !Number.isSafeInteger(proposedAmount) ||
+      proposedAmount <= 0 ||
+      !reason
+    ) {
+      showFeedback(
+        "Enter a valid whole-number proposed amount and explain the reason.",
+        "error",
+      );
       return;
     }
 
-    if (proposedAmount === allocation) {
-      setMessage("The proposed amount is the same as the current allocation.");
+    setSubmitting(true);
+
+    const latestBudgets = readBudgets();
+    const latestRequests = readChangeRequests();
+
+    if (latestBudgets.error || latestRequests.error) {
+      setStorageError(true);
+      setSubmitting(false);
+
+      showFeedback(
+        "Finance records could not be read. The request was not submitted.",
+        "error",
+      );
       return;
     }
 
-    const requests = readBudgetChangeRequests([]);
-    const requestId = `BCR-${crypto.randomUUID()}`;
+    const latestBudget = getCurrentApprovedBudget(latestBudgets.records);
+
+    if (!latestBudget) {
+      setBudgets(latestBudgets.records);
+      setSubmitting(false);
+
+      showFeedback(
+        "There is no approved Technology & IT allocation to adjust.",
+        "error",
+      );
+      return;
+    }
+
+    const latestAllocation = Number(latestBudget.amount) || 0;
+
+    if (proposedAmount === latestAllocation) {
+      setSubmitting(false);
+
+      showFeedback(
+        "The proposed amount is the same as the current approved allocation.",
+        "error",
+      );
+      return;
+    }
+
+    const budgetRequestOpen =
+      latestBudget.changeRequest?.status &&
+      OPEN_CHANGE_STATUSES.includes(latestBudget.changeRequest.status);
+
+    const existingRequest = latestRequests.records.some(
+      (item) =>
+        item.budgetId === latestBudget.id &&
+        OPEN_CHANGE_STATUSES.includes(item.status),
+    );
+
+    if (budgetRequestOpen || existingRequest) {
+      setBudgets(latestBudgets.records);
+      setSubmitting(false);
+
+      showFeedback(
+        "An adjustment request is already awaiting a decision for this allocation.",
+        "error",
+      );
+      return;
+    }
+
+    const requestId = createId("BCR");
     const submittedAt = new Date().toISOString();
-    const difference = proposedAmount - allocation;
+    const difference = proposedAmount - latestAllocation;
 
     const request = {
       id: requestId,
-      budgetId: currentBudget.id,
+      budgetId: latestBudget.id,
       department: DEPARTMENT,
-      period: currentBudget.period,
+      period: latestBudget.period,
       requestedBy: "Department Head",
-      requestType:
-        difference > 0
-          ? "Budget Increase"
-          : difference < 0
-            ? "Budget Reduction"
-            : "Budget Adjustment",
-      currentAmount: allocation,
+      requestType: difference > 0 ? "Budget Increase" : "Budget Reduction",
+      currentAmount: latestAllocation,
       proposedAmount,
       difference,
       reason,
@@ -441,10 +963,10 @@ const TechnologyBudget = () => {
       ],
     };
 
-    saveBudgetChangeRequests([...requests, request]);
+    const nextRequests = [...latestRequests.records, request];
 
-    const nextBudgets = budgets.map((item) =>
-      item.id === currentBudget.id
+    const nextBudgets = latestBudgets.records.map((item) =>
+      item.id === latestBudget.id
         ? {
             ...item,
             changeRequest: {
@@ -458,12 +980,69 @@ const TechnologyBudget = () => {
         : item,
     );
 
-    saveDepartmentBudgets(nextBudgets);
+    if (!persistChangeRequests(nextRequests)) {
+      setSubmitting(false);
+      setStorageError(true);
+
+      showFeedback(
+        "The adjustment request could not be saved. No budget link was updated.",
+        "error",
+      );
+      return;
+    }
+
+    if (!persistBudgets(nextBudgets)) {
+      const rollbackSucceeded = persistChangeRequests(latestRequests.records);
+
+      setSubmitting(false);
+      setStorageError(true);
+
+      showFeedback(
+        rollbackSucceeded
+          ? "The budget record could not be updated. The adjustment request was reversed."
+          : "The budget record could not be updated and the request rollback could not be confirmed. Finance must review the records.",
+        "error",
+      );
+      return;
+    }
+
     setBudgets(nextBudgets);
+    setChangeForm({
+      proposedAmount: "",
+      reason: "",
+    });
 
-    setChangeForm({ proposedAmount: "", reason: "" });
+    setSubmitting(false);
 
-    setMessage("Budget adjustment request submitted to Finance for review.");
+    showFeedback(
+      "Budget adjustment request submitted to Finance for review.",
+      "success",
+    );
+  };
+
+  const openExpenseSection = () => {
+    setActiveView("expenses");
+    setShowExpenseForm(true);
+    setMessage("");
+
+    if (!currentBudget) {
+      showFeedback(
+        "Finance must approve a Technology & IT allocation before expenditure can be recorded.",
+        "error",
+      );
+    }
+  };
+
+  const openAdjustmentSection = () => {
+    setActiveView("adjustments");
+    setMessage("");
+
+    if (!currentBudget) {
+      showFeedback(
+        "Finance must approve a Technology & IT allocation before an adjustment can be requested.",
+        "error",
+      );
+    }
   };
 
   const reportStatusLabel = existingWeeklyReport
@@ -483,6 +1062,7 @@ const TechnologyBudget = () => {
 
         <div className="technology-budget-access">
           <h3>Restricted Department Head Access</h3>
+
           <p>
             Budget allocation details, expenditure records, adjustment requests
             and weekly financial submissions are restricted to the Technology &
@@ -515,7 +1095,9 @@ const TechnologyBudget = () => {
       <div className="technology-budget-heading">
         <div>
           <span>TECHNOLOGY & IT · FINANCIAL CONTROL</span>
+
           <h2>Budget & Weekly Expenditure</h2>
+
           <p>
             Monitor the approved departmental allocation, record expenditure and
             submit weekly reports to Finance & Accounts.
@@ -535,13 +1117,35 @@ const TechnologyBudget = () => {
         </label>
       </div>
 
+      {storageError && (
+        <div className="technology-budget-alert" role="alert">
+          <strong>Financial records need attention.</strong>
+
+          <p>
+            Some saved financial records could not be read or verified. Refresh
+            the records before attempting further changes.
+          </p>
+
+          <button
+            type="button"
+            onClick={handleRefreshRecords}
+            disabled={refreshing}
+          >
+            {refreshing ? "Refreshing..." : "Refresh Records"}
+          </button>
+        </div>
+      )}
+
       {message && (
-        <div className="technology-budget-message" role="status">
+        <div
+          className={`technology-budget-message ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
           {message}
         </div>
       )}
 
-      <nav className="technology-budget-tabs">
+      <nav className="technology-budget-tabs" aria-label="Budget sections">
         {[
           ["overview", "Overview"],
           ["expenses", "Expenditure Records"],
@@ -552,6 +1156,7 @@ const TechnologyBudget = () => {
             type="button"
             key={value}
             className={activeView === value ? "active" : ""}
+            aria-current={activeView === value ? "page" : undefined}
             onClick={() => {
               setActiveView(value);
               setMessage("");
@@ -565,9 +1170,10 @@ const TechnologyBudget = () => {
       {!currentBudget && (
         <div className="technology-budget-alert">
           <strong>No approved budget allocation found.</strong>
+
           <p>
-            Contact Finance & Accounts to confirm the Technology & IT budget for
-            the current reporting period.
+            Contact Finance & Accounts to confirm the Technology & IT budget.
+            This workspace does not create its own allocation.
           </p>
         </div>
       )}
@@ -577,20 +1183,20 @@ const TechnologyBudget = () => {
           <div className="technology-budget-summary">
             <article>
               <span>Approved Allocation</span>
-              <strong>{money(allocation)}</strong>
+              <strong>{currentBudget ? money(allocation) : "—"}</strong>
               <small>{currentBudget?.period || "No approved period"}</small>
             </article>
 
             <article>
               <span>Total Expenditure</span>
-              <strong>{money(totalSpent)}</strong>
+              <strong>{currentBudget ? money(totalSpent) : "—"}</strong>
               <small>Recorded against the approved allocation</small>
             </article>
 
             <article>
               <span>Remaining Balance</span>
               <strong className={balance < 0 ? "negative" : ""}>
-                {money(balance)}
+                {currentBudget ? money(balance) : "—"}
               </strong>
               <small>Allocation less recorded expenditure</small>
             </article>
@@ -608,10 +1214,20 @@ const TechnologyBudget = () => {
                 <span>ALLOCATION PERFORMANCE</span>
                 <h3>Budget utilisation</h3>
               </div>
-              <strong>{percentage.toFixed(1)}%</strong>
+
+              <strong>
+                {currentBudget ? `${percentage.toFixed(1)}%` : "—"}
+              </strong>
             </div>
 
-            <div className="technology-budget-progress">
+            <div
+              className="technology-budget-progress"
+              role="progressbar"
+              aria-label="Budget utilisation"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={currentBudget ? percentage : 0}
+            >
               <div
                 className={balance < 0 ? "over" : ""}
                 style={{ width: `${percentage}%` }}
@@ -619,11 +1235,11 @@ const TechnologyBudget = () => {
             </div>
 
             <div className="technology-budget-progress-labels">
-              <span>Spent: {money(totalSpent)}</span>
-              <span>Remaining: {money(balance)}</span>
+              <span>Spent: {currentBudget ? money(totalSpent) : "—"}</span>
+              <span>Remaining: {currentBudget ? money(balance) : "—"}</span>
             </div>
 
-            {balance < 0 && (
+            {currentBudget && balance < 0 && (
               <p className="technology-budget-warning">
                 Expenditure has exceeded the approved allocation. Review
                 spending and submit an adjustment request if necessary.
@@ -632,28 +1248,30 @@ const TechnologyBudget = () => {
           </div>
 
           <div className="technology-budget-quick-actions">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveView("expenses");
-                setShowExpenseForm(true);
-              }}
-            >
+            <button type="button" onClick={openExpenseSection}>
               + Record Expenditure
             </button>
 
-            <button type="button" onClick={() => setActiveView("reports")}>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView("reports");
+                setMessage("");
+              }}
+            >
               Prepare Weekly Report
             </button>
 
-            <button type="button" onClick={() => setActiveView("adjustments")}>
+            <button type="button" onClick={openAdjustmentSection}>
               Request Budget Adjustment
             </button>
           </div>
 
           <div className="technology-budget-panel">
             <span>FINANCIAL RESPONSIBILITY</span>
+
             <h3>Department Head accountability</h3>
+
             <p>
               The Department Head is responsible for departmental expenditure
               records, supporting receipts, weekly financial reporting and
@@ -671,6 +1289,7 @@ const TechnologyBudget = () => {
             <div>
               <span>DEPARTMENT SPENDING</span>
               <h3>Expenditure Records</h3>
+
               <p>
                 Record each departmental expense against the approved budget.
               </p>
@@ -678,13 +1297,26 @@ const TechnologyBudget = () => {
 
             <button
               type="button"
-              onClick={() => setShowExpenseForm((previous) => !previous)}
+              onClick={() => {
+                if (!currentBudget) {
+                  setShowExpenseForm(false);
+                  showFeedback(
+                    "Finance must approve a Technology & IT budget before an expense can be recorded.",
+                    "error",
+                  );
+                  return;
+                }
+
+                setShowExpenseForm((previous) => !previous);
+                setMessage("");
+              }}
+              disabled={submitting}
             >
               {showExpenseForm ? "Close Form" : "+ Record Expense"}
             </button>
           </div>
 
-          {showExpenseForm && (
+          {showExpenseForm && currentBudget && (
             <form
               className="technology-budget-form"
               onSubmit={handleAddExpense}
@@ -697,6 +1329,7 @@ const TechnologyBudget = () => {
                   <input
                     type="date"
                     name="date"
+                    max={today()}
                     value={expenseForm.date}
                     onChange={updateExpenseField}
                     required
@@ -710,14 +1343,9 @@ const TechnologyBudget = () => {
                     value={expenseForm.category}
                     onChange={updateExpenseField}
                   >
-                    <option>Software & Subscriptions</option>
-                    <option>Hardware & Equipment</option>
-                    <option>Website & Hosting</option>
-                    <option>Internet & Communication</option>
-                    <option>Repairs & Maintenance</option>
-                    <option>Cybersecurity</option>
-                    <option>IT Support & Services</option>
-                    <option>Other</option>
+                    {EXPENSE_CATEGORIES.map((category) => (
+                      <option key={category}>{category}</option>
+                    ))}
                   </select>
                 </label>
 
@@ -726,6 +1354,7 @@ const TechnologyBudget = () => {
                   <input
                     type="text"
                     name="purpose"
+                    maxLength={200}
                     placeholder="Describe what the company paid for"
                     value={expenseForm.purpose}
                     onChange={updateExpenseField}
@@ -752,6 +1381,7 @@ const TechnologyBudget = () => {
                   <input
                     type="text"
                     name="receiptReference"
+                    maxLength={100}
                     placeholder="e.g. IT-REC-001"
                     value={expenseForm.receiptReference}
                     onChange={updateExpenseField}
@@ -768,17 +1398,25 @@ const TechnologyBudget = () => {
                   <small>
                     {receiptFile
                       ? `Selected: ${receiptFile.name}`
-                      : "The filename is recorded in this demonstration. File storage will be added with the backend."}
+                      : "Only the filename is recorded in this demonstration. Secure file storage will be added with the backend."}
                   </small>
                 </label>
               </div>
 
               <div className="technology-budget-form-actions">
-                <button type="submit">Save Expenditure</button>
+                <button type="submit" disabled={submitting || storageError}>
+                  {submitting ? "Saving..." : "Save Expenditure"}
+                </button>
+
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setShowExpenseForm(false)}
+                  onClick={() => {
+                    setShowExpenseForm(false);
+                    resetExpenseForm();
+                    setMessage("");
+                  }}
+                  disabled={submitting}
                 >
                   Cancel
                 </button>
@@ -833,6 +1471,7 @@ const TechnologyBudget = () => {
             <div>
               <span>FINANCE REPORTING</span>
               <h3>Weekly Expenditure Report</h3>
+
               <p>
                 Select a week, review its recorded expenses and submit the
                 report to Finance & Accounts.
@@ -855,6 +1494,7 @@ const TechnologyBudget = () => {
                 <small>Week begins</small>
                 <strong>{formatDate(week.start)}</strong>
               </div>
+
               <div>
                 <small>Week ends</small>
                 <strong>{formatDate(week.end)}</strong>
@@ -866,14 +1506,16 @@ const TechnologyBudget = () => {
                 <span>Weekly expenditure</span>
                 <strong>{money(weeklyTotal)}</strong>
               </div>
+
               <div>
                 <span>Number of expenses</span>
                 <strong>{weeklyExpenses.length}</strong>
               </div>
+
               <div>
                 <span>Budget remaining</span>
                 <strong className={balance < 0 ? "negative" : ""}>
-                  {money(balance)}
+                  {currentBudget ? money(balance) : "—"}
                 </strong>
               </div>
             </div>
@@ -889,6 +1531,7 @@ const TechnologyBudget = () => {
                     <th>Receipt</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {weeklyExpenses.length ? (
                     weeklyExpenses.map((item) => (
@@ -919,6 +1562,7 @@ const TechnologyBudget = () => {
               <div>
                 <span>REPORT STATUS</span>
                 <strong>{reportStatusLabel}</strong>
+
                 {existingWeeklyReport?.reviewComment && (
                   <p>Finance comment: {existingWeeklyReport.reviewComment}</p>
                 )}
@@ -927,13 +1571,13 @@ const TechnologyBudget = () => {
               <button
                 type="button"
                 onClick={handleSubmitWeeklyReport}
-                disabled={
-                  Boolean(existingWeeklyReport) || weeklyExpenses.length === 0
-                }
+                disabled={submitting || storageError}
               >
-                {existingWeeklyReport
-                  ? "Report Already Submitted"
-                  : "Submit Report to Finance"}
+                {submitting
+                  ? "Submitting..."
+                  : existingWeeklyReport
+                    ? "Report Already Submitted"
+                    : "Submit Report to Finance"}
               </button>
             </div>
           </div>
@@ -942,29 +1586,26 @@ const TechnologyBudget = () => {
             <span>SUBMISSION HISTORY</span>
             <h3>Previous weekly reports</h3>
 
-            {weeklyReports.filter((item) => item.department === DEPARTMENT)
-              .length ? (
+            {departmentReports.length ? (
               <div className="technology-budget-history">
-                {weeklyReports
-                  .filter((item) => item.department === DEPARTMENT)
-                  .sort((a, b) =>
-                    String(b.submittedAt).localeCompare(String(a.submittedAt)),
-                  )
-                  .map((report) => (
-                    <div key={report.id}>
-                      <div>
-                        <strong>
-                          {formatDate(report.weekStart)} –{" "}
-                          {formatDate(report.weekEnd)}
-                        </strong>
-                        <small>{report.id}</small>
-                      </div>
-                      <strong>{money(report.totalSpent)}</strong>
-                      <span className="technology-budget-report-status">
-                        {report.status}
-                      </span>
+                {departmentReports.map((report) => (
+                  <div key={report.id}>
+                    <div>
+                      <strong>
+                        {formatDate(report.weekStart)} –{" "}
+                        {formatDate(report.weekEnd)}
+                      </strong>
+
+                      <small>{report.id}</small>
                     </div>
-                  ))}
+
+                    <strong>{money(report.totalSpent)}</strong>
+
+                    <span className="technology-budget-report-status">
+                      {report.status}
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : (
               <p>No weekly reports have been submitted yet.</p>
@@ -979,6 +1620,7 @@ const TechnologyBudget = () => {
             <div>
               <span>FINANCE APPROVAL WORKFLOW</span>
               <h3>Budget Adjustment Request</h3>
+
               <p>
                 Submit a request if the current allocation needs to increase or
                 decrease.
@@ -990,30 +1632,33 @@ const TechnologyBudget = () => {
             <div className="technology-budget-report-totals">
               <div>
                 <span>Current approved allocation</span>
-                <strong>{money(allocation)}</strong>
+                <strong>{currentBudget ? money(allocation) : "—"}</strong>
               </div>
+
               <div>
                 <span>Expenditure to date</span>
-                <strong>{money(totalSpent)}</strong>
+                <strong>{currentBudget ? money(totalSpent) : "—"}</strong>
               </div>
+
               <div>
                 <span>Current balance</span>
                 <strong className={balance < 0 ? "negative" : ""}>
-                  {money(balance)}
+                  {currentBudget ? money(balance) : "—"}
                 </strong>
               </div>
             </div>
 
-            {hasOpenChangeRequest ? (
+            {currentBudget && hasOpenChangeRequest ? (
               <div className="technology-budget-alert">
                 <strong>Adjustment request already in progress</strong>
+
                 <p>
                   Current request status: {currentBudget.changeRequest.status}.
                   The original approved allocation remains unchanged until
                   Finance processes an approved request.
                 </p>
               </div>
-            ) : (
+            ) : currentBudget ? (
               <form
                 className="technology-budget-form"
                 onSubmit={handleBudgetChangeRequest}
@@ -1041,6 +1686,7 @@ const TechnologyBudget = () => {
                   Reason for adjustment
                   <textarea
                     rows="4"
+                    maxLength={1000}
                     value={changeForm.reason}
                     onChange={(event) =>
                       setChangeForm((previous) => ({
@@ -1053,12 +1699,20 @@ const TechnologyBudget = () => {
                   />
                 </label>
 
-                <button type="submit">Submit Adjustment Request</button>
+                <button type="submit" disabled={submitting || storageError}>
+                  {submitting ? "Submitting..." : "Submit Adjustment Request"}
+                </button>
               </form>
+            ) : (
+              <p>
+                An adjustment request cannot be submitted until Finance has
+                created and approved a Technology & IT allocation.
+              </p>
             )}
 
             <div className="technology-budget-approval-flow">
               <h3>Approval process</h3>
+
               <ol>
                 <li>Department Head submits the adjustment request.</li>
                 <li>Finance & Accounts reviews the request.</li>
@@ -1073,13 +1727,16 @@ const TechnologyBudget = () => {
 
       <div className="technology-budget-demo-note">
         <strong>Demonstration mode</strong>
+
         <p>
-          Technology & IT expenditure is recorded and reported through the
-          company's shared Finance system. The Department Head is responsible
-          for maintaining accurate expense records, supporting documentation,
-          weekly reports and budget accountability. Finance reviews submitted
-          reports and adjustment requests, while the Company Director provides
-          oversight and the CEO retains final approval authority.
+          This workspace reads departmental allocations from the shared Finance
+          records. Expenditure entries and weekly submissions are currently
+          stored in browser storage. Receipt filenames may be recorded, but
+          receipt files are not uploaded or securely stored. Verified employee
+          permissions, secure document storage and reliable financial
+          transaction controls will be implemented with the backend. The role
+          selector is for demonstration only and does not enforce access
+          permissions.
         </p>
       </div>
     </section>

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createSharedRecord,
   readSharedRecords,
   subscribeToSharedRecords,
 } from "../../../data/departmentSharedRecordsStore";
+
 import "./DepartmentCoordination.css";
 
 const DEPARTMENT = "Customer Service";
@@ -31,41 +32,85 @@ const RECORD_TYPES = [
   "Other",
 ];
 
+const EMPTY_FORM = {
+  recipient: "",
+  recordType: "Customer Support Case",
+  title: "",
+  description: "",
+  relatedReference: "",
+  sharedData: "",
+};
+
+const safeReadRecords = () => {
+  try {
+    const result = readSharedRecords(DEPARTMENT);
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to load department shared records:", error);
+    return [];
+  }
+};
+
+const formatDate = (value) => {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return date.toLocaleString("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+};
+
+const getSharedWith = (record) =>
+  Array.isArray(record.sharedWith) ? record.sharedWith : [];
+
+const getSharedData = (record) => {
+  const data = record.sharedData;
+
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+};
+
 function DepartmentCoordination() {
-  const [records, setRecords] = useState([]);
+  const [records, setRecords] = useState(() => safeReadRecords());
   const [view, setView] = useState("incoming");
   const [search, setSearch] = useState("");
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({
-    recipient: "",
-    recordType: "Customer Support Case",
-    title: "",
-    description: "",
-    relatedReference: "",
-    sharedData: "",
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const refreshRecords = useCallback(() => {
+    setRecords(safeReadRecords());
+  }, []);
 
   useEffect(() => {
-    const refresh = () => {
-      setRecords(readSharedRecords(DEPARTMENT) || []);
+    return subscribeToSharedRecords(refreshRecords);
+  }, [refreshRecords]);
+
+  useEffect(() => {
+    if (!selectedRecord) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedRecord(null);
+      }
     };
 
-    refresh();
+    window.addEventListener("keydown", handleKeyDown);
 
-    const unsubscribe = subscribeToSharedRecords(refresh);
-
-    return () => {
-      if (typeof unsubscribe === "function") unsubscribe();
-    };
-  }, []);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedRecord]);
 
   const incoming = useMemo(
     () =>
       records.filter(
         (record) =>
-          record.sharedWith?.includes(DEPARTMENT) &&
+          getSharedWith(record).includes(DEPARTMENT) &&
           record.fromDepartment !== DEPARTMENT,
       ),
     [records],
@@ -76,38 +121,79 @@ function DepartmentCoordination() {
     [records],
   );
 
-  const visibleRecords =
-    view === "incoming"
-      ? incoming
-      : view === "outgoing"
-        ? outgoing
-        : [...incoming, ...outgoing];
+  const visibleRecords = useMemo(() => {
+    if (view === "incoming") return incoming;
+    if (view === "outgoing") return outgoing;
 
-  const filteredRecords = visibleRecords.filter((record) => {
-    const query = search.toLowerCase();
+    return [...incoming, ...outgoing];
+  }, [view, incoming, outgoing]);
 
-    return [
-      record.reference,
-      record.title,
-      record.description,
-      record.recordType,
-      record.fromDepartment,
-      ...(record.sharedWith || []),
-    ]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(query));
-  });
+  const filteredRecords = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return visibleRecords.filter((record) => {
+      const searchValues = [
+        record.reference,
+        record.id,
+        record.title,
+        record.description,
+        record.recordType,
+        record.fromDepartment,
+        record.relatedReference,
+        ...getSharedWith(record),
+      ];
+
+      return searchValues
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+  }, [visibleRecords, search]);
 
   const updateForm = (field, value) => {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setForm(EMPTY_FORM);
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setMessage("");
 
-    if (!form.recipient || !form.title.trim() || !form.description.trim()) {
-      setMessage("Please complete the recipient, title and description.");
+    if (isSubmitting) return;
+
+    setMessage("");
+    setMessageType("success");
+
+    const title = form.title.trim();
+    const description = form.description.trim();
+    const relatedReference = form.relatedReference.trim();
+
+    if (!form.recipient || !DEPARTMENTS.includes(form.recipient)) {
+      setMessageType("error");
+      setMessage("Please select a valid recipient department.");
+      return;
+    }
+
+    if (!title || !description) {
+      setMessageType("error");
+      setMessage("Please complete the record title and description.");
+      return;
+    }
+
+    if (title.length > 150 || description.length > 3000) {
+      setMessageType("error");
+      setMessage("The title or description exceeds the permitted length.");
+      return;
+    }
+
+    if (!RECORD_TYPES.includes(form.recordType)) {
+      setMessageType("error");
+      setMessage("Please select a valid record type.");
       return;
     }
 
@@ -117,6 +203,7 @@ function DepartmentCoordination() {
       try {
         sharedData = JSON.parse(form.sharedData);
       } catch {
+        setMessageType("error");
         setMessage("The additional shared information must be valid JSON.");
         return;
       }
@@ -126,45 +213,47 @@ function DepartmentCoordination() {
         typeof sharedData !== "object" ||
         Array.isArray(sharedData)
       ) {
+        setMessageType("error");
         setMessage("Additional shared information must be a JSON object.");
         return;
       }
     }
 
+    setIsSubmitting(true);
+
     try {
-      createSharedRecord({
+      const createdRecord = createSharedRecord({
         fromDepartment: DEPARTMENT,
         sharedWith: [form.recipient],
         recordType: form.recordType,
-        title: form.title.trim(),
-        description: form.description.trim(),
-        relatedReference: form.relatedReference.trim(),
+        title,
+        description,
+        relatedReference,
         sharedData,
       });
 
-      setForm({
-        recipient: "",
-        recordType: "Customer Support Case",
-        title: "",
-        description: "",
-        relatedReference: "",
-        sharedData: "",
-      });
+      if (createdRecord === false || createdRecord === null) {
+        throw new Error("The record could not be created.");
+      }
 
+      setRecords(safeReadRecords());
+      setForm(EMPTY_FORM);
       setShowForm(false);
+      setMessageType("success");
       setMessage("Record shared successfully.");
-      setRecords(readSharedRecords(DEPARTMENT) || []);
     } catch (error) {
-      setMessage(error.message || "Unable to share this record.");
+      console.error("Unable to share department record:", error);
+      setMessageType("error");
+      setMessage(
+        error.message || "Unable to share this record. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const formatDate = (date) => {
-    if (!date) return "—";
-
-    const parsed = new Date(date);
-
-    return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleString();
+  const openRecord = (record) => {
+    setSelectedRecord(record);
   };
 
   return (
@@ -186,6 +275,7 @@ function DepartmentCoordination() {
             setMessage("");
             setShowForm((current) => !current);
           }}
+          aria-expanded={showForm}
         >
           {showForm ? "Close Form" : "+ Share a Record"}
         </button>
@@ -209,7 +299,12 @@ function DepartmentCoordination() {
       </div>
 
       {message && (
-        <div className="dc-message" role="status">
+        <div
+          className={`dc-message ${
+            messageType === "error" ? "dc-message-error" : "dc-message-success"
+          }`}
+          role="status"
+        >
           {message}
         </div>
       )}
@@ -235,6 +330,7 @@ function DepartmentCoordination() {
                 required
               >
                 <option value="">Select department</option>
+
                 {DEPARTMENTS.map((department) => (
                   <option key={department} value={department}>
                     {department}
@@ -264,6 +360,7 @@ function DepartmentCoordination() {
               Record Title *
               <input
                 type="text"
+                maxLength={150}
                 value={form.title}
                 onChange={(event) => updateForm("title", event.target.value)}
                 placeholder="Enter a clear record title"
@@ -280,6 +377,7 @@ function DepartmentCoordination() {
                 }
                 placeholder="Explain the information or action required"
                 rows="4"
+                maxLength={3000}
                 required
               />
             </label>
@@ -288,6 +386,7 @@ function DepartmentCoordination() {
               Related Reference (Optional)
               <input
                 type="text"
+                maxLength={100}
                 value={form.relatedReference}
                 onChange={(event) =>
                   updateForm("relatedReference", event.target.value)
@@ -306,18 +405,25 @@ function DepartmentCoordination() {
                 placeholder='{"status":"Pending","priority":"High"}'
                 rows="3"
               />
+              <small>
+                Include only information necessary for the receiving department.
+              </small>
             </label>
           </div>
 
           <div className="dc-form-actions">
-            <button type="submit" className="dc-primary-button">
-              Share Record
+            <button
+              type="submit"
+              className="dc-primary-button"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Sharing..." : "Share Record"}
             </button>
 
             <button
               type="button"
               className="dc-secondary-button"
-              onClick={() => setShowForm(false)}
+              onClick={closeForm}
             >
               Cancel
             </button>
@@ -327,7 +433,7 @@ function DepartmentCoordination() {
 
       <div className="dc-records-panel">
         <div className="dc-records-toolbar">
-          <div className="dc-tabs">
+          <div className="dc-tabs" aria-label="Shared record views">
             {[
               ["incoming", "Incoming"],
               ["outgoing", "Outgoing"],
@@ -337,6 +443,7 @@ function DepartmentCoordination() {
                 key={id}
                 type="button"
                 className={view === id ? "active" : ""}
+                aria-pressed={view === id}
                 onClick={() => setView(id)}
               >
                 {label}
@@ -370,17 +477,18 @@ function DepartmentCoordination() {
             <tbody>
               {filteredRecords.map((record) => (
                 <tr key={record.id}>
-                  <td>{record.reference || record.id}</td>
-                  <td>{record.title}</td>
-                  <td>{record.recordType}</td>
-                  <td>{record.fromDepartment}</td>
-                  <td>{(record.sharedWith || []).join(", ")}</td>
+                  <td>{record.reference || record.id || "—"}</td>
+                  <td>{record.title || "Untitled record"}</td>
+                  <td>{record.recordType || "Not specified"}</td>
+                  <td>{record.fromDepartment || "Not specified"}</td>
+                  <td>{getSharedWith(record).join(", ") || "—"}</td>
                   <td>{formatDate(record.createdAt)}</td>
                   <td>
                     <button
                       type="button"
                       className="dc-view-button"
-                      onClick={() => setSelectedRecord(record)}
+                      onClick={() => openRecord(record)}
+                      aria-label={`View ${record.title || "shared record"}`}
                     >
                       View
                     </button>
@@ -418,7 +526,10 @@ function DepartmentCoordination() {
             <div className="dc-modal-header">
               <div>
                 <span className="dc-eyebrow">SHARED RECORD DETAILS</span>
-                <h3 id="dc-modal-title">{selectedRecord.title}</h3>
+
+                <h3 id="dc-modal-title">
+                  {selectedRecord.title || "Shared Record"}
+                </h3>
               </div>
 
               <button
@@ -433,22 +544,26 @@ function DepartmentCoordination() {
             <div className="dc-detail-grid">
               <div>
                 <span>Reference</span>
-                <strong>{selectedRecord.reference || selectedRecord.id}</strong>
+                <strong>
+                  {selectedRecord.reference || selectedRecord.id || "—"}
+                </strong>
               </div>
 
               <div>
                 <span>Record Type</span>
-                <strong>{selectedRecord.recordType}</strong>
+                <strong>{selectedRecord.recordType || "—"}</strong>
               </div>
 
               <div>
                 <span>From Department</span>
-                <strong>{selectedRecord.fromDepartment}</strong>
+                <strong>{selectedRecord.fromDepartment || "—"}</strong>
               </div>
 
               <div>
                 <span>Shared With</span>
-                <strong>{(selectedRecord.sharedWith || []).join(", ")}</strong>
+                <strong>
+                  {getSharedWith(selectedRecord).join(", ") || "—"}
+                </strong>
               </div>
 
               <div>
@@ -464,7 +579,7 @@ function DepartmentCoordination() {
 
             <div className="dc-description">
               <span>Description</span>
-              <p>{selectedRecord.description}</p>
+              <p>{selectedRecord.description || "No description provided."}</p>
             </div>
 
             {selectedRecord.relatedReference && (
@@ -474,26 +589,29 @@ function DepartmentCoordination() {
               </div>
             )}
 
-            {selectedRecord.sharedData &&
-              Object.keys(selectedRecord.sharedData).length > 0 && (
-                <div className="dc-description">
-                  <span>Additional Shared Information</span>
-                  <pre>
-                    {JSON.stringify(selectedRecord.sharedData, null, 2)}
-                  </pre>
-                </div>
-              )}
-
-            {selectedRecord.history?.length > 0 && (
+            {Object.keys(getSharedData(selectedRecord)).length > 0 && (
               <div className="dc-description">
-                <span>Sharing History</span>
-                {selectedRecord.history.map((item, index) => (
-                  <p key={`${item.date}-${index}`}>
-                    {item.action} — {item.department} — {formatDate(item.date)}
-                  </p>
-                ))}
+                <span>Additional Shared Information</span>
+                <pre>
+                  {JSON.stringify(getSharedData(selectedRecord), null, 2)}
+                </pre>
               </div>
             )}
+
+            {Array.isArray(selectedRecord.history) &&
+              selectedRecord.history.length > 0 && (
+                <div className="dc-description">
+                  <span>Sharing History</span>
+
+                  {selectedRecord.history.map((item, index) => (
+                    <p key={`${selectedRecord.id}-history-${index}`}>
+                      {item.action || "Record update"} —{" "}
+                      {item.department || "Department not specified"} —{" "}
+                      {formatDate(item.date)}
+                    </p>
+                  ))}
+                </div>
+              )}
           </div>
         </div>
       )}
@@ -503,8 +621,8 @@ function DepartmentCoordination() {
         <p>
           Share only the customer information necessary for the recipient
           department to perform its assigned task. This workspace currently uses
-          the frontend shared-record store; backend access controls will be
-          required before production use.
+          the frontend shared-record store; secure backend access controls will
+          be required before production use.
         </p>
       </div>
     </div>

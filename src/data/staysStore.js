@@ -1,37 +1,42 @@
 import initialStays from "./stays";
 
 const STORAGE_KEY = "elanSharedStays";
+const UPDATE_EVENT = "elanStaysUpdated";
 
 const notifyStayUpdate = () => {
-  window.dispatchEvent(new Event("elanStaysUpdated"));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(UPDATE_EVENT));
+  }
 };
 
-/* =====================================
-   READ SHARED STAYS
-===================================== */
-
+/* READ SHARED STAYS */
 export const readStays = () => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved !== null) {
-      const parsed = JSON.parse(saved);
-
-      return Array.isArray(parsed) ? parsed : [...initialStays];
+    if (typeof localStorage === "undefined") {
+      return [...initialStays];
     }
 
-    return [...initialStays];
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved === null) {
+      return [...initialStays];
+    }
+
+    const parsed = JSON.parse(saved);
+
+    return Array.isArray(parsed) ? parsed : [...initialStays];
   } catch (error) {
     console.error("Could not read stay records:", error);
     return [...initialStays];
   }
 };
 
-/* =====================================
-   SAVE SHARED STAYS
-===================================== */
-
+/* SAVE SHARED STAYS */
 export const saveStays = (stays) => {
+  if (!Array.isArray(stays)) {
+    throw new TypeError("Stay records must be an array.");
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stays));
     notifyStayUpdate();
@@ -41,25 +46,53 @@ export const saveStays = (stays) => {
   }
 };
 
-/* =====================================
-   ADD A STAY
-===================================== */
-
+/* ADD A STAY */
 export const addStay = (stay) => {
-  const updatedStays = [...readStays(), stay];
+  if (!stay || stay.id == null || String(stay.id).trim() === "") {
+    throw new Error("A stay with a valid ID is required.");
+  }
+
+  const existingStays = readStays();
+
+  const alreadyExists = existingStays.some(
+    (item) => String(item.id) === String(stay.id),
+  );
+
+  if (alreadyExists) {
+    throw new Error("A stay with this ID already exists.");
+  }
+
+  const updatedStays = [...existingStays, stay];
 
   saveStays(updatedStays);
 
   return updatedStays;
 };
 
-/* =====================================
-   UPDATE A STAY
-===================================== */
-
+/* UPDATE A STAY */
 export const updateStay = (id, changes) => {
-  const updatedStays = readStays().map((stay) =>
-    String(stay.id) === String(id) ? { ...stay, ...changes } : stay,
+  if (
+    id == null ||
+    String(id).trim() === "" ||
+    !changes ||
+    typeof changes !== "object" ||
+    Array.isArray(changes)
+  ) {
+    throw new Error("A valid stay ID and update object are required.");
+  }
+
+  const existingStays = readStays();
+
+  const exists = existingStays.some((stay) => String(stay.id) === String(id));
+
+  if (!exists) {
+    throw new Error("The stay could not be found.");
+  }
+
+  const updatedStays = existingStays.map((stay) =>
+    String(stay.id) === String(id)
+      ? { ...stay, ...changes, id: stay.id }
+      : stay,
   );
 
   saveStays(updatedStays);
@@ -67,12 +100,19 @@ export const updateStay = (id, changes) => {
   return updatedStays;
 };
 
-/* =====================================
-   DELETE A STAY
-===================================== */
-
+/* DELETE A STAY */
 export const deleteStay = (id) => {
-  const updatedStays = readStays().filter(
+  if (id == null || String(id).trim() === "") {
+    throw new Error("A valid stay ID is required.");
+  }
+
+  const existingStays = readStays();
+
+  if (!existingStays.some((stay) => String(stay.id) === String(id))) {
+    throw new Error("The stay could not be found.");
+  }
+
+  const updatedStays = existingStays.filter(
     (stay) => String(stay.id) !== String(id),
   );
 
@@ -81,16 +121,17 @@ export const deleteStay = (id) => {
   return updatedStays;
 };
 
-/* =====================================
-   SUBSCRIBE TO STAY UPDATES
-===================================== */
-
+/* SUBSCRIBE TO STAY UPDATES */
 export const subscribeToStayUpdates = (callback) => {
-  window.addEventListener("elanStaysUpdated", callback);
+  if (typeof window === "undefined" || typeof callback !== "function") {
+    return () => {};
+  }
+
+  window.addEventListener(UPDATE_EVENT, callback);
   window.addEventListener("storage", callback);
 
   return () => {
-    window.removeEventListener("elanStaysUpdated", callback);
+    window.removeEventListener(UPDATE_EVENT, callback);
     window.removeEventListener("storage", callback);
   };
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   readDepartmentBudgets,
   readBudgetChangeRequests,
@@ -16,30 +16,83 @@ const formatMoney = (amount) =>
     maximumFractionDigits: 2,
   })}`;
 
-const getAllocated = (budget) =>
-  Number(budget?.allocatedBudget ?? budget?.allocated ?? budget?.budget ?? 0);
+const formatDate = (value) => {
+  if (!value) return "Date unavailable";
 
-const getSpent = (budget) =>
-  Number(budget?.totalSpent ?? budget?.spent ?? budget?.expenditure ?? 0);
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return date.toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const getAllocated = (budget) => {
+  const amount = Number(
+    budget?.allocatedBudget ?? budget?.allocated ?? budget?.budget ?? 0,
+  );
+
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+};
+
+const getSpent = (budget) => {
+  const amount = Number(
+    budget?.totalSpent ?? budget?.spent ?? budget?.expenditure ?? 0,
+  );
+
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+};
+
+const safeReadBudgets = () => {
+  try {
+    const result = readDepartmentBudgets([]);
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to load department budgets:", error);
+    return [];
+  }
+};
+
+const safeReadRequests = () => {
+  try {
+    const result = readBudgetChangeRequests([]);
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to load budget requests:", error);
+    return [];
+  }
+};
+
+const createRequestId = () => {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return `cs-budget-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 function DepartmentBudget() {
-  const [budgets, setBudgets] = useState(() => readDepartmentBudgets([]));
-
-  const [requests, setRequests] = useState(() => readBudgetChangeRequests([]));
+  const [budgets, setBudgets] = useState(() => safeReadBudgets());
+  const [requests, setRequests] = useState(() => safeReadRequests());
 
   const [requestedAmount, setRequestedAmount] = useState("");
   const [reason, setReason] = useState("");
   const [requestType, setRequestType] = useState("Budget Increase");
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const refreshData = useCallback(() => {
+    setBudgets(safeReadBudgets());
+    setRequests(safeReadRequests());
+  }, []);
 
   useEffect(() => {
-    const refreshData = () => {
-      setBudgets(readDepartmentBudgets([]));
-      setRequests(readBudgetChangeRequests([]));
-    };
-
     return subscribeToFinanceUpdates(refreshData);
-  }, []);
+  }, [refreshData]);
 
   const departmentBudget = useMemo(
     () =>
@@ -60,7 +113,9 @@ function DepartmentBudget() {
             DEPARTMENT.toLowerCase(),
         )
         .sort(
-          (a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0),
+          (a, b) =>
+            new Date(b.submittedAt || 0).getTime() -
+            new Date(a.submittedAt || 0).getTime(),
         ),
     [requests],
   );
@@ -68,50 +123,93 @@ function DepartmentBudget() {
   const allocated = getAllocated(departmentBudget);
   const spent = getSpent(departmentBudget);
   const remaining = Math.max(allocated - spent, 0);
+
   const expenditurePercentage =
     allocated > 0 ? Math.min((spent / allocated) * 100, 100) : 0;
 
   const handleSubmitRequest = (event) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setMessage("");
+    setMessageType("success");
 
     const amount = Number(requestedAmount);
+    const trimmedReason = reason.trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setMessage("Enter a valid requested amount.");
+      setMessageType("error");
+      setMessage("Enter a valid requested amount greater than zero.");
       return;
     }
 
-    if (!reason.trim()) {
+    if (!trimmedReason) {
+      setMessageType("error");
       setMessage("Please explain why this budget request is needed.");
       return;
     }
 
+    if (trimmedReason.length < 10) {
+      setMessageType("error");
+      setMessage("Please provide a little more detail about the request.");
+      return;
+    }
+
+    const latestRequests = safeReadRequests();
+    const submittedAt = new Date().toISOString();
+
     const newRequest = {
-      id: crypto.randomUUID(),
+      id: createRequestId(),
       department: DEPARTMENT,
       requestType,
       currentBudget: allocated,
       requestedAmount: amount,
-      reason: reason.trim(),
+      reason: trimmedReason,
       status: "Pending Finance Review",
       submittedBy: "Customer Service Department",
-      submittedAt: new Date().toISOString(),
+      submittedAt,
       history: [
         {
           status: "Pending Finance Review",
-          date: new Date().toISOString(),
+          date: submittedAt,
           note: "Request submitted to Finance for review.",
         },
       ],
     };
 
-    saveBudgetChangeRequests([...readBudgetChangeRequests([]), newRequest]);
+    setIsSubmitting(true);
 
-    setRequests(readBudgetChangeRequests([]));
-    setRequestedAmount("");
-    setReason("");
-    setMessage("Your budget request has been submitted to Finance.");
+    try {
+      saveBudgetChangeRequests([...latestRequests, newRequest]);
+
+      const updatedRequests = safeReadRequests();
+      const saved = updatedRequests.some(
+        (request) => request.id === newRequest.id,
+      );
+
+      if (!saved) {
+        setMessageType("error");
+        setMessage(
+          "The request could not be confirmed as saved. Please check the request history before submitting again.",
+        );
+        refreshData();
+        return;
+      }
+
+      setRequests(updatedRequests);
+      setRequestedAmount("");
+      setReason("");
+      setRequestType("Budget Increase");
+      setMessageType("success");
+      setMessage("Your budget request has been submitted to Finance.");
+    } catch (error) {
+      console.error("Unable to submit department budget request:", error);
+      setMessageType("error");
+      setMessage("Unable to submit the request. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -132,7 +230,8 @@ function DepartmentBudget() {
           <h3>No Approved Budget Available</h3>
           <p>
             The Customer Service budget has not yet been added to the central
-            Finance budget records.
+            Finance budget records. You can still submit a budget request for
+            Finance to review.
           </p>
         </div>
       ) : (
@@ -160,7 +259,14 @@ function DepartmentBudget() {
               <span>{expenditurePercentage.toFixed(1)}%</span>
             </div>
 
-            <div className="csdb-progress-track">
+            <div
+              className="csdb-progress-track"
+              role="progressbar"
+              aria-label="Department budget utilisation"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number(expenditurePercentage.toFixed(1))}
+            >
               <div
                 className="csdb-progress-fill"
                 style={{ width: `${expenditurePercentage}%` }}
@@ -171,6 +277,12 @@ function DepartmentBudget() {
               <span>Spent: {formatMoney(spent)}</span>
               <span>Allocation: {formatMoney(allocated)}</span>
             </div>
+
+            {spent > allocated && (
+              <p className="csdb-message csdb-message-error">
+                Expenditure currently exceeds the approved allocation.
+              </p>
+            )}
           </div>
         </>
       )}
@@ -187,6 +299,7 @@ function DepartmentBudget() {
           <div className="csdb-form-grid">
             <div className="csdb-field">
               <label htmlFor="csdb-request-type">Request Type</label>
+
               <select
                 id="csdb-request-type"
                 value={requestType}
@@ -204,10 +317,11 @@ function DepartmentBudget() {
               <label htmlFor="csdb-request-amount">
                 Requested Amount (KSh)
               </label>
+
               <input
                 id="csdb-request-amount"
                 type="number"
-                min="1"
+                min="0.01"
                 step="0.01"
                 value={requestedAmount}
                 onChange={(event) => setRequestedAmount(event.target.value)}
@@ -219,9 +333,11 @@ function DepartmentBudget() {
 
           <div className="csdb-field">
             <label htmlFor="csdb-request-reason">Reason for Request</label>
+
             <textarea
               id="csdb-request-reason"
               rows="4"
+              maxLength={1000}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Explain the department's budget requirements..."
@@ -230,13 +346,20 @@ function DepartmentBudget() {
           </div>
 
           {message && (
-            <p className="csdb-message" role="status">
+            <p
+              className={`csdb-message ${
+                messageType === "error"
+                  ? "csdb-message-error"
+                  : "csdb-message-success"
+              }`}
+              role="status"
+            >
               {message}
             </p>
           )}
 
-          <button className="csdb-submit" type="submit">
-            Submit to Finance
+          <button className="csdb-submit" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Submitting..." : "Submit to Finance"}
           </button>
         </form>
       </div>
@@ -267,6 +390,7 @@ function DepartmentBudget() {
                     <span className="csdb-request-type">
                       {request.requestType || "Budget Request"}
                     </span>
+
                     <h4>{formatMoney(request.requestedAmount)}</h4>
                   </div>
 
@@ -275,27 +399,24 @@ function DepartmentBudget() {
                   </span>
                 </div>
 
-                <p>{request.reason}</p>
+                <p>{request.reason || "No reason provided."}</p>
 
                 <div className="csdb-request-meta">
-                  <span>
-                    Submitted:{" "}
-                    {request.submittedAt
-                      ? new Date(request.submittedAt).toLocaleDateString(
-                          "en-KE",
-                        )
-                      : "Date unavailable"}
-                  </span>
+                  <span>Submitted: {formatDate(request.submittedAt)}</span>
                 </div>
 
                 {Array.isArray(request.history) &&
                   request.history.length > 0 && (
                     <div className="csdb-history">
                       <strong>Request History</strong>
+
                       {request.history.map((item, index) => (
                         <div key={`${request.id}-history-${index}`}>
-                          <span>{item.status}</span>
-                          <small>{item.note}</small>
+                          <span>{item.status || "Status update"}</span>
+
+                          <small>{item.note || "No additional details."}</small>
+
+                          {item.date && <small>{formatDate(item.date)}</small>}
                         </div>
                       ))}
                     </div>
@@ -305,6 +426,12 @@ function DepartmentBudget() {
           </div>
         )}
       </div>
+
+      <p className="csdb-data-note">
+        Budget figures and request history are connected to the shared Finance
+        budget store. Budget requests remain subject to Finance review and
+        approval.
+      </p>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./SecurityMonitoring.css";
 
 const DEPARTMENTS = [
@@ -11,271 +11,6 @@ const DEPARTMENTS = [
   "Technology & IT",
   "Human Resources",
   "Legal & Compliance",
-];
-
-const initialAlerts = [
-  {
-    id: "SEC-001",
-    title: "Multiple failed login attempts",
-    description:
-      "Several unsuccessful login attempts detected on a staff account.",
-    category: "Login Security",
-    severity: "High",
-    status: "Open",
-    department: "Finance & Accounts",
-    date: "2026-12-01 09:15",
-    assignedTo: "IT Security",
-    notes: [],
-  },
-  {
-    id: "SEC-002",
-    title: "Unusual access attempt",
-    description:
-      "An account attempted to access a restricted department resource.",
-    category: "Access Violation",
-    severity: "Critical",
-    status: "Investigating",
-    department: "Marketing",
-    date: "2026-12-01 10:30",
-    assignedTo: "IT Security",
-    notes: [],
-  },
-  {
-    id: "SEC-003",
-    title: "Unusual data export activity",
-    description: "An unusually large data export requires verification.",
-    category: "Data Activity",
-    severity: "Medium",
-    status: "Open",
-    department: "Property & Accommodation",
-    date: "2026-12-01 11:20",
-    assignedTo: "IT Security",
-    notes: [],
-  },
-];
-
-const initialLoginEvents = [
-  {
-    id: "LOG-001",
-    employee: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Finance & Accounts",
-    eventType: "Multiple Failed Attempts",
-    source: "Company Login",
-    device: "Windows Desktop",
-    location: "Nairobi, Kenya",
-    timestamp: "2026-12-04 08:42",
-    risk: "High",
-    status: "New",
-    attempts: 6,
-    notes: [],
-  },
-  {
-    id: "LOG-002",
-    employee: "Sample Employee Two",
-    email: "employee2@example.com",
-    department: "Property & Accommodation",
-    eventType: "Successful Login",
-    source: "Company Login",
-    device: "Android Mobile",
-    location: "Nairobi, Kenya",
-    timestamp: "2026-12-04 09:10",
-    risk: "Low",
-    status: "Reviewed",
-    attempts: 1,
-    notes: [],
-  },
-  {
-    id: "LOG-003",
-    employee: "Sample Employee Three",
-    email: "employee3@example.com",
-    department: "Marketing",
-    eventType: "Unusual Login Location",
-    source: "Company Login",
-    device: "Unknown Device",
-    location: "Unverified Location",
-    timestamp: "2026-12-04 10:25",
-    risk: "Critical",
-    status: "Under Investigation",
-    attempts: 2,
-    notes: [],
-  },
-];
-
-const initialAccessEvents = [
-  {
-    id: "ACC-001",
-    employee: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Marketing",
-    attemptedDepartment: "Finance & Accounts",
-    resource: "Confidential Financial Reports",
-    eventType: "Restricted Department Access",
-    date: "2026-12-04 09:25",
-    ipAddress: "Sample IP Address",
-    device: "Windows Desktop",
-    severity: "Critical",
-    status: "New",
-    description:
-      "An employee account attempted to access confidential financial reports outside its assigned department.",
-    notes: [],
-  },
-  {
-    id: "ACC-002",
-    employee: "Sample Employee Two",
-    email: "employee2@example.com",
-    department: "Property & Accommodation",
-    attemptedDepartment: "Human Resources",
-    resource: "Confidential Employee Records",
-    eventType: "Unauthorised Record Access",
-    date: "2026-12-04 10:15",
-    ipAddress: "Sample IP Address",
-    device: "Android Mobile",
-    severity: "High",
-    status: "Under Investigation",
-    description:
-      "An account attempted to open restricted employee information.",
-    notes: [],
-  },
-  {
-    id: "ACC-003",
-    employee: "Sample Employee Three",
-    email: "employee3@example.com",
-    department: "Finance & Accounts",
-    attemptedDepartment: "Finance & Accounts",
-    resource: "Payment Reconciliation Records",
-    eventType: "Unauthorised Function Access",
-    date: "2026-12-04 11:40",
-    ipAddress: "Sample IP Address",
-    device: "Unknown Device",
-    severity: "Medium",
-    status: "Reviewed",
-    description:
-      "An account attempted to access a function outside its assigned permissions.",
-    notes: [],
-  },
-];
-
-const initialActivityEvents = [
-  {
-    id: "ACT-001",
-    employee: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Finance & Accounts",
-    activityType: "Bulk Data Export",
-    resource: "Financial Transaction Records",
-    description:
-      "An unusually large export of financial transaction records was recorded.",
-    date: "2026-12-04 08:55",
-    device: "Windows Desktop",
-    ipAddress: "Sample IP Address",
-    recordsAffected: 850,
-    risk: "Critical",
-    status: "New",
-    notes: [],
-  },
-  {
-    id: "ACT-002",
-    employee: "Sample Employee Two",
-    email: "employee2@example.com",
-    department: "Property & Accommodation",
-    activityType: "Unusual Record Access",
-    resource: "Property Owner Records",
-    description:
-      "Repeated access to a large number of owner records requires review.",
-    date: "2026-12-04 10:20",
-    device: "Android Mobile",
-    ipAddress: "Sample IP Address",
-    recordsAffected: 120,
-    risk: "High",
-    status: "Under Investigation",
-    notes: [],
-  },
-  {
-    id: "ACT-003",
-    employee: "Sample Employee Three",
-    email: "employee3@example.com",
-    department: "Marketing",
-    activityType: "Unusual Record Sharing",
-    resource: "Marketing Campaign Documents",
-    description:
-      "A record was shared with a department that was not expected to receive it.",
-    date: "2026-12-04 11:05",
-    device: "Unknown Device",
-    ipAddress: "Sample IP Address",
-    recordsAffected: 1,
-    risk: "Medium",
-    status: "Reviewed",
-    notes: [],
-  },
-  {
-    id: "ACT-004",
-    employee: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Finance & Accounts",
-    activityType: "Repeated Record Changes",
-    resource: "Department Budget Records",
-    description:
-      "Repeated changes to department budget records require verification.",
-    date: "2026-12-04 12:15",
-    device: "Windows Desktop",
-    ipAddress: "Sample IP Address",
-    recordsAffected: 14,
-    risk: "Medium",
-    status: "New",
-    notes: [],
-  },
-];
-
-const initialAccountEvents = [
-  {
-    id: "ACCSEC-001",
-    employee: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Finance & Accounts",
-    eventType: "Password Reset Request",
-    description:
-      "A password reset request was recorded. Identity verification is required before approval.",
-    date: "2026-12-04 08:35",
-    accountStatus: "Active",
-    previousValue: "Password unavailable",
-    newValue: "Reset requested",
-    risk: "Medium",
-    status: "New",
-    notes: [],
-  },
-  {
-    id: "ACCSEC-002",
-    employee: "Sample Employee Two",
-    email: "employee2@example.com",
-    department: "Property & Accommodation",
-    eventType: "Suspended Account Login Attempt",
-    description:
-      "A login attempt was recorded against an account marked as suspended.",
-    date: "2026-12-04 09:50",
-    accountStatus: "Suspended",
-    previousValue: "Active",
-    newValue: "Suspended",
-    risk: "Critical",
-    status: "Under Investigation",
-    notes: [],
-  },
-  {
-    id: "ACCSEC-003",
-    employee: "Sample Employee Three",
-    email: "employee3@example.com",
-    department: "Marketing",
-    eventType: "Permission Change",
-    description:
-      "A change to an employee's access permissions was recorded and requires authorisation review.",
-    date: "2026-12-04 11:15",
-    accountStatus: "Active",
-    previousValue: "Marketing Assistant",
-    newValue: "Marketing Officer",
-    risk: "High",
-    status: "New",
-    notes: [],
-  },
 ];
 
 const initialProtectionPolicies = [
@@ -334,87 +69,6 @@ const initialProtectionPolicies = [
   },
 ];
 
-// Corrected: descriptions and investigation notes are separate.
-const initialBackupRecords = [
-  {
-    id: "BKP-001",
-    name: "Company Data Backup",
-    scope: "Company-wide",
-    type: "Scheduled",
-    date: "2026-12-03 23:00",
-    status: "Completed",
-    owner: "Technology & IT",
-    description: "Illustrative backup record.",
-    notes: [],
-  },
-  {
-    id: "BKP-002",
-    name: "Finance Records Backup",
-    scope: "Finance & Accounts",
-    type: "Scheduled",
-    date: "2026-12-04 01:00",
-    status: "Completed",
-    owner: "Technology & IT",
-    description: "Illustrative backup record.",
-    notes: [],
-  },
-  {
-    id: "BKP-003",
-    name: "Employee Records Backup",
-    scope: "Human Resources",
-    type: "Manual",
-    date: "2026-12-04 02:30",
-    status: "Under Review",
-    owner: "Technology & IT",
-    description: "Illustrative backup record.",
-    notes: [],
-  },
-];
-
-const initialRecoveryRequests = [
-  {
-    id: "REC-001",
-    title: "Restore Finance Records",
-    department: "Finance & Accounts",
-    requestedBy: "Sample Employee One",
-    reason: "Request to restore a previous version of a financial record.",
-    priority: "High",
-    status: "Pending Approval",
-    date: "2026-12-04",
-    notes: [],
-  },
-];
-
-const initialSessions = [
-  {
-    id: "SES-001",
-    employee: "Sample Employee One",
-    department: "Finance & Accounts",
-    device: "Windows Desktop",
-    location: "Nairobi, Kenya",
-    lastActivity: "2026-12-04 08:42",
-    status: "Active",
-  },
-  {
-    id: "SES-002",
-    employee: "Sample Employee Two",
-    department: "Property & Accommodation",
-    device: "Android Mobile",
-    location: "Nairobi, Kenya",
-    lastActivity: "2026-12-04 09:10",
-    status: "Active",
-  },
-  {
-    id: "SES-003",
-    employee: "Sample Employee Three",
-    department: "Marketing",
-    device: "Unknown Device",
-    location: "Unverified Location",
-    lastActivity: "2026-12-04 10:25",
-    status: "Flagged",
-  },
-];
-
 const monitoringAreas = [
   {
     title: "Login Monitoring",
@@ -460,21 +114,108 @@ const monitoringAreas = [
   },
 ];
 
-const initialAudit = [
-  {
-    id: "AUD-001",
-    action: "Security Monitoring workspace opened",
-    user: "IT Security",
-    date: "2026-12-01 08:00",
-    category: "System",
-  },
-];
+// Frontend persistence adapter. Replace this adapter with authenticated API calls
+// when the company backend is connected. Local storage is not a security boundary.
+const SECURITY_STORAGE_KEYS = {
+  alerts: "elanITSecurityAlerts",
+  loginEvents: "elanITSecurityLoginEvents",
+  accessEvents: "elanITSecurityAccessEvents",
+  activityEvents: "elanITSecurityActivityEvents",
+  accountEvents: "elanITSecurityAccountEvents",
+  auditLogs: "elanITSecurityAuditLogs",
+  backupRecords: "elanITSecurityBackupRecords",
+  recoveryRequests: "elanITSecurityRecoveryRequests",
+  sessions: "elanITSecuritySessions",
+};
+
+const SECURITY_UPDATE_EVENT = "elanITSecurityCollectionUpdated";
+
+function readSecurityCollection(key) {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error(`Unable to read security records for ${key}.`, error);
+    return [];
+  }
+}
+
+function useSecurityCollection(key) {
+  const [records, setRecords] = useState(() => readSecurityCollection(key));
+  const recordsRef = useRef(records);
+
+  useEffect(() => {
+    recordsRef.current = records;
+  }, [records]);
+
+  const updateRecords = useCallback(
+    (updater) => {
+      const nextRecords =
+        typeof updater === "function" ? updater(recordsRef.current) : updater;
+
+      if (!Array.isArray(nextRecords)) {
+        console.error(`Security collection ${key} must be an array.`);
+        return;
+      }
+
+      recordsRef.current = nextRecords;
+      setRecords(nextRecords);
+
+      try {
+        window.localStorage.setItem(key, JSON.stringify(nextRecords));
+        window.dispatchEvent(
+          new CustomEvent(SECURITY_UPDATE_EVENT, { detail: { key } }),
+        );
+      } catch (error) {
+        console.error(`Unable to save security records for ${key}.`, error);
+      }
+    },
+    [key],
+  );
+
+  useEffect(() => {
+    const refresh = (event) => {
+      if (event.type === "storage" && event.key !== key && event.key !== null) {
+        return;
+      }
+
+      if (event.type === SECURITY_UPDATE_EVENT && event.detail?.key !== key) {
+        return;
+      }
+
+      const latest = readSecurityCollection(key);
+      recordsRef.current = latest;
+      setRecords(latest);
+    };
+
+    window.addEventListener("storage", refresh);
+    window.addEventListener(SECURITY_UPDATE_EVENT, refresh);
+
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(SECURITY_UPDATE_EVENT, refresh);
+    };
+  }, [key]);
+
+  return [records, updateRecords];
+}
 
 const severityClass = (value = "") =>
   String(value).toLowerCase().replace(/\s+/g, "-");
 
-const createId = (prefix) =>
-  `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+const createId = (prefix) => {
+  const uniqueId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  return `${prefix}-${uniqueId}`;
+};
 
 const createNote = (text) => ({
   id: createId("NOTE"),
@@ -487,21 +228,37 @@ function SecurityMonitoring({ scope = "department" }) {
   const isCompanyWide = scope === "company";
   const [activeSection, setActiveSection] = useState("overview");
 
-  const [alerts, setAlerts] = useState(initialAlerts);
-  const [loginEvents, setLoginEvents] = useState(initialLoginEvents);
-  const [accessEvents, setAccessEvents] = useState(initialAccessEvents);
-  const [activityEvents, setActivityEvents] = useState(initialActivityEvents);
-  const [accountEvents, setAccountEvents] = useState(initialAccountEvents);
-  const [auditLogs, setAuditLogs] = useState(initialAudit);
+  const [alerts, setAlerts] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.alerts,
+  );
+  const [loginEvents, setLoginEvents] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.loginEvents,
+  );
+  const [accessEvents, setAccessEvents] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.accessEvents,
+  );
+  const [activityEvents, setActivityEvents] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.activityEvents,
+  );
+  const [accountEvents, setAccountEvents] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.accountEvents,
+  );
+  const [auditLogs, setAuditLogs] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.auditLogs,
+  );
 
   const [protectionPolicies, setProtectionPolicies] = useState(
     initialProtectionPolicies,
   );
-  const [backupRecords, setBackupRecords] = useState(initialBackupRecords);
-  const [recoveryRequests, setRecoveryRequests] = useState(
-    initialRecoveryRequests,
+  const [backupRecords, setBackupRecords] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.backupRecords,
   );
-  const [sessions, setSessions] = useState(initialSessions);
+  const [recoveryRequests, setRecoveryRequests] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.recoveryRequests,
+  );
+  const [sessions, setSessions] = useSecurityCollection(
+    SECURITY_STORAGE_KEYS.sessions,
+  );
 
   const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState("15");
   const [backupFrequency, setBackupFrequency] = useState("Daily");
@@ -946,7 +703,6 @@ function SecurityMonitoring({ scope = "department" }) {
     addAuditLog(`Session ${id} marked as ${status}`, "Session Protection");
   };
 
-  // Corrected: backup descriptions are stored separately from notes.
   const handleCreateBackup = (event) => {
     event.preventDefault();
 
@@ -1030,7 +786,6 @@ function SecurityMonitoring({ scope = "department" }) {
     );
   };
 
-  // Corrected: backup notes are always handled as an array.
   const saveBackupNote = () => {
     if (!backupNote.trim() || !selectedBackup) return;
 
@@ -1125,7 +880,9 @@ function SecurityMonitoring({ scope = "department" }) {
           </p>
         </div>
 
-        <span className="security-demo-status">Frontend Preview</span>
+        <span className="security-demo-status">
+          Backend Integration Pending
+        </span>
       </div>
 
       <div className="security-layout">
@@ -1539,7 +1296,7 @@ function SecurityMonitoring({ scope = "department" }) {
             <>
               <SectionHeading
                 title="Security Audit Trail"
-                description="Review actions recorded during this frontend session."
+                description="Review security actions recorded by this workspace. Audit events will be supplied by the authenticated backend when connected."
               />
 
               <div className="security-panel">
@@ -1633,13 +1390,17 @@ function SecurityMonitoring({ scope = "department" }) {
           <div className="security-disclaimer">
             <strong>Security implementation notice</strong>
             <p>
-              This is a frontend preview. All events, session records, backup
-              entries, recovery requests and policy settings are illustrative or
-              locally managed in the current page state. They do not perform
-              real security enforcement, authentication, encryption, backups or
-              data restoration. Real monitoring, session termination, policy
-              enforcement, backup execution, recovery, persistent audit records
-              and access controls require the secure backend.
+              This workspace currently provides the interface and frontend data
+              structure for security administration. Security records entered
+              here are stored locally in this browser until the backend is
+              connected. Local storage does not provide authentication,
+              authorisation, encryption, tamper-resistant audit logging or
+              secure multi-user access. Live login monitoring, access-event
+              detection, session termination, policy enforcement, backup
+              execution, data recovery and protected audit records must be
+              implemented through authenticated backend services and server-side
+              access controls. Do not enter confidential production information
+              until those services are active.
             </p>
           </div>
         </main>
@@ -1714,7 +1475,7 @@ function SystemProtection({
       <section className="security-panel">
         <PanelHeading
           title="Protection Policies"
-          subtitle="Proposed company security controls"
+          subtitle="Proposed default controls — enforcement pending backend integration"
         />
 
         <div className="protection-policy-list">
@@ -1745,7 +1506,7 @@ function SystemProtection({
       <section className="security-panel">
         <PanelHeading
           title="Session Protection"
-          subtitle="Illustrative session register"
+          subtitle="Session records supplied by the authentication service"
         />
 
         <div className="protection-settings-row">
@@ -2438,7 +2199,7 @@ function EventWorkspace({
                   ? "Employee Activity Register"
                   : "Account Security Event Register"
           }
-          subtitle="Illustrative sample records"
+          subtitle="Security events supplied by connected monitoring services"
         />
 
         <div className="security-filters">

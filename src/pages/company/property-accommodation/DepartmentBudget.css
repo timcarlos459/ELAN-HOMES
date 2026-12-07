@@ -6,6 +6,7 @@
 }
 
 .pa-budget-card {
+  min-width: 0;
   padding: 22px;
   background: #fff;
   border: 1px solid #e9e3d9;
@@ -24,6 +25,7 @@
   color: #24211d;
   font-size: 23px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .pa-budget-negative {
@@ -32,7 +34,9 @@
 
 .pa-budget-table-wrapper {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pa-budget-table {
@@ -125,6 +129,11 @@
   color: #17130e;
 }
 
+.pa-budget-submit:focus-visible {
+  outline: 3px solid #b99a62;
+  outline-offset: 3px;
+}
+
 .pa-budget-submit:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -155,27 +164,32 @@
   padding: 16px;
   border: 1px solid #eee9e1;
   border-radius: 8px;
+  min-width: 0;
 }
 
 .pa-budget-history-item > div {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
 }
 
 .pa-budget-history-item strong {
   color: #28241f;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .pa-budget-history-item span {
   color: #655d52;
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .pa-budget-history-item small {
   color: #888075;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .pa-budget-request-status {
@@ -203,6 +217,11 @@
     grid-template-columns: 1fr;
   }
 
+  .pa-budget-request-form label:last-of-type,
+  .pa-budget-submit {
+    grid-column: 1;
+  }
+
   .pa-budget-history-item {
     align-items: flex-start;
     flex-direction: column;
@@ -210,5 +229,11 @@
 
   .pa-budget-submit {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-budget-submit {
+    transition: none;
   }
 }

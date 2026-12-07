@@ -568,3 +568,135 @@
     width: 100%;
   }
 }
+
+/* Layout and overflow protection */
+.lr-page,
+.lr-page * {
+  box-sizing: border-box;
+}
+
+.lr-page {
+  min-width: 0;
+}
+
+.lr-heading > div,
+.lr-notice,
+.lr-workflow,
+.lr-toolbar,
+.lr-table-card,
+.lr-modal,
+.lr-form-grid,
+.lr-detail-grid,
+.lr-update-panel {
+  min-width: 0;
+}
+
+.lr-notice p,
+.lr-workflow-steps p,
+.lr-table td,
+.lr-detail-full p,
+.lr-history-item strong,
+.lr-detail-disclaimer {
+  overflow-wrap: anywhere;
+}
+
+.lr-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+
+/* Feedback messages */
+.lr-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 13px 15px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lr-feedback.success {
+  background: #eaf3eb;
+  color: #347344;
+}
+
+.lr-feedback.error {
+  background: #fbe9e7;
+  color: #a43d35;
+}
+
+.lr-feedback button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* Disabled controls */
+.lr-page button:disabled,
+.lr-page input:disabled,
+.lr-page select:disabled,
+.lr-page textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Keyboard accessibility */
+.lr-page button:focus-visible,
+.lr-page input:focus-visible,
+.lr-page select:focus-visible,
+.lr-page textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
+/* Modal scrolling */
+.lr-overlay {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lr-modal {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.lr-detail-disclaimer {
+  margin: 18px 0 0;
+  color: #898276;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* Mobile refinements */
+@media (max-width: 650px) {
+  .lr-overlay {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .lr-modal {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .lr-heading > div {
+    width: 100%;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .lr-page *,
+  .lr-page *::before,
+  .lr-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

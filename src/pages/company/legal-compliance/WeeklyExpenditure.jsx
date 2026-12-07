@@ -1,48 +1,87 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  readWeeklyReports,
+  readWeeklyReportsStrict,
   saveWeeklyReports,
   subscribeToWeeklyReportUpdates,
 } from "../finance/financeWeeklyReportsStore";
 import "./WeeklyExpenditure.css";
 
 const DEPARTMENT = "Legal & Compliance";
+const STORAGE_ERROR =
+  "Weekly reports could not be read or saved. Please try again before submitting.";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const INITIAL_DATE = today();
+const createId = () =>
+  globalThis.crypto?.randomUUID?.() ||
+  `expense-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+const createExpense = (category = "Legal Services") => ({
+  id: createId(),
+  description: "",
+  category,
+  amount: "",
+});
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
     maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
+  }).format(Number.isFinite(Number(amount)) ? Number(amount) : 0);
+
+const normaliseStatus = (status) => {
+  const value = String(status || "Pending")
+    .trim()
+    .toLowerCase();
+
+  if (value === "approved") return "Approved";
+  if (value === "rejected") return "Rejected";
+  if (value === "declined") return "Declined";
+
+  return "Pending";
+};
+
+const readReports = () => {
+  try {
+    const records = readWeeklyReportsStrict();
+
+    if (!Array.isArray(records)) {
+      throw new Error("Invalid weekly report data.");
+    }
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const isLegalReport = (report) =>
+  String(report?.department || report?.departmentName || "")
+    .trim()
+    .toLowerCase() === DEPARTMENT.toLowerCase();
 
 function WeeklyExpenditure() {
-  const [initialReports] = useState(() => readWeeklyReports() || []);
-  const [reports, setReports] = useState(initialReports);
+  const [initialData] = useState(readReports);
+  const [reports, setReports] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
 
-  const [weekStart, setWeekStart] = useState(INITIAL_DATE);
-  const [weekEnd, setWeekEnd] = useState(INITIAL_DATE);
+  const [weekStart, setWeekStart] = useState(today());
+  const [weekEnd, setWeekEnd] = useState(today());
   const [preparedBy, setPreparedBy] = useState("");
   const [notes, setNotes] = useState("");
 
-  const [expenses, setExpenses] = useState([
-    {
-      id: "initial-expense",
-      description: "",
-      category: "Legal Services",
-      amount: "",
-    },
-  ]);
-
+  const [expenses, setExpenses] = useState([createExpense()]);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("error");
+  const [submitting, setSubmitting] = useState(false);
 
-  // Subscribe to shared Finance weekly report updates.
   useEffect(() => {
     const unsubscribe = subscribeToWeeklyReportUpdates(() => {
-      setReports(readWeeklyReports() || []);
+      const result = readReports();
+
+      setReports(result.records);
+      setStorageError(result.error);
     });
 
     return () => {
@@ -52,26 +91,33 @@ function WeeklyExpenditure() {
     };
   }, []);
 
-  const departmentReports = reports
-    .filter(
-      (report) =>
-        String(report.department || report.departmentName || "")
-          .trim()
-          .toLowerCase() === DEPARTMENT.toLowerCase(),
-    )
-    .sort((a, b) => new Date(b.weekStart || 0) - new Date(a.weekStart || 0));
+  const departmentReports = useMemo(
+    () =>
+      reports
+        .filter(isLegalReport)
+        .sort(
+          (a, b) =>
+            new Date(b.weekStart || 0).getTime() -
+            new Date(a.weekStart || 0).getTime(),
+        ),
+    [reports],
+  );
 
-  const totalSubmitted = departmentReports.reduce(
-    (sum, report) => sum + Number(report.totalAmount || 0),
-    0,
+  const totalSubmitted = useMemo(
+    () =>
+      departmentReports.reduce(
+        (sum, report) => sum + (Number(report.totalAmount) || 0),
+        0,
+      ),
+    [departmentReports],
   );
 
   const pendingReports = departmentReports.filter(
-    (report) => report.status === "Pending",
+    (report) => normaliseStatus(report.status) === "Pending",
   ).length;
 
   const approvedReports = departmentReports.filter(
-    (report) => report.status === "Approved",
+    (report) => normaliseStatus(report.status) === "Approved",
   ).length;
 
   const expenseTotal = expenses.reduce(
@@ -88,15 +134,7 @@ function WeeklyExpenditure() {
   };
 
   const addExpense = () => {
-    setExpenses((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        description: "",
-        category: "Other",
-        amount: "",
-      },
-    ]);
+    setExpenses((current) => [...current, createExpense("Other")]);
   };
 
   const removeExpense = (id) => {
@@ -107,45 +145,108 @@ function WeeklyExpenditure() {
     );
   };
 
+  const showMessage = (text, type = "error") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
+  const resetForm = () => {
+    setWeekStart(today());
+    setWeekEnd(today());
+    setPreparedBy("");
+    setNotes("");
+    setExpenses([createExpense()]);
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
+
+    if (submitting) return;
+
     setMessage("");
 
+    if (storageError) {
+      showMessage(STORAGE_ERROR);
+      return;
+    }
+
     if (!preparedBy.trim()) {
-      setMessage("Enter the name of the officer preparing this report.");
+      showMessage("Enter the name of the officer preparing this report.");
       return;
     }
 
-    if (weekEnd < weekStart) {
-      setMessage("The week ending date cannot be before the start date.");
+    if (!weekStart || !weekEnd || weekEnd < weekStart) {
+      showMessage("The week ending date cannot be before the start date.");
       return;
     }
 
-    const validExpenses = expenses
-      .filter(
-        (expense) => expense.description.trim() && Number(expense.amount) > 0,
-      )
-      .map((expense) => ({
-        description: expense.description.trim(),
+    const validExpenses = [];
+
+    for (const expense of expenses) {
+      const description = String(expense.description || "").trim();
+      const amountText = String(expense.amount ?? "").trim();
+      const amount = Number(amountText);
+
+      if (!description || !amountText) {
+        showMessage(
+          "Complete the description and amount for every expense row, or remove the unused row.",
+        );
+        return;
+      }
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showMessage("Each expense amount must be greater than zero.");
+        return;
+      }
+
+      validExpenses.push({
+        description,
         category: expense.category,
-        amount: Number(expense.amount),
-      }));
+        amount,
+      });
+    }
 
     if (validExpenses.length === 0) {
-      setMessage("Add at least one expense with a description and amount.");
+      showMessage("Add at least one expense before submitting.");
       return;
     }
 
-    const allReports = readWeeklyReports() || [];
-    const now = new Date().toISOString();
+    let latestReports;
 
+    try {
+      latestReports = readWeeklyReportsStrict();
+
+      if (!Array.isArray(latestReports)) {
+        throw new Error("Invalid weekly report data.");
+      }
+    } catch {
+      setStorageError(true);
+      showMessage(STORAGE_ERROR);
+      return;
+    }
+
+    const duplicate = latestReports.some(
+      (report) =>
+        isLegalReport(report) &&
+        report.weekStart === weekStart &&
+        report.weekEnd === weekEnd,
+    );
+
+    if (duplicate) {
+      showMessage(
+        "A Legal & Compliance report already exists for this reporting period.",
+      );
+      return;
+    }
+
+    const now = new Date().toISOString();
     const totalAmount = validExpenses.reduce(
       (sum, expense) => sum + expense.amount,
       0,
     );
 
     const newReport = {
-      id: `WEEK-${Date.now()}`,
+      id: `WEEK-${createId()}`,
       department: DEPARTMENT,
       departmentName: DEPARTMENT,
       weekStart,
@@ -169,27 +270,36 @@ function WeeklyExpenditure() {
       ],
     };
 
-    const updatedReports = [...allReports, newReport];
+    setSubmitting(true);
 
-    saveWeeklyReports(updatedReports);
-    setReports(updatedReports);
+    try {
+      const updatedReports = [...latestReports, newReport];
 
-    // Reset the form after submission.
-    setWeekStart(today());
-    setWeekEnd(today());
-    setPreparedBy("");
-    setNotes("");
+      saveWeeklyReports(updatedReports);
 
-    setExpenses([
-      {
-        id: crypto.randomUUID(),
-        description: "",
-        category: "Legal Services",
-        amount: "",
-      },
-    ]);
+      const savedReports = readWeeklyReportsStrict();
 
-    setMessage("Weekly expenditure report submitted to Finance successfully.");
+      if (
+        !Array.isArray(savedReports) ||
+        !savedReports.some((report) => report.id === newReport.id)
+      ) {
+        throw new Error("Report could not be verified after saving.");
+      }
+
+      setReports(savedReports);
+      setStorageError(false);
+      resetForm();
+
+      showMessage(
+        "Weekly expenditure report submitted to Finance successfully.",
+        "success",
+      );
+    } catch {
+      setStorageError(true);
+      showMessage(STORAGE_ERROR);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -197,9 +307,7 @@ function WeeklyExpenditure() {
       <div className="lwe-header">
         <div>
           <span className="lwe-eyebrow">LEGAL & COMPLIANCE</span>
-
           <h1>Weekly Expenditure</h1>
-
           <p>
             Record departmental expenses and submit weekly expenditure reports
             to Finance & Accounts.
@@ -215,6 +323,12 @@ function WeeklyExpenditure() {
         Submitting a report does not mean that the expenses have been approved
         or paid.
       </div>
+
+      {storageError && (
+        <div className="lwe-message error" role="alert">
+          {STORAGE_ERROR}
+        </div>
+      )}
 
       <div className="lwe-stats">
         <article className="lwe-stat">
@@ -276,6 +390,7 @@ function WeeklyExpenditure() {
                 value={preparedBy}
                 onChange={(event) => setPreparedBy(event.target.value)}
                 placeholder="Name of responsible officer"
+                maxLength={120}
                 required
               />
             </label>
@@ -291,6 +406,7 @@ function WeeklyExpenditure() {
               type="button"
               className="lwe-add-button"
               onClick={addExpense}
+              disabled={submitting}
             >
               + Add Expense
             </button>
@@ -314,6 +430,8 @@ function WeeklyExpenditure() {
                       )
                     }
                     placeholder="Describe the expense"
+                    maxLength={250}
+                    required
                   />
                 </label>
 
@@ -340,13 +458,14 @@ function WeeklyExpenditure() {
                   Amount (KSh)
                   <input
                     type="number"
-                    min="0"
+                    min="0.01"
                     step="0.01"
                     value={expense.amount}
                     onChange={(event) =>
                       updateExpense(expense.id, "amount", event.target.value)
                     }
                     placeholder="0"
+                    required
                   />
                 </label>
 
@@ -355,7 +474,7 @@ function WeeklyExpenditure() {
                   className="lwe-remove-button"
                   onClick={() => removeExpense(expense.id)}
                   aria-label={`Remove expense ${index + 1}`}
-                  disabled={expenses.length === 1}
+                  disabled={expenses.length === 1 || submitting}
                 >
                   ×
                 </button>
@@ -375,17 +494,25 @@ function WeeklyExpenditure() {
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Add explanations or supporting details..."
+              maxLength={2000}
             />
           </label>
 
           {message && (
-            <p className="lwe-message" role="status">
+            <p
+              className={`lwe-message ${messageType}`}
+              role={messageType === "error" ? "alert" : "status"}
+            >
               {message}
             </p>
           )}
 
-          <button type="submit" className="lwe-submit-button">
-            Submit Weekly Report to Finance
+          <button
+            type="submit"
+            className="lwe-submit-button"
+            disabled={submitting || storageError}
+          >
+            {submitting ? "Submitting..." : "Submit Weekly Report to Finance"}
           </button>
         </form>
       </section>
@@ -402,7 +529,7 @@ function WeeklyExpenditure() {
 
         {departmentReports.length === 0 ? (
           <div className="lwe-empty">
-            <span>▤</span>
+            <span aria-hidden="true">▤</span>
             <h3>No reports submitted</h3>
             <p>Your submitted weekly reports will appear here.</p>
           </div>
@@ -421,33 +548,33 @@ function WeeklyExpenditure() {
               </thead>
 
               <tbody>
-                {departmentReports.map((report) => (
-                  <tr key={report.id}>
-                    <td>{report.id}</td>
+                {departmentReports.map((report) => {
+                  const status = normaliseStatus(report.status);
 
-                    <td>
-                      {report.weekStart} – {report.weekEnd}
-                    </td>
-
-                    <td>{report.expenses?.length || 0}</td>
-
-                    <td>{formatCurrency(report.totalAmount)}</td>
-
-                    <td>{report.preparedBy || "—"}</td>
-
-                    <td>
-                      <span
-                        className={`lwe-status ${String(
-                          report.status || "Pending",
-                        )
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {report.status || "Pending"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                  return (
+                    <tr key={report.id}>
+                      <td>{report.id || "—"}</td>
+                      <td>
+                        {report.weekStart || "—"} – {report.weekEnd || "—"}
+                      </td>
+                      <td>
+                        {Array.isArray(report.expenses)
+                          ? report.expenses.length
+                          : 0}
+                      </td>
+                      <td>{formatCurrency(report.totalAmount)}</td>
+                      <td>{report.preparedBy || "—"}</td>
+                      <td>
+                        <span
+                          className={`lwe-status ${status.toLowerCase()}`}
+                          aria-label={`Report status: ${status}`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

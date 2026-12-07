@@ -3,26 +3,25 @@ import "./Overview.css";
 const overviewStats = [
   {
     label: "Active Campaigns",
-    value: "04",
-    description: "Campaigns currently running",
+    description:
+      "Campaign activity will appear here when records are available.",
     icon: "▣",
   },
   {
     label: "Marketing Leads",
-    value: "28",
-    description: "Enquiries generated",
+    description:
+      "Marketing enquiries will appear here when records are available.",
     icon: "♧",
   },
   {
     label: "Published Content",
-    value: "16",
-    description: "Content pieces published",
+    description: "Published content records will appear here.",
     icon: "✎",
   },
   {
-    label: "Promotions",
-    value: "03",
-    description: "Active promotional activities",
+    label: "Active Promotions",
+    description:
+      "Promotional activities will appear here when records are available.",
     icon: "◇",
   },
 ];
@@ -36,17 +35,35 @@ const quickActions = [
   {
     number: "02",
     title: "Brand & Content",
-    description: "Manage company branding and marketing content.",
+    description:
+      "Manage company branding, creative materials and marketing content.",
   },
   {
     number: "03",
     title: "Social Media",
-    description: "Coordinate social media content and publishing.",
+    description: "Coordinate social media content, publishing and engagement.",
   },
   {
     number: "04",
+    title: "Website & SEO",
+    description:
+      "Manage website visibility, search optimisation and digital presence.",
+  },
+  {
+    number: "05",
+    title: "Promotions & Advertising",
+    description:
+      "Coordinate promotional activities, advertising and marketing placements.",
+  },
+  {
+    number: "06",
+    title: "Marketing Leads",
+    description: "Monitor marketing enquiries and coordinate lead follow-ups.",
+  },
+  {
+    number: "07",
     title: "Marketing Analytics",
-    description: "Review campaign performance and marketing results.",
+    description: "Review campaign performance, marketing activity and reports.",
   },
 ];
 
@@ -77,18 +94,25 @@ export default function Overview() {
           </p>
         </div>
 
-        <div className="marketing-welcome-symbol">É</div>
+        <div className="marketing-welcome-symbol" aria-hidden="true">
+          É
+        </div>
       </section>
 
-      <section className="marketing-stats-grid">
+      <section
+        className="marketing-stats-grid"
+        aria-label="Marketing department statistics"
+      >
         {overviewStats.map((stat) => (
           <article className="marketing-stat-card" key={stat.label}>
             <div className="marketing-stat-top">
               <span>{stat.label}</span>
-              <span className="marketing-stat-icon">{stat.icon}</span>
+              <span className="marketing-stat-icon" aria-hidden="true">
+                {stat.icon}
+              </span>
             </div>
 
-            <strong>{stat.value}</strong>
+            <strong aria-label="Data not yet available">—</strong>
             <p>{stat.description}</p>
           </article>
         ))}
@@ -120,15 +144,12 @@ export default function Overview() {
           <p>
             Campaign expenditure must follow approved departmental budgets.
             Marketing expenses should be documented and submitted through Weekly
-            Expenditure for Finance review.
+            Expenditure for Finance review. Marketing activities requiring
+            additional funding must follow the established departmental budget
+            approval process.
           </p>
         </div>
       </section>
-
-      <p className="marketing-demo-note">
-        Demonstration overview figures are temporary and will be replaced during
-        the final pre-launch cleanup.
-      </p>
     </div>
   );
 }

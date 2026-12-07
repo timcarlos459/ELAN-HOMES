@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./CuratorSupport.css";
 
 const STORAGE_KEY = "elanCuratorSupportRequests";
@@ -6,8 +6,11 @@ const CURATORS_KEY = "elanCurators";
 
 const readStorage = (key, fallback = []) => {
   try {
-    const saved = localStorage.getItem(key);
+    if (typeof window === "undefined") return fallback;
+
+    const saved = window.localStorage.getItem(key);
     const parsed = saved ? JSON.parse(saved) : fallback;
+
     return Array.isArray(parsed) ? parsed : fallback;
   } catch {
     return fallback;
@@ -15,11 +18,85 @@ const readStorage = (key, fallback = []) => {
 };
 
 const saveRequests = (requests) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
-  window.dispatchEvent(new Event("elanCuratorSupportUpdated"));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+
+    window.dispatchEvent(new Event("elanCuratorSupportUpdated"));
+
+    return true;
+  } catch {
+    return false;
+  }
 };
 
-const createId = () => `CSR-${Date.now().toString(36).toUpperCase()}`;
+const createId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return `CSR-${globalThis.crypto.randomUUID()}`;
+  }
+
+  if (globalThis.crypto?.getRandomValues) {
+    const values = new Uint32Array(4);
+    globalThis.crypto.getRandomValues(values);
+
+    return `CSR-${Array.from(values)
+      .map((value) => value.toString(16))
+      .join("")
+      .toUpperCase()}`;
+  }
+
+  throw new Error("Secure ID generation is unavailable.");
+};
+
+const getCuratorName = (curator) =>
+  curator.curatorName ||
+  curator.profile?.fullName ||
+  curator.profile?.name ||
+  "Name not provided";
+
+const normalizeStatus = (status) => {
+  const allowed = ["Open", "In Progress", "Resolved", "Closed"];
+
+  return allowed.includes(status) ? status : "Open";
+};
+
+const normalizePriority = (priority) => {
+  const allowed = ["Low", "Normal", "High", "Urgent"];
+
+  return allowed.includes(priority) ? priority : "Normal";
+};
+
+const formatDate = (value, includeTime = false) => {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not recorded";
+  }
+
+  return date.toLocaleString(
+    "en-KE",
+    includeTime
+      ? {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }
+      : {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        },
+  );
+};
+
+const getHistory = (request) =>
+  Array.isArray(request.history) ? request.history : [];
+
+const getResponses = (request) =>
+  Array.isArray(request.responses) ? request.responses : [];
 
 function CuratorSupport() {
   const [requests, setRequests] = useState(() => readStorage(STORAGE_KEY));
@@ -37,11 +114,29 @@ function CuratorSupport() {
     description: "",
   });
   const [response, setResponse] = useState("");
+  const [feedback, setFeedback] = useState("");
+
+  const closeButtonRef = useRef(null);
+
+  const closeDetails = () => {
+    setSelectedRequest(null);
+    setResponse("");
+  };
 
   useEffect(() => {
     const refresh = () => {
-      setRequests(readStorage(STORAGE_KEY));
+      const latestRequests = readStorage(STORAGE_KEY);
+
+      setRequests(latestRequests);
       setCurators(readStorage(CURATORS_KEY));
+
+      setSelectedRequest((current) => {
+        if (!current) return null;
+
+        return (
+          latestRequests.find((request) => request.id === current.id) || null
+        );
+      });
     };
 
     window.addEventListener("storage", refresh);
@@ -55,50 +150,35 @@ function CuratorSupport() {
     };
   }, []);
 
-  const updateForm = (event) => {
-    const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
-  };
+  useEffect(() => {
+    if (!selectedRequest) return;
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+    closeButtonRef.current?.focus();
 
-    const curator = curators.find((item) => item.curatorId === form.curatorId);
-
-    if (!curator || !form.subject.trim() || !form.description.trim()) {
-      window.alert("Select a curator and complete the required fields.");
-      return;
-    }
-
-    const now = new Date().toISOString();
-
-    const newRequest = {
-      id: createId(),
-      curatorId: curator.curatorId,
-      curatorName:
-        curator.curatorName || curator.profile?.fullName || "Name not provided",
-      email: curator.email || "",
-      subject: form.subject.trim(),
-      category: form.category,
-      priority: form.priority,
-      description: form.description.trim(),
-      status: "Open",
-      createdAt: now,
-      updatedAt: now,
-      responses: [],
-      history: [
-        {
-          action: "Support request created",
-          date: now,
-        },
-      ],
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedRequest(null);
+        setResponse("");
+      }
     };
 
-    const updated = [newRequest, ...requests];
+    window.addEventListener("keydown", handleKeyDown);
 
-    setRequests(updated);
-    saveRequests(updated);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedRequest, setResponse]);
 
+  const updateForm = (event) => {
+    const { name, value } = event.target;
+
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  };
+
+  const resetForm = () => {
     setForm({
       curatorId: "",
       subject: "",
@@ -106,21 +186,91 @@ function CuratorSupport() {
       priority: "Normal",
       description: "",
     });
+  };
 
-    setShowForm(false);
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    setFeedback("");
+
+    const curator = curators.find(
+      (item) => String(item.curatorId || "") === form.curatorId,
+    );
+
+    if (!curator || !form.subject.trim() || !form.description.trim()) {
+      setFeedback("Select a curator and complete the required fields.");
+      return;
+    }
+
+    try {
+      const now = new Date().toISOString();
+      const latestRequests = readStorage(STORAGE_KEY);
+
+      const newRequest = {
+        id: createId(),
+        curatorId: curator.curatorId,
+        curatorName: getCuratorName(curator),
+        email: curator.email || "",
+        subject: form.subject.trim(),
+        category: form.category,
+        priority: normalizePriority(form.priority),
+        description: form.description.trim(),
+        status: "Open",
+        createdAt: now,
+        updatedAt: now,
+        responses: [],
+        history: [
+          {
+            action: "Support request created",
+            date: now,
+          },
+        ],
+      };
+
+      const updated = [newRequest, ...latestRequests];
+
+      if (!saveRequests(updated)) {
+        setFeedback(
+          "The request could not be saved. Please check browser storage and try again.",
+        );
+        return;
+      }
+
+      setRequests(updated);
+      resetForm();
+      setShowForm(false);
+      setFeedback("Support request saved successfully.");
+    } catch {
+      setFeedback(
+        "The support request could not be created. Please try again.",
+      );
+    }
   };
 
   const updateRequest = (id, changes, historyEntry) => {
+    setFeedback("");
+
+    const latestRequests = readStorage(STORAGE_KEY);
+    const existingRequest = latestRequests.find((request) => request.id === id);
+
+    if (!existingRequest) {
+      setRequests(latestRequests);
+      setSelectedRequest(null);
+      setFeedback(
+        "This support request could not be found. Refresh the register and try again.",
+      );
+      return;
+    }
+
     const now = new Date().toISOString();
 
-    const updated = requests.map((request) =>
+    const updated = latestRequests.map((request) =>
       request.id === id
         ? {
             ...request,
             ...changes,
             updatedAt: now,
             history: [
-              ...(request.history || []),
+              ...getHistory(request),
               {
                 ...historyEntry,
                 date: now,
@@ -130,17 +280,28 @@ function CuratorSupport() {
         : request,
     );
 
-    setRequests(updated);
-    saveRequests(updated);
+    if (!saveRequests(updated)) {
+      setFeedback("Changes could not be saved. Please try again.");
+      return;
+    }
 
-    const refreshed = updated.find((request) => request.id === id);
-    setSelectedRequest(refreshed || null);
+    setRequests(updated);
+
+    setSelectedRequest(updated.find((request) => request.id === id) || null);
   };
 
   const handleStatusChange = (event) => {
     if (!selectedRequest) return;
 
     const status = event.target.value;
+
+    if (!["Open", "In Progress", "Resolved", "Closed"].includes(status)) {
+      return;
+    }
+
+    if (status === normalizeStatus(selectedRequest.status)) {
+      return;
+    }
 
     updateRequest(
       selectedRequest.id,
@@ -154,15 +315,26 @@ function CuratorSupport() {
 
     if (!selectedRequest || !response.trim()) return;
 
+    const id = selectedRequest.id;
+    const latestRequests = readStorage(STORAGE_KEY);
+    const existingRequest = latestRequests.find((request) => request.id === id);
+
+    if (!existingRequest) {
+      setRequests(latestRequests);
+      setSelectedRequest(null);
+      setFeedback("This support request no longer exists.");
+      return;
+    }
+
     const now = new Date().toISOString();
 
-    const updated = requests.map((request) =>
-      request.id === selectedRequest.id
+    const updated = latestRequests.map((request) =>
+      request.id === id
         ? {
             ...request,
             updatedAt: now,
             responses: [
-              ...(request.responses || []),
+              ...getResponses(request),
               {
                 message: response.trim(),
                 date: now,
@@ -170,7 +342,7 @@ function CuratorSupport() {
               },
             ],
             history: [
-              ...(request.history || []),
+              ...getHistory(request),
               {
                 action: "Internal response recorded",
                 date: now,
@@ -180,13 +352,15 @@ function CuratorSupport() {
         : request,
     );
 
-    setRequests(updated);
-    saveRequests(updated);
+    if (!saveRequests(updated)) {
+      setFeedback("The response could not be saved. Please try again.");
+      return;
+    }
 
+    setRequests(updated);
     setResponse("");
-    setSelectedRequest(
-      updated.find((request) => request.id === selectedRequest.id),
-    );
+    setSelectedRequest(updated.find((request) => request.id === id) || null);
+    setFeedback("Internal response saved.");
   };
 
   const filteredRequests = requests.filter((request) => {
@@ -207,31 +381,32 @@ function CuratorSupport() {
       );
 
     const matchesStatus =
-      statusFilter === "All" || request.status === statusFilter;
+      statusFilter === "All" ||
+      normalizeStatus(request.status) === statusFilter;
 
     const matchesPriority =
-      priorityFilter === "All" || request.priority === priorityFilter;
+      priorityFilter === "All" ||
+      normalizePriority(request.priority) === priorityFilter;
 
     return matchesSearch && matchesStatus && matchesPriority;
   });
 
   const openCount = requests.filter(
-    (request) => request.status === "Open",
+    (request) => normalizeStatus(request.status) === "Open",
   ).length;
 
   const inProgressCount = requests.filter(
-    (request) => request.status === "In Progress",
+    (request) => normalizeStatus(request.status) === "In Progress",
   ).length;
 
   const resolvedCount = requests.filter(
-    (request) => request.status === "Resolved",
+    (request) => normalizeStatus(request.status) === "Resolved",
   ).length;
 
   const highPriorityCount = requests.filter(
     (request) =>
-      ["High", "Urgent"].includes(request.priority) &&
-      request.status !== "Resolved" &&
-      request.status !== "Closed",
+      ["High", "Urgent"].includes(normalizePriority(request.priority)) &&
+      !["Resolved", "Closed"].includes(normalizeStatus(request.status)),
   ).length;
 
   return (
@@ -248,11 +423,20 @@ function CuratorSupport() {
         <button
           type="button"
           className="csup-primary-btn"
-          onClick={() => setShowForm((current) => !current)}
+          onClick={() => {
+            setFeedback("");
+            setShowForm((current) => !current);
+          }}
         >
           {showForm ? "Close Form" : "+ New Support Request"}
         </button>
       </div>
+
+      {feedback && (
+        <p className="csup-feedback" role="status" aria-live="polite">
+          {feedback}
+        </p>
+      )}
 
       <div className="csup-stats">
         <article>
@@ -301,17 +485,14 @@ function CuratorSupport() {
                   required
                 >
                   <option value="">Select curator</option>
-                  {curators.map((curator, index) => (
-                    <option
-                      key={curator.curatorId || index}
-                      value={curator.curatorId}
-                    >
-                      {curator.curatorName ||
-                        curator.profile?.fullName ||
-                        "Curator"}{" "}
-                      — {curator.curatorId}
-                    </option>
-                  ))}
+
+                  {curators
+                    .filter((curator) => curator.curatorId)
+                    .map((curator) => (
+                      <option key={curator.curatorId} value={curator.curatorId}>
+                        {getCuratorName(curator)} — {curator.curatorId}
+                      </option>
+                    ))}
                 </select>
               </label>
 
@@ -322,6 +503,7 @@ function CuratorSupport() {
                   value={form.subject}
                   onChange={updateForm}
                   placeholder="Enter request subject"
+                  maxLength={150}
                   required
                 />
               </label>
@@ -366,14 +548,22 @@ function CuratorSupport() {
                   onChange={updateForm}
                   placeholder="Describe the curator's request and assistance needed..."
                   rows="4"
+                  maxLength={5000}
                   required
                 />
               </label>
 
               <div className="csup-form-actions">
-                <button type="button" onClick={() => setShowForm(false)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    resetForm();
+                  }}
+                >
                   Cancel
                 </button>
+
                 <button type="submit" className="csup-primary-btn">
                   Save Support Request
                 </button>
@@ -389,6 +579,7 @@ function CuratorSupport() {
             <span>SUPPORT REGISTER</span>
             <h2>Curator Requests</h2>
           </div>
+
           <small>{filteredRequests.length} records</small>
         </div>
 
@@ -398,11 +589,13 @@ function CuratorSupport() {
             placeholder="Search curator, subject or reference..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search support requests"
           />
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by request status"
           >
             <option value="All">All Statuses</option>
             <option value="Open">Open</option>
@@ -414,6 +607,7 @@ function CuratorSupport() {
           <select
             value={priorityFilter}
             onChange={(event) => setPriorityFilter(event.target.value)}
+            aria-label="Filter by priority"
           >
             <option value="All">All Priorities</option>
             <option value="Low">Low</option>
@@ -449,47 +643,62 @@ function CuratorSupport() {
               </thead>
 
               <tbody>
-                {filteredRequests.map((request) => (
-                  <tr key={request.id}>
-                    <td>{request.id}</td>
-                    <td>
-                      <strong>{request.curatorName}</strong>
-                      <small>{request.curatorId}</small>
-                    </td>
-                    <td>{request.subject}</td>
-                    <td>{request.category}</td>
-                    <td>
-                      <span
-                        className={`csup-priority ${request.priority
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {request.priority}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`csup-status ${request.status
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {request.status}
-                      </span>
-                    </td>
-                    <td>
-                      {new Date(request.createdAt).toLocaleDateString("en-KE")}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="csup-view-btn"
-                        onClick={() => setSelectedRequest(request)}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filteredRequests.map((request) => {
+                  const priority = normalizePriority(request.priority);
+                  const status = normalizeStatus(request.status);
+
+                  return (
+                    <tr key={request.id}>
+                      <td>{request.id}</td>
+
+                      <td>
+                        <strong>
+                          {request.curatorName || "Name not provided"}
+                        </strong>
+                        <small>{request.curatorId || "No Curator ID"}</small>
+                      </td>
+
+                      <td>{request.subject || "No subject"}</td>
+                      <td>{request.category || "General Assistance"}</td>
+
+                      <td>
+                        <span
+                          className={`csup-priority ${priority
+                            .toLowerCase()
+                            .replace(/\s+/g, "-")}`}
+                        >
+                          {priority}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`csup-status ${status
+                            .toLowerCase()
+                            .replace(/\s+/g, "-")}`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+
+                      <td>{formatDate(request.createdAt)}</td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="csup-view-btn"
+                          onClick={() => {
+                            setFeedback("");
+                            setResponse("");
+                            setSelectedRequest(request);
+                          }}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -499,20 +708,28 @@ function CuratorSupport() {
       {selectedRequest && (
         <div
           className="csup-modal-backdrop"
-          onClick={() => setSelectedRequest(null)}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeDetails();
+            }
+          }}
         >
           <section
             className="csup-modal"
-            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="csup-modal-title"
           >
             <div className="csup-modal-header">
               <div>
                 <span>{selectedRequest.id}</span>
-                <h2>{selectedRequest.subject}</h2>
+                <h2 id="csup-modal-title">{selectedRequest.subject}</h2>
               </div>
+
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => setSelectedRequest(null)}
+                onClick={closeDetails}
                 aria-label="Close request details"
               >
                 ×
@@ -521,20 +738,28 @@ function CuratorSupport() {
 
             <div className="csup-details">
               <p>
-                <strong>Curator:</strong> {selectedRequest.curatorName}
+                <strong>Curator:</strong>{" "}
+                {selectedRequest.curatorName || "Name not provided"}
               </p>
+
               <p>
-                <strong>Curator ID:</strong> {selectedRequest.curatorId}
+                <strong>Curator ID:</strong>{" "}
+                {selectedRequest.curatorId || "Not recorded"}
               </p>
+
               <p>
-                <strong>Category:</strong> {selectedRequest.category}
+                <strong>Category:</strong>{" "}
+                {selectedRequest.category || "General Assistance"}
               </p>
+
               <p>
-                <strong>Priority:</strong> {selectedRequest.priority}
+                <strong>Priority:</strong>{" "}
+                {normalizePriority(selectedRequest.priority)}
               </p>
+
               <p>
                 <strong>Created:</strong>{" "}
-                {new Date(selectedRequest.createdAt).toLocaleString("en-KE")}
+                {formatDate(selectedRequest.createdAt, true)}
               </p>
 
               <div className="csup-description">
@@ -545,7 +770,7 @@ function CuratorSupport() {
               <label className="csup-status-control">
                 Request Status
                 <select
-                  value={selectedRequest.status}
+                  value={normalizeStatus(selectedRequest.status)}
                   onChange={handleStatusChange}
                 >
                   <option>Open</option>
@@ -558,18 +783,16 @@ function CuratorSupport() {
               <div className="csup-response-section">
                 <h3>Internal Communication History</h3>
 
-                {(selectedRequest.responses || []).length === 0 ? (
+                {getResponses(selectedRequest).length === 0 ? (
                   <p className="csup-muted">
                     No internal responses have been recorded.
                   </p>
                 ) : (
-                  selectedRequest.responses.map((item, index) => (
-                    <article key={index}>
-                      <strong>{item.author}</strong>
+                  getResponses(selectedRequest).map((item, index) => (
+                    <article key={`${item.date}-${index}`}>
+                      <strong>{item.author || "Team member"}</strong>
                       <p>{item.message}</p>
-                      <small>
-                        {new Date(item.date).toLocaleString("en-KE")}
-                      </small>
+                      <small>{formatDate(item.date, true)}</small>
                     </article>
                   ))
                 )}
@@ -582,6 +805,7 @@ function CuratorSupport() {
                       onChange={(event) => setResponse(event.target.value)}
                       placeholder="Record the assistance provided or next action..."
                       rows="3"
+                      maxLength={5000}
                     />
                   </label>
 
@@ -597,10 +821,11 @@ function CuratorSupport() {
 
               <div className="csup-history">
                 <h3>Request Activity</h3>
-                {(selectedRequest.history || []).map((item, index) => (
-                  <p key={index}>
+
+                {getHistory(selectedRequest).map((item, index) => (
+                  <p key={`${item.date}-${index}`}>
                     <span>{item.action}</span>
-                    <small>{new Date(item.date).toLocaleString("en-KE")}</small>
+                    <small>{formatDate(item.date, true)}</small>
                   </p>
                 ))}
               </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   readSharedRecords,
   updateSharedRecord,
@@ -8,6 +8,18 @@ import {
 import "./CustomerServiceCases.css";
 
 const DEPARTMENT = "Customer Service";
+
+const CLOSED_STATUSES = ["resolved", "closed"];
+
+const safeReadRecords = () => {
+  try {
+    const result = readSharedRecords(DEPARTMENT);
+    return Array.isArray(result) ? result : [];
+  } catch (error) {
+    console.error("Unable to load customer service cases:", error);
+    return [];
+  }
+};
 
 const isServiceCase = (record) => {
   const type = String(record.recordType || "").toLowerCase();
@@ -21,30 +33,62 @@ const isServiceCase = (record) => {
   );
 };
 
+const formatDate = (value) => {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return date.toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
 function CustomerServiceCases() {
-  const [records, setRecords] = useState(() => readSharedRecords(DEPARTMENT));
+  const [records, setRecords] = useState(() => safeReadRecords());
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedCase, setSelectedCase] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [feedback, setFeedback] = useState("");
+
+  const refreshRecords = useCallback(() => {
+    setRecords(safeReadRecords());
+  }, []);
 
   useEffect(() => {
-    const refreshRecords = () => {
-      setRecords(readSharedRecords(DEPARTMENT));
+    return subscribeToSharedRecords(refreshRecords);
+  }, [refreshRecords]);
+
+  useEffect(() => {
+    if (!selectedCase) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedCase(null);
+        setReviewNote("");
+      }
     };
 
-    return subscribeToSharedRecords(refreshRecords);
-  }, []);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedCase]);
 
   const cases = useMemo(() => records.filter(isServiceCase), [records]);
 
   const filteredCases = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return cases.filter((record) => {
       const status = String(record.status || "Shared").toLowerCase();
 
       const matchesFilter =
         filter === "All" ||
-        (filter === "Open" && !["resolved", "closed"].includes(status)) ||
+        (filter === "Open" && !CLOSED_STATUSES.includes(status)) ||
         (filter === "Under Review" && status === "under review") ||
         (filter === "In Progress" && status === "in progress") ||
         (filter === "Resolved" && status === "resolved");
@@ -56,47 +100,90 @@ function CustomerServiceCases() {
         record.description,
         record.relatedReference,
         record.fromDepartment,
+        record.customerName,
+        record.customer?.fullName,
+        record.customer?.name,
+        record.customerEmail,
+        record.customerPhone,
       ]
+        .filter(Boolean)
         .join(" ")
         .toLowerCase();
 
-      return matchesFilter && searchText.includes(search.toLowerCase());
+      return matchesFilter && searchText.includes(query);
     });
   }, [cases, filter, search]);
 
-  const stats = {
-    total: cases.length,
-    open: cases.filter(
-      (record) =>
-        !["resolved", "closed"].includes(
-          String(record.status || "Shared").toLowerCase(),
-        ),
-    ).length,
-    inProgress: cases.filter(
-      (record) => String(record.status || "").toLowerCase() === "in progress",
-    ).length,
-    resolved: cases.filter(
-      (record) => String(record.status || "").toLowerCase() === "resolved",
-    ).length,
-  };
+  const stats = useMemo(
+    () => ({
+      total: cases.length,
+      open: cases.filter(
+        (record) =>
+          !CLOSED_STATUSES.includes(
+            String(record.status || "Shared").toLowerCase(),
+          ),
+      ).length,
+      inProgress: cases.filter(
+        (record) => String(record.status || "").toLowerCase() === "in progress",
+      ).length,
+      resolved: cases.filter(
+        (record) => String(record.status || "").toLowerCase() === "resolved",
+      ).length,
+    }),
+    [cases],
+  );
 
   const openReview = (record) => {
     setSelectedCase(record);
     setReviewNote(record.reviewNote || "");
+    setFeedback("");
+  };
+
+  const closeReview = () => {
+    setSelectedCase(null);
+    setReviewNote("");
   };
 
   const updateCase = (status) => {
-    if (!selectedCase) return;
+    if (!selectedCase?.id) {
+      setFeedback("This case does not have a valid record reference.");
+      return;
+    }
 
-    updateSharedRecord(selectedCase.id, {
-      status,
-      reviewNote: reviewNote.trim(),
-      reviewedAt: new Date().toISOString(),
-      updatedBy: DEPARTMENT,
-    });
+    const latestRecords = safeReadRecords();
+    const stillExists = latestRecords.some(
+      (record) => record.id === selectedCase.id,
+    );
 
-    setSelectedCase(null);
-    setReviewNote("");
+    if (!stillExists) {
+      setFeedback(
+        "This case is no longer available. Refresh the workspace and try again.",
+      );
+      setRecords(latestRecords);
+      return;
+    }
+
+    try {
+      const updated = updateSharedRecord(selectedCase.id, {
+        status,
+        reviewNote: reviewNote.trim(),
+        reviewedAt: new Date().toISOString(),
+        updatedBy: DEPARTMENT,
+      });
+
+      if (!updated) {
+        setFeedback("The case could not be updated. Please try again.");
+        refreshRecords();
+        return;
+      }
+
+      setRecords(safeReadRecords());
+      closeReview();
+      setFeedback("Customer service case updated successfully.");
+    } catch (error) {
+      console.error("Unable to update customer service case:", error);
+      setFeedback("Unable to save the case update. Please try again.");
+    }
   };
 
   return (
@@ -134,15 +221,23 @@ function CustomerServiceCases() {
         </div>
       </div>
 
+      {feedback && (
+        <p className="csc-feedback" role="status">
+          {feedback}
+        </p>
+      )}
+
       <div className="csc-toolbar">
         <input
           type="search"
+          aria-label="Search customer service cases"
           placeholder="Search cases..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter customer service cases"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
@@ -171,6 +266,7 @@ function CustomerServiceCases() {
                   <span className="csc-reference">
                     {record.reference || "Service Case"}
                   </span>
+
                   <h3>{record.title || "Customer Service Case"}</h3>
                 </div>
 
@@ -201,11 +297,7 @@ function CustomerServiceCases() {
 
                 <div>
                   <span>Date Received</span>
-                  <strong>
-                    {record.createdAt
-                      ? new Date(record.createdAt).toLocaleDateString("en-KE")
-                      : "Not available"}
-                  </strong>
+                  <strong>{formatDate(record.createdAt)}</strong>
                 </div>
               </div>
 
@@ -232,27 +324,51 @@ function CustomerServiceCases() {
       </div>
 
       {selectedCase && (
-        <div
-          className="csc-modal-backdrop"
-          onClick={() => setSelectedCase(null)}
-        >
+        <div className="csc-modal-backdrop" onClick={closeReview}>
           <div
             className="csc-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="csc-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="csc-modal-heading">
               <div>
                 <span className="csc-eyebrow">CASE MANAGEMENT</span>
-                <h2>{selectedCase.title || "Customer Service Case"}</h2>
+                <h2 id="csc-modal-title">
+                  {selectedCase.title || "Customer Service Case"}
+                </h2>
               </div>
 
               <button
                 type="button"
-                onClick={() => setSelectedCase(null)}
-                aria-label="Close case"
+                onClick={closeReview}
+                aria-label="Close case review"
               >
                 ×
               </button>
+            </div>
+
+            <div className="csc-review-details">
+              <p>
+                <strong>Reference:</strong>{" "}
+                {selectedCase.reference || "Not available"}
+              </p>
+
+              <p>
+                <strong>Referred by:</strong>{" "}
+                {selectedCase.fromDepartment || "Not specified"}
+              </p>
+
+              <p>
+                <strong>Description:</strong>{" "}
+                {selectedCase.description || "No details provided."}
+              </p>
+
+              <p>
+                <strong>Related reference:</strong>{" "}
+                {selectedCase.relatedReference || "Not provided"}
+              </p>
             </div>
 
             <label htmlFor="csc-review-note">Actions Taken / Case Notes</label>
@@ -285,6 +401,12 @@ function CustomerServiceCases() {
           </div>
         </div>
       )}
+
+      <p className="csc-data-note">
+        Case information is read from records explicitly shared with Customer
+        Service. Updates currently use browser storage and will be connected to
+        secure company records during backend integration.
+      </p>
     </section>
   );
 }

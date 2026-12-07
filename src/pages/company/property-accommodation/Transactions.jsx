@@ -16,8 +16,7 @@ import { readLand, subscribeToLandUpdates } from "../../../data/landStore";
 
 const emptyForm = {
   date: "",
-  listingId: "",
-  type: "Property Sale",
+  listingKey: "",
   customer: "",
   grossAmount: "",
 };
@@ -25,49 +24,77 @@ const emptyForm = {
 const formatCurrency = (amount) =>
   `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
 
+const readSalesTransactions = () => {
+  const transactions = readTransactions();
+
+  if (!Array.isArray(transactions)) return [];
+
+  return transactions.filter(
+    (record) => record.type === "Property Sale" || record.type === "Land Sale",
+  );
+};
+
 const isSaleListingAvailable = (listing) => {
+  if (!listing || typeof listing !== "object") return false;
+
   const status = String(listing.status || "").toLowerCase();
   const availability = String(
     listing.availabilityStatus || "available",
   ).toLowerCase();
-  const approval = String(listing.approvalStatus || "approved").toLowerCase();
+  const approval = String(listing.approvalStatus || "").toLowerCase();
 
   return (
-    !["demo", "sold", "removed", "inactive"].includes(status) &&
-    !["unavailable", "sold", "removed"].includes(availability) &&
-    !["pending", "rejected"].includes(approval)
+    approval === "approved" &&
+    !["demo", "sold", "removed", "inactive", "rejected"].includes(status) &&
+    !["unavailable", "sold", "removed", "inactive"].includes(availability)
   );
 };
 
+const createTransactionId = () => {
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error(
+      "Secure transaction ID generation is unavailable. Please use a supported browser.",
+    );
+  }
+
+  return globalThis.crypto.randomUUID();
+};
+
 const Transactions = () => {
-  const [records, setRecords] = useState(() =>
-    readTransactions().filter(
-      (record) =>
-        record.type === "Property Sale" || record.type === "Land Sale",
-    ),
-  );
+  const [records, setRecords] = useState(readSalesTransactions);
 
-  const [properties, setProperties] = useState(() => readProperties());
+  const [properties, setProperties] = useState(() => {
+    const result = readProperties();
+    return Array.isArray(result) ? result : [];
+  });
 
-  const [landListings, setLandListings] = useState(() => readLand());
+  const [landListings, setLandListings] = useState(() => {
+    const result = readLand();
+    return Array.isArray(result) ? result : [];
+  });
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("error");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const refreshRecords = () => {
-      setRecords(
-        readTransactions().filter(
-          (record) =>
-            record.type === "Property Sale" || record.type === "Land Sale",
-        ),
-      );
+      setRecords(readSalesTransactions());
     };
 
-    const refreshProperties = () => setProperties(readProperties());
-    const refreshLand = () => setLandListings(readLand());
+    const refreshProperties = () => {
+      const result = readProperties();
+      setProperties(Array.isArray(result) ? result : []);
+    };
+
+    const refreshLand = () => {
+      const result = readLand();
+      setLandListings(Array.isArray(result) ? result : []);
+    };
 
     const unsubscribeTransactions =
       subscribeToTransactionUpdates(refreshRecords);
@@ -77,16 +104,18 @@ const Transactions = () => {
     const unsubscribeLand = subscribeToLandUpdates(refreshLand);
 
     return () => {
-      unsubscribeTransactions();
-      unsubscribeProperties();
-      unsubscribeLand();
+      unsubscribeTransactions?.();
+      unsubscribeProperties?.();
+      unsubscribeLand?.();
     };
   }, []);
 
   const availableListings = useMemo(() => {
     const propertyOptions = properties
       .filter(isSaleListingAvailable)
+      .filter((property) => property.id != null)
       .map((property) => ({
+        key: `property-${property.id}`,
         id: String(property.id),
         name: property.name || property.title || "Property listing",
         location: property.location || property.destination || "",
@@ -98,7 +127,9 @@ const Transactions = () => {
 
     const landOptions = landListings
       .filter(isSaleListingAvailable)
+      .filter((land) => land.id != null)
       .map((land) => ({
+        key: `land-${land.id}`,
         id: String(land.id),
         name: land.title || land.name || "Land listing",
         location:
@@ -114,10 +145,12 @@ const Transactions = () => {
   }, [properties, landListings]);
 
   const selectedListing = availableListings.find(
-    (listing) => listing.id === form.listingId,
+    (listing) => listing.key === form.listingKey,
   );
 
   const filteredRecords = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
     return records.filter((record) => {
       const searchMatch = [
         record.id,
@@ -129,7 +162,7 @@ const Transactions = () => {
       ]
         .join(" ")
         .toLowerCase()
-        .includes(search.toLowerCase());
+        .includes(normalizedSearch);
 
       const statusMatch =
         statusFilter === "All" || record.status === statusFilter;
@@ -161,54 +194,89 @@ const Transactions = () => {
       ...previous,
       [name]: value,
     }));
+
+    setFeedback("");
   };
 
   const handleListingChange = (event) => {
-    const listingId = event.target.value;
+    const listingKey = event.target.value;
 
-    const listing = availableListings.find((item) => item.id === listingId);
+    const listing = availableListings.find((item) => item.key === listingKey);
 
     setForm((previous) => ({
       ...previous,
-      listingId,
-      type: listing?.type || "Property Sale",
+      listingKey,
       grossAmount: listing?.price ? String(listing.price) : "",
     }));
+
+    setFeedback("");
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setForm(emptyForm);
+    setFeedback("");
   };
 
   const handleAddTransaction = (event) => {
     event.preventDefault();
 
+    if (isSubmitting) return;
+
     if (
       !form.date ||
-      !form.listingId ||
+      !form.listingKey ||
       !form.customer.trim() ||
       !form.grossAmount
     ) {
-      window.alert("Please complete all required fields.");
+      setFeedbackType("error");
+      setFeedback("Please complete all required fields.");
       return;
     }
 
     const listing = availableListings.find(
-      (item) => item.id === form.listingId,
+      (item) => item.key === form.listingKey,
     );
 
     if (!listing) {
-      window.alert("Please select an available property or land listing.");
+      setFeedbackType("error");
+      setFeedback("The selected listing is no longer available or approved.");
       return;
     }
 
     const grossAmount = Number(form.grossAmount);
 
     if (!Number.isFinite(grossAmount) || grossAmount <= 0) {
-      window.alert("Enter a valid agreed sale amount.");
+      setFeedbackType("error");
+      setFeedback("Enter a valid agreed sale amount.");
       return;
     }
 
-    const reference = `SALE-${Date.now()}`;
+    const transactionDate = new Date(`${form.date}T00:00:00`);
+
+    if (
+      Number.isNaN(transactionDate.getTime()) ||
+      transactionDate.toISOString().slice(0, 10) !== form.date
+    ) {
+      setFeedbackType("error");
+      setFeedback("Enter a valid transaction date.");
+      return;
+    }
+
+    let transactionId;
+
+    try {
+      transactionId = createTransactionId();
+    } catch (error) {
+      setFeedbackType("error");
+      setFeedback(error.message);
+      return;
+    }
+
+    const reference = `SALE-${transactionId.slice(0, 8).toUpperCase()}`;
 
     const newRecord = {
-      id: `TRX${Date.now()}`,
+      id: transactionId,
       date: form.date,
       reference,
       type: listing.type,
@@ -227,22 +295,21 @@ const Transactions = () => {
       createdAt: new Date().toISOString(),
     };
 
+    setIsSubmitting(true);
+
     try {
       addTransaction(newRecord);
 
-      setRecords(
-        readTransactions().filter(
-          (record) =>
-            record.type === "Property Sale" || record.type === "Land Sale",
-        ),
-      );
-
+      setRecords(readSalesTransactions());
       setForm(emptyForm);
       setShowForm(false);
-
-      window.alert("Sales transaction sent to Finance successfully.");
+      setFeedbackType("success");
+      setFeedback("Sales transaction sent to Finance successfully.");
     } catch (error) {
-      window.alert(error.message || "Could not save this transaction.");
+      setFeedbackType("error");
+      setFeedback(error?.message || "Could not save this transaction.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -261,11 +328,23 @@ const Transactions = () => {
         <button
           type="button"
           className="property-transactions-primary"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={() => {
+            setShowForm((previous) => !previous);
+            setFeedback("");
+          }}
         >
           {showForm ? "Close Form" : "+ New Transaction"}
         </button>
       </div>
+
+      {feedback && (
+        <p
+          className={`property-transactions-feedback ${feedbackType}`}
+          role="status"
+        >
+          {feedback}
+        </p>
+      )}
 
       <div className="property-transactions-stats">
         <div className="property-transactions-stat">
@@ -298,7 +377,7 @@ const Transactions = () => {
             <span>NEW SALES RECORD</span>
             <h3>Create Property or Land Transaction</h3>
             <p>
-              Select an existing listing. Its details and assigned curator will
+              Select an approved listing. Its details and assigned curator will
               be brought into the transaction automatically.
             </p>
           </div>
@@ -318,18 +397,15 @@ const Transactions = () => {
             <label>
               Property or Land Listing
               <select
-                name="listingId"
-                value={form.listingId}
+                name="listingKey"
+                value={form.listingKey}
                 onChange={handleListingChange}
                 required
               >
                 <option value="">Select a listing</option>
 
                 {availableListings.map((listing) => (
-                  <option
-                    key={`${listing.type}-${listing.id}`}
-                    value={listing.id}
-                  >
+                  <option key={listing.key} value={listing.key}>
                     {listing.name} — {listing.location} (
                     {listing.type === "Land Sale" ? "Land" : "Property"})
                   </option>
@@ -345,6 +421,7 @@ const Transactions = () => {
                 placeholder="Customer name"
                 value={form.customer}
                 onChange={updateForm}
+                maxLength={150}
                 required
               />
             </label>
@@ -355,6 +432,7 @@ const Transactions = () => {
                 type="number"
                 name="grossAmount"
                 min="1"
+                step="0.01"
                 value={form.grossAmount}
                 onChange={updateForm}
                 required
@@ -378,17 +456,19 @@ const Transactions = () => {
           )}
 
           <div className="property-transactions-form-actions">
-            <button type="submit" className="property-transactions-primary">
-              Send to Finance
+            <button
+              type="submit"
+              className="property-transactions-primary"
+              disabled={isSubmitting || availableListings.length === 0}
+            >
+              {isSubmitting ? "Sending..." : "Send to Finance"}
             </button>
 
             <button
               type="button"
               className="property-transactions-cancel"
-              onClick={() => {
-                setShowForm(false);
-                setForm(emptyForm);
-              }}
+              onClick={closeForm}
+              disabled={isSubmitting}
             >
               Cancel
             </button>
@@ -396,8 +476,8 @@ const Transactions = () => {
 
           {availableListings.length === 0 && (
             <p className="property-transactions-empty">
-              There are currently no eligible property or land listings
-              available for selection.
+              There are currently no approved and available property or land
+              listings for selection.
             </p>
           )}
         </form>
@@ -415,11 +495,13 @@ const Transactions = () => {
           <input
             type="search"
             placeholder="Search reference, listing, customer or curator..."
+            aria-label="Search sales transactions"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter transactions by status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
@@ -450,9 +532,10 @@ const Transactions = () => {
                 filteredRecords.map((record) => (
                   <tr key={record.id}>
                     <td>
-                      <strong>{record.reference}</strong>
+                      <strong>{record.reference || "No reference"}</strong>
                       <small>{record.id}</small>
                     </td>
+
                     <td>
                       <strong>
                         {record.listingName || "Listing not linked"}
@@ -461,20 +544,23 @@ const Transactions = () => {
                         {record.listingLocation || "Location not recorded"}
                       </small>
                     </td>
-                    <td>{record.date}</td>
+
+                    <td>{record.date || "Not recorded"}</td>
                     <td>{record.type}</td>
-                    <td>{record.customer}</td>
+                    <td>{record.customer || "Not recorded"}</td>
                     <td>{record.curator || "Not assigned"}</td>
                     <td>{formatCurrency(record.grossAmount)}</td>
+
                     <td>
                       <span
-                        className={`property-transactions-status ${(
-                          record.status || "Pending"
+                        className={`property-transactions-status ${String(
+                          record.status || "Pending",
                         ).toLowerCase()}`}
                       >
                         {record.status || "Pending"}
                       </span>
                     </td>
+
                     <td>{record.paymentStatus || "Pending"}</td>
                   </tr>
                 ))

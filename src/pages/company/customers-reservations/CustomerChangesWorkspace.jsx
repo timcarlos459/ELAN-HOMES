@@ -6,27 +6,61 @@ import {
   formatRequestDate,
 } from "./customerReservationsUtils";
 
+function normalizeStatus(status) {
+  return String(status || "Pending Review")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function formatStatus(status) {
+  return String(status || "Pending Review")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function getStatusClass(status) {
+  return normalizeStatus(status).replace(/[^a-z0-9]+/g, "-");
+}
+
+function getValidRequests(requests) {
+  if (!Array.isArray(requests)) return [];
+
+  return requests.filter(
+    (request) =>
+      request && typeof request === "object" && !Array.isArray(request),
+  );
+}
+
+function getRequestDetails(details) {
+  if (!details || typeof details !== "object" || Array.isArray(details)) {
+    return {};
+  }
+
+  return details;
+}
+
 function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
   const [reviewNotes, setReviewNotes] = useState({});
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState({});
 
-  const pending = requests.filter((request) =>
+  const validRequests = getValidRequests(requests);
+
+  const pending = validRequests.filter((request) =>
     ["pending review", "under review"].includes(
-      String(request.status || "Pending Review").toLowerCase(),
+      normalizeStatus(request.status),
     ),
   ).length;
 
-  const approved = requests.filter(
-    (request) => String(request.status || "").toLowerCase() === "approved",
+  const approved = validRequests.filter(
+    (request) => normalizeStatus(request.status) === "approved",
   ).length;
 
-  const declined = requests.filter(
-    (request) => String(request.status || "").toLowerCase() === "declined",
+  const declined = validRequests.filter(
+    (request) => normalizeStatus(request.status) === "declined",
   ).length;
-
-  const getStatusClass = (status) =>
-    String(status || "Pending Review")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-");
 
   const getDetailLabel = (key) => {
     const labels = {
@@ -50,36 +84,110 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
       return value ? "Yes" : "No";
     }
 
-    if (key.toLowerCase().includes("date")) {
+    if (value === null || value === undefined || value === "") {
+      return "Not specified";
+    }
+
+    if (
+      key.toLowerCase().includes("date") ||
+      key.toLowerCase().includes("checkin") ||
+      key.toLowerCase().includes("checkout")
+    ) {
       return formatRequestDate(value);
     }
 
-    if (key === "amount" && typeof value === "number") {
+    if (
+      key === "amount" &&
+      typeof value === "number" &&
+      Number.isFinite(value)
+    ) {
       return `KSh ${value.toLocaleString("en-KE")}`;
     }
 
-    return String(value ?? "Not specified");
+    if (typeof value === "object") {
+      try {
+        return JSON.stringify(value);
+      } catch {
+        return "Details unavailable";
+      }
+    }
+
+    return String(value);
   };
 
-  const changeStatus = (request, status) => {
-    const note = (reviewNotes[request.id] || "").trim();
+  const changeStatus = async (request, nextStatus) => {
+    const requestId = request?.id;
+    const enquiryId = request?.enquiryId;
+    const requestKey = requestId || "unknown";
+    const currentStatus = normalizeStatus(request?.status);
 
-    if (["Approved", "Declined"].includes(status) && !note) {
-      window.alert("Please enter a review note before making this decision.");
+    const isTerminal = ["declined", "completed"].includes(currentStatus);
+
+    if (!requestId || !enquiryId) {
+      setErrors((previous) => ({
+        ...previous,
+        [requestKey]:
+          "This request is missing its reference information and cannot be updated.",
+      }));
+      return;
+    }
+
+    if (submitting[requestId]) return;
+
+    if (typeof onUpdateRequest !== "function") {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]: "The request update function is unavailable.",
+      }));
+      return;
+    }
+
+    if (isTerminal) {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]: "This request has already reached a final status.",
+      }));
+      return;
+    }
+
+    if (currentStatus === "approved" && nextStatus !== "Completed") {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]:
+          "This request has already been approved. It can only be marked as completed.",
+      }));
+      return;
+    }
+
+    if (nextStatus === "Completed" && currentStatus !== "approved") {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]: "Approve the request before marking it completed.",
+      }));
+      return;
+    }
+
+    const note = (reviewNotes[requestId] || "").trim();
+
+    if (["Approved", "Declined"].includes(nextStatus) && !note) {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]: "Please enter a review note before making this decision.",
+      }));
       return;
     }
 
     const reviewedAt = new Date().toISOString();
 
     const reviewEntry = {
-      status,
-      note: note || `Request marked as ${status}.`,
+      status: nextStatus,
+      note: note || `Request marked as ${nextStatus}.`,
       reviewedAt,
       handledBy: "Customers & Reservations",
     };
 
-    onUpdateRequest(request.enquiryId, request.id, {
-      status,
+    const update = {
+      status: nextStatus,
       reviewNote: reviewEntry.note,
       reviewedAt,
       handledBy: reviewEntry.handledBy,
@@ -87,12 +195,42 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
         ...(Array.isArray(request.reviewHistory) ? request.reviewHistory : []),
         reviewEntry,
       ],
-    });
+    };
 
-    setReviewNotes((previous) => ({
+    setSubmitting((previous) => ({
       ...previous,
-      [request.id]: "",
+      [requestId]: true,
     }));
+
+    setErrors((previous) => ({
+      ...previous,
+      [requestId]: "",
+    }));
+
+    try {
+      const result = await Promise.resolve(
+        onUpdateRequest(enquiryId, requestId, update),
+      );
+
+      if (result === false) {
+        throw new Error("The request update was not completed.");
+      }
+
+      setReviewNotes((previous) => ({
+        ...previous,
+        [requestId]: "",
+      }));
+    } catch {
+      setErrors((previous) => ({
+        ...previous,
+        [requestId]: "The request could not be updated. Please try again.",
+      }));
+    } finally {
+      setSubmitting((previous) => ({
+        ...previous,
+        [requestId]: false,
+      }));
+    }
   };
 
   return (
@@ -111,7 +249,7 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
       </div>
 
       <div className="ccw-stat-grid">
-        <StatCard label="Total Requests" value={requests.length} />
+        <StatCard label="Total Requests" value={validRequests.length} />
 
         <StatCard label="Awaiting Review" value={pending} />
 
@@ -120,7 +258,7 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
         <StatCard label="Declined Requests" value={declined} />
       </div>
 
-      {requests.length === 0 ? (
+      {validRequests.length === 0 ? (
         <div className="ccw-empty-state">
           <h3>No Change or Cancellation Requests</h3>
 
@@ -130,30 +268,55 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
         </div>
       ) : (
         <div className="ccw-request-list">
-          {requests.map((request, index) => {
+          {validRequests.map((request, index) => {
             const status = request.status || "Pending Review";
-            const details = request.details || {};
+            const normalizedStatus = normalizeStatus(status);
+            const details = getRequestDetails(request.details);
+
+            const isFinal = ["declined", "completed"].includes(
+              normalizedStatus,
+            );
+
+            const isApproved = normalizedStatus === "approved";
+
+            const canReview = !isFinal && !isApproved;
+
+            const canComplete = isApproved;
+
+            const requestId = request.id;
+            const requestKey = requestId || `request-${index}`;
+
+            const enquiryKey = request.enquiryId || "enquiry";
+
+            const errorKey = requestId || "unknown";
+
+            const isSubmitting = Boolean(requestId && submitting[requestId]);
+
+            const noteValue = requestId ? reviewNotes[requestId] || "" : "";
+
+            const errorMessage = errors[errorKey];
 
             return (
               <article
                 className="ccw-request-card"
-                key={`${request.enquiryId}-${request.id || index}`}
+                key={`${enquiryKey}-${requestKey}`}
               >
                 <div className="ccw-card-header">
-                  <div>
+                  <div className="ccw-card-heading">
                     <span className="ccw-reference">
                       {getChangeRequestLabel(request.type)}
                     </span>
 
-                    <h3>{request.listingTitle}</h3>
+                    <h3>{request.listingTitle || "Listing not specified"}</h3>
 
-                    <p>{request.listingLocation}</p>
+                    <p>{request.listingLocation || "Location not provided"}</p>
                   </div>
 
                   <span
                     className={`ccw-status status-${getStatusClass(status)}`}
+                    aria-label={`Request status: ${formatStatus(status)}`}
                   >
-                    {status}
+                    {formatStatus(status)}
                   </span>
                 </div>
 
@@ -165,15 +328,9 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
                     value={request.bookingReference}
                   />
 
-                  <Detail
-                    label="Email"
-                    value={request.customerEmail || "Not provided"}
-                  />
+                  <Detail label="Email" value={request.customerEmail} />
 
-                  <Detail
-                    label="Phone"
-                    value={request.customerPhone || "Not provided"}
-                  />
+                  <Detail label="Phone" value={request.customerPhone} />
 
                   <Detail
                     label="Request Submitted"
@@ -212,77 +369,127 @@ function CustomerChangesWorkspace({ requests = [], onUpdateRequest }) {
                       {request.reviewHistory.map((entry, historyIndex) => (
                         <div
                           className="ccw-history-item"
-                          key={`${entry.reviewedAt || entry.status}-${historyIndex}`}
+                          key={`${
+                            entry?.reviewedAt || entry?.status || "review"
+                          }-${historyIndex}`}
                         >
-                          <strong>{entry.status}</strong>
+                          <strong>{formatStatus(entry?.status)}</strong>
 
-                          <p>{entry.note}</p>
+                          <p>{entry?.note || "No review note supplied."}</p>
 
                           <small>
-                            {entry.handledBy || "Department"} ·{" "}
-                            {formatRequestDate(entry.reviewedAt)}
+                            {entry?.handledBy || "Department"} ·{" "}
+                            {formatRequestDate(entry?.reviewedAt)}
                           </small>
                         </div>
                       ))}
                     </div>
                   )}
 
-                <div className="ccw-review-note">
-                  <label htmlFor={`ccw-note-${request.id}`}>
-                    Department Review Note
-                  </label>
+                {!isFinal && (
+                  <>
+                    <div className="ccw-review-note">
+                      <label htmlFor={`ccw-note-${requestKey}`}>
+                        Department Review Note
+                      </label>
 
-                  <textarea
-                    id={`ccw-note-${request.id}`}
-                    value={reviewNotes[request.id] || ""}
-                    onChange={(event) =>
-                      setReviewNotes((previous) => ({
-                        ...previous,
-                        [request.id]: event.target.value,
-                      }))
-                    }
-                    placeholder="Explain the reason for your decision..."
-                    rows={3}
-                  />
-                </div>
+                      <textarea
+                        id={`ccw-note-${requestKey}`}
+                        value={noteValue}
+                        onChange={(event) => {
+                          if (!requestId) return;
 
-                <div className="ccw-actions">
-                  <span>Review Action</span>
+                          setReviewNotes((previous) => ({
+                            ...previous,
+                            [requestId]: event.target.value,
+                          }));
 
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => changeStatus(request, "Under Review")}
-                      disabled={status === "Under Review"}
-                    >
-                      Under Review
-                    </button>
+                          setErrors((previous) => ({
+                            ...previous,
+                            [requestId]: "",
+                          }));
+                        }}
+                        placeholder="Explain the reason for your decision..."
+                        rows={3}
+                        disabled={!requestId || isSubmitting || isApproved}
+                      />
+                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => changeStatus(request, "Approved")}
-                      disabled={status === "Approved"}
-                    >
-                      Approve Request
-                    </button>
+                    {errorMessage && (
+                      <p className="ccw-error-message" role="alert">
+                        {errorMessage}
+                      </p>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => changeStatus(request, "Declined")}
-                      disabled={status === "Declined"}
-                    >
-                      Decline Request
-                    </button>
+                    <div className="ccw-actions">
+                      <span>Review Action</span>
 
-                    <button
-                      type="button"
-                      onClick={() => changeStatus(request, "Completed")}
-                      disabled={status === "Completed"}
-                    >
-                      Mark Completed
-                    </button>
-                  </div>
-                </div>
+                      <div>
+                        {canReview && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                changeStatus(request, "Under Review")
+                              }
+                              disabled={
+                                isSubmitting ||
+                                normalizedStatus === "under review"
+                              }
+                            >
+                              Under Review
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => changeStatus(request, "Approved")}
+                              disabled={isSubmitting || !requestId}
+                            >
+                              Approve Request
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => changeStatus(request, "Declined")}
+                              disabled={isSubmitting || !requestId}
+                            >
+                              Decline Request
+                            </button>
+                          </>
+                        )}
+
+                        {canComplete && (
+                          <button
+                            type="button"
+                            onClick={() => changeStatus(request, "Completed")}
+                            disabled={isSubmitting || !requestId}
+                          >
+                            Mark Completed
+                          </button>
+                        )}
+
+                        {isSubmitting && (
+                          <span className="ccw-submitting">
+                            Saving decision...
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {isFinal && (
+                  <p className="ccw-reviewed">
+                    This request is closed and cannot be reviewed again.
+                  </p>
+                )}
+
+                {isApproved && (
+                  <p className="ccw-reviewed">
+                    This request has been approved. Mark it completed after the
+                    required operational action has been handled.
+                  </p>
+                )}
 
                 {request.reviewedAt && (
                   <p className="ccw-reviewed">

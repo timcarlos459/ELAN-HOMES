@@ -522,3 +522,154 @@
     width: 100%;
   }
 }
+/* =========================================
+   FINAL ACCESSIBILITY & RESPONSIVE REFINEMENTS
+========================================= */
+
+.lpp-workspace,
+.lpp-workspace * {
+  box-sizing: border-box;
+}
+
+.lpp-workspace {
+  min-width: 0;
+}
+
+.lpp-header > div,
+.lpp-panel-heading > div,
+.lpp-modal-header {
+  min-width: 0;
+}
+
+.lpp-header p,
+.lpp-notice,
+.lpp-panel-heading p,
+.lpp-detail-item strong,
+.lpp-history-item strong {
+  overflow-wrap: anywhere;
+}
+
+/* BUTTON AND INPUT STATES */
+
+.lpp-workspace button:disabled,
+.lpp-workspace input:disabled,
+.lpp-workspace select:disabled,
+.lpp-workspace textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.lpp-workspace button:focus-visible,
+.lpp-workspace input:focus-visible,
+.lpp-workspace select:focus-visible,
+.lpp-workspace textarea:focus-visible {
+  outline: 3px solid rgba(185, 154, 98, 0.4);
+  outline-offset: 3px;
+}
+
+/* FEEDBACK MESSAGES */
+
+.lpp-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lpp-feedback.success {
+  border-color: #cce3d0;
+  background: #edf6ef;
+  color: #376d43;
+}
+
+.lpp-feedback.error {
+  border-color: #edcfca;
+  background: #fbefed;
+  color: #963f39;
+}
+
+.lpp-feedback button {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+/* TABLE AND MODAL */
+
+.lpp-table-wrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lpp-modal {
+  overscroll-behavior: contain;
+}
+
+.lpp-modal-overlay {
+  overflow-y: auto;
+}
+
+.lpp-detail-item strong {
+  line-height: 1.6;
+}
+
+/* HISTORY */
+
+.lpp-history-item {
+  min-width: 0;
+}
+
+.lpp-history-item strong {
+  min-width: 0;
+}
+
+.lpp-history-item span {
+  flex-shrink: 0;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .lpp-header {
+    align-items: stretch;
+  }
+
+  .lpp-header > button {
+    width: 100%;
+  }
+
+  .lpp-feedback {
+    align-items: flex-start;
+  }
+
+  .lpp-history-item {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .lpp-history-item span {
+    text-align: left;
+  }
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .lpp-workspace *,
+  .lpp-workspace *::before,
+  .lpp-workspace *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

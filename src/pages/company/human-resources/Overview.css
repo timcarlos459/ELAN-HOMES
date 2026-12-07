@@ -1,7 +1,13 @@
+.hro-workspace,
+.hro-workspace * {
+  box-sizing: border-box;
+}
+
 .hro-workspace {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  min-width: 0;
   color: #242424;
 }
 
@@ -10,6 +16,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 24px;
+  min-width: 0;
   padding: 32px;
   border-radius: 14px;
   background: #171717;
@@ -17,6 +24,7 @@
 }
 
 .hro-eyebrow {
+  display: inline-block;
   margin: 0 0 10px;
   color: #c5a36b;
   font-size: 11px;
@@ -29,9 +37,10 @@
   margin: 0 0 12px;
   font-size: 27px;
   font-weight: 600;
+  line-height: 1.3;
 }
 
-.hro-welcome p:last-child {
+.hro-welcome p {
   max-width: 680px;
   margin: 0;
   color: #d0d0d0;
@@ -62,6 +71,17 @@
   line-height: 1.7;
 }
 
+.hro-notice strong,
+.hro-footer-note strong {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.hro-notice p,
+.hro-footer-note p {
+  margin: 0;
+}
+
 .hro-section-heading {
   margin-bottom: 16px;
 }
@@ -87,10 +107,19 @@
 }
 
 .hro-responsibility-card {
+  min-width: 0;
   padding: 21px;
   border: 1px solid #e9e3d9;
   border-radius: 10px;
   background: #fff;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.hro-responsibility-card:hover {
+  border-color: #c5a36b;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.04);
 }
 
 .hro-card-icon {
@@ -111,6 +140,7 @@
   color: #252525;
   font-size: 14px;
   font-weight: 650;
+  line-height: 1.5;
 }
 
 .hro-responsibility-card p {
@@ -118,6 +148,7 @@
   color: #777;
   font-size: 12px;
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 .hro-shortcuts {
@@ -131,6 +162,7 @@
   align-items: center;
   gap: 13px;
   width: 100%;
+  min-width: 0;
   padding: 16px;
   border: 1px solid #e9e3d9;
   border-radius: 9px;
@@ -150,6 +182,12 @@
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.05);
 }
 
+.hro-shortcut:focus-visible,
+.hro-coordination button:focus-visible {
+  outline: 3px solid #c5a36b;
+  outline-offset: 3px;
+}
+
 .hro-shortcut-icon {
   display: flex;
   align-items: center;
@@ -165,25 +203,39 @@
 
 .hro-shortcut span:nth-child(2) {
   flex: 1;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .hro-shortcut-arrow {
+  flex-shrink: 0;
   color: #a58a5c;
   font-size: 19px;
 }
 
 .hro-coordination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
   padding: 22px;
   border: 1px solid #e9e3d9;
   border-radius: 10px;
   background: #fff;
 }
 
+.hro-coordination > div {
+  min-width: 0;
+}
+
 .hro-coordination h3 {
   margin: 0 0 9px;
+  color: #252525;
   font-size: 16px;
+  line-height: 1.5;
 }
 
 .hro-coordination p {
@@ -191,6 +243,27 @@
   color: #777;
   font-size: 13px;
   line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.hro-coordination button {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border: 1px solid #b99a62;
+  border-radius: 7px;
+  background: #171717;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.hro-coordination button:hover {
+  border-color: #c5a36b;
+  background: #30291f;
 }
 
 .hro-footer-note {
@@ -201,10 +274,25 @@
   line-height: 1.7;
 }
 
+.hro-footer-note strong {
+  color: #5b5141;
+}
+
 @media (max-width: 1000px) {
   .hro-responsibilities,
   .hro-shortcuts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .hro-coordination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hro-coordination button {
+    width: 100%;
   }
 }
 
@@ -237,5 +325,26 @@
 @media (max-width: 420px) {
   .hro-welcome-icon {
     display: none;
+  }
+
+  .hro-welcome {
+    padding: 20px;
+  }
+
+  .hro-notice {
+    padding: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hro-shortcut,
+  .hro-responsibility-card,
+  .hro-coordination button {
+    scroll-behavior: auto;
+    transition: none;
+  }
+
+  .hro-shortcut:hover {
+    transform: none;
   }
 }

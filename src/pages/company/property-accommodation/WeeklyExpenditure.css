@@ -3,9 +3,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin: 24px 0;
+  min-width: 0;
 }
 
 .pa-weekly-summary article {
+  min-width: 0;
   padding: 20px;
   background: #fff;
   border: 1px solid #e9e3d8;
@@ -38,12 +40,27 @@
   background: #fbf7ef;
   color: #5d4927;
   font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.pa-weekly-message.success {
+  border-color: #b8d7bd;
+  background: #edf7ef;
+  color: #28633a;
+}
+
+.pa-weekly-message.error {
+  border-color: #e5c8c5;
+  background: #fff4f2;
+  color: #a13c35;
 }
 
 .pa-weekly-form {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  min-width: 0;
 }
 
 .pa-weekly-fields,
@@ -52,6 +69,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-top: 18px;
+  min-width: 0;
 }
 
 .pa-weekly-fields label,
@@ -59,6 +77,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   color: #514d46;
   font-size: 13px;
   font-weight: 600;
@@ -86,17 +105,33 @@
   box-shadow: 0 0 0 2px rgba(185, 154, 98, 0.13);
 }
 
+.pa-weekly-fields input:focus-visible,
+.pa-weekly-expense-fields input:focus-visible,
+.pa-weekly-expense-fields select:focus-visible,
+.pa-weekly-add-button:focus-visible,
+.pa-weekly-remove-button:focus-visible,
+.pa-weekly-submit-button:focus-visible {
+  outline: 2px solid #967746;
+  outline-offset: 3px;
+}
+
 .pa-weekly-expense-heading,
 .pa-weekly-expense-card-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
+}
+
+.pa-weekly-expense-heading > div {
+  min-width: 0;
 }
 
 .pa-weekly-expense-heading p {
   color: #77716a;
   font-size: 13px;
+  line-height: 1.6;
   margin-top: 6px;
 }
 
@@ -117,14 +152,23 @@
   background: #967746;
 }
 
+.pa-weekly-add-button:disabled,
+.pa-weekly-remove-button:disabled,
+.pa-weekly-submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .pa-weekly-expense-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
   margin-top: 20px;
+  min-width: 0;
 }
 
 .pa-weekly-expense-card {
+  min-width: 0;
   padding: 20px;
   border: 1px solid #e9e3d8;
   border-radius: 10px;
@@ -171,6 +215,7 @@
 .pa-weekly-total-row strong {
   color: #25231f;
   font-size: 20px;
+  overflow-wrap: anywhere;
 }
 
 .pa-weekly-submission-note p {
@@ -189,6 +234,7 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 18px;
+  min-width: 0;
 }
 
 .pa-weekly-history article {
@@ -196,6 +242,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
   padding: 16px;
   border: 1px solid #e9e3d8;
   border-radius: 9px;
@@ -211,12 +258,14 @@
 
 .pa-weekly-history article strong {
   color: #292722;
+  overflow-wrap: anywhere;
 }
 
 .pa-weekly-history article span,
 .pa-weekly-history article small {
   color: #716b63;
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .pa-weekly-status {
@@ -227,6 +276,7 @@
   color: #5f574a !important;
   font-size: 12px !important;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .pa-weekly-status.submitted {
@@ -259,7 +309,7 @@
 
   .pa-weekly-expense-heading,
   .pa-weekly-history article {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
   }
 
@@ -275,5 +325,16 @@
   .pa-weekly-total-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .pa-weekly-status {
+    align-self: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-weekly-add-button,
+  .pa-weekly-submit-button {
+    transition: none;
   }
 }

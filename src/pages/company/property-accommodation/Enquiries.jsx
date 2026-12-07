@@ -9,7 +9,6 @@ import generateEnquiryReference from "../../../utils/enquiryReference";
 import "./Enquiries.css";
 
 const ENQUIRIES_KEY = "elanEnquiries";
-const BOOKINGS_KEY = "elanBookings";
 
 const isViewingRequest = (record) => {
   const types = [record?.enquiryType, record?.type].map((value) =>
@@ -21,6 +20,18 @@ const isViewingRequest = (record) => {
       type === "property_viewing" ||
       type === "land_viewing" ||
       type.includes("viewing"),
+  );
+};
+
+const isStayBookingRequest = (record) => {
+  const category = String(record?.category || "").toLowerCase();
+  const enquiryType = String(record?.enquiryType || "").toLowerCase();
+
+  return (
+    category === "stay" &&
+    (enquiryType === "booking" ||
+      Boolean(record?.bookingDetails) ||
+      Boolean(record?.bookingReference))
   );
 };
 
@@ -38,58 +49,16 @@ const readEnquiries = () => {
 
 const saveEnquiries = (records) => {
   try {
+    if (!Array.isArray(records)) {
+      throw new Error("Invalid enquiry records.");
+    }
+
     localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(records));
     window.dispatchEvent(new Event("elanEnquiriesUpdated"));
+
     return true;
   } catch (error) {
     console.error("Could not save enquiry records:", error);
-    return false;
-  }
-};
-
-// Synchronise stay status with the customer's booking record.
-// Payment, invoice and financial information are deliberately preserved.
-const syncStayBookingStatus = (updatedRecord) => {
-  if (String(updatedRecord?.category || "").toLowerCase() !== "stay") {
-    return true;
-  }
-
-  try {
-    const saved = localStorage.getItem(BOOKINGS_KEY);
-    const bookings = saved ? JSON.parse(saved) : [];
-
-    if (!Array.isArray(bookings)) {
-      console.error("Invalid stay booking records.");
-      return false;
-    }
-
-    let matched = false;
-
-    const updatedBookings = bookings.map((booking) => {
-      if (booking.id !== updatedRecord.id) {
-        return booking;
-      }
-
-      matched = true;
-
-      return {
-        ...booking,
-        status: updatedRecord.status,
-        bookingStatus: updatedRecord.status,
-        statusHistory: updatedRecord.statusHistory,
-        updatedAt: updatedRecord.updatedAt,
-      };
-    });
-
-    if (matched) {
-      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(updatedBookings));
-
-      window.dispatchEvent(new Event("elanBookingsUpdated"));
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Could not synchronise stay booking status:", error);
     return false;
   }
 };
@@ -180,8 +149,15 @@ function Enquiries() {
     };
   }, []);
 
+  // Viewing requests and stay booking requests have separate workspaces.
   const clientEnquiries = useMemo(
-    () => enquiries.filter((record) => record?.id && !isViewingRequest(record)),
+    () =>
+      enquiries.filter(
+        (record) =>
+          record?.id &&
+          !isViewingRequest(record) &&
+          !isStayBookingRequest(record),
+      ),
     [enquiries],
   );
 
@@ -266,6 +242,7 @@ function Enquiries() {
 
   const handleAssignEmployee = (record) => {
     const draft = assignmentDrafts[record.id] || getInitialAssignment(record);
+
     const employeeName = String(draft.name || "").trim();
     const employeeId = String(draft.id || "").trim();
 
@@ -306,41 +283,24 @@ function Enquiries() {
     if (!nextStatus) return;
 
     try {
-      // Always use the latest saved record before validating a transition.
-      const currentRecord = readEnquiries().find(
-        (item) => item.id === record.id,
-      );
+      const saved = updateRecord(record.id, (currentRecord) => {
+        const updatedRecord = updateEnquiryRecordStatus(
+          {
+            ...currentRecord,
+            status: currentRecord.status || ENQUIRY_STATUSES.NEW,
+          },
+          nextStatus,
+          "Status updated by Property & Accommodation.",
+        );
 
-      if (!currentRecord) {
-        setFeedback("This enquiry could not be found. Refresh and try again.");
-        return;
-      }
-
-      const updatedRecord = updateEnquiryRecordStatus(
-        {
+        return {
           ...currentRecord,
-          status: currentRecord.status || ENQUIRY_STATUSES.NEW,
-        },
-        nextStatus,
-        "Status updated by Property & Accommodation.",
-      );
-
-      const saved = updateRecord(record.id, (current) => ({
-        ...current,
-        ...updatedRecord,
-      }));
+          ...updatedRecord,
+        };
+      });
 
       if (!saved) {
         setFeedback("Could not save the enquiry status.");
-        return;
-      }
-
-      const bookingSynced = syncStayBookingStatus(updatedRecord);
-
-      if (!bookingSynced && updatedRecord.category === "stay") {
-        setFeedback(
-          `Enquiry status updated to ${getEnquiryStatusLabel(nextStatus)}, but the matching booking could not be synchronised.`,
-        );
         return;
       }
 
@@ -360,43 +320,53 @@ function Enquiries() {
       return;
     }
 
-    const timestamp = new Date().toISOString();
+    try {
+      if (!globalThis.crypto?.randomUUID) {
+        throw new Error("Secure note creation is unavailable in this browser.");
+      }
 
-    const saved = updateRecord(record.id, (current) => ({
-      ...current,
-      internalNotes: [
-        ...(Array.isArray(current.internalNotes) ? current.internalNotes : []),
-        {
-          id: globalThis.crypto?.randomUUID?.() || `${Date.now()}`,
-          note,
-          createdAt: timestamp,
-          department: "Property & Accommodation",
-        },
-      ],
-      activityHistory: [
-        ...(Array.isArray(current.activityHistory)
-          ? current.activityHistory
-          : []),
-        {
-          type: "note",
-          message: "An internal follow-up note was added.",
-          timestamp,
-        },
-      ],
-      updatedAt: timestamp,
-    }));
+      const timestamp = new Date().toISOString();
 
-    if (!saved) {
-      setFeedback("Could not save the internal note.");
-      return;
+      const saved = updateRecord(record.id, (current) => ({
+        ...current,
+        internalNotes: [
+          ...(Array.isArray(current.internalNotes)
+            ? current.internalNotes
+            : []),
+          {
+            id: globalThis.crypto.randomUUID(),
+            note,
+            createdAt: timestamp,
+            department: "Property & Accommodation",
+          },
+        ],
+        activityHistory: [
+          ...(Array.isArray(current.activityHistory)
+            ? current.activityHistory
+            : []),
+          {
+            type: "note",
+            message: "An internal follow-up note was added.",
+            timestamp,
+          },
+        ],
+        updatedAt: timestamp,
+      }));
+
+      if (!saved) {
+        setFeedback("Could not save the internal note.");
+        return;
+      }
+
+      setNoteDrafts((previous) => ({
+        ...previous,
+        [record.id]: "",
+      }));
+
+      setFeedback("Internal note saved.");
+    } catch (error) {
+      setFeedback(error.message || "Could not create the internal note.");
     }
-
-    setNoteDrafts((previous) => ({
-      ...previous,
-      [record.id]: "",
-    }));
-
-    setFeedback("Internal note saved.");
   };
 
   const toggleExpanded = (recordId) => {
@@ -411,8 +381,9 @@ function Enquiries() {
           <span className="pa-enquiries-eyebrow">PROPERTY & ACCOMMODATION</span>
           <h2>Client Enquiries</h2>
           <p>
-            Review customer enquiries, coordinate responses and manage
-            follow-ups for properties, land and stays.
+            Review general property and land enquiries, coordinate responses and
+            manage department follow-ups. Property viewing requests and stay
+            booking requests are managed separately.
           </p>
         </div>
       </div>
@@ -456,7 +427,6 @@ function Enquiries() {
           <option value="all">All Categories</option>
           <option value="property">Properties</option>
           <option value="land">Land</option>
-          <option value="stay">Stays</option>
         </select>
 
         <select
@@ -475,7 +445,7 @@ function Enquiries() {
 
       {feedback && (
         <div className="pa-enquiries-feedback" role="status">
-          {feedback}
+          <span>{feedback}</span>
           <button type="button" onClick={() => setFeedback("")}>
             Dismiss
           </button>
@@ -487,25 +457,30 @@ function Enquiries() {
           <div className="pa-enquiries-empty">
             <h3>No enquiries found</h3>
             <p>
-              New customer enquiries will appear here when submitted through the
-              ÉLAN HOMES website.
+              General property and land enquiries submitted through the ÉLAN
+              HOMES website will appear here.
             </p>
           </div>
         ) : (
           filteredEnquiries.map((record) => {
             const status = record.status || ENQUIRY_STATUSES.NEW;
             const nextStatuses = getNextEnquiryStatuses(status);
+
             const assignment =
               assignmentDrafts[record.id] || getInitialAssignment(record);
+
             const notes = Array.isArray(record.internalNotes)
               ? record.internalNotes
               : [];
+
             const history = Array.isArray(record.statusHistory)
               ? record.statusHistory
               : [];
+
             const activity = Array.isArray(record.activityHistory)
               ? record.activityHistory
               : [];
+
             const isExpanded = expandedId === record.id;
 
             return (
@@ -515,10 +490,13 @@ function Enquiries() {
                     <span className="pa-enquiry-reference">
                       {getReference(record)}
                     </span>
+
                     <h3>{getCustomerName(record)}</h3>
+
                     <p className="pa-enquiry-listing">
                       {getListingTitle(record)}
                     </p>
+
                     <span className="pa-enquiry-location">
                       {getListingLocation(record)}
                     </span>
@@ -532,7 +510,12 @@ function Enquiries() {
                     >
                       {getCategoryLabel(record)}
                     </span>
-                    <span className={`pa-enquiry-status pa-status-${status}`}>
+
+                    <span
+                      className={`pa-enquiry-status pa-status-${String(status)
+                        .toLowerCase()
+                        .replace(/\s+/g, "-")}`}
+                    >
                       {getEnquiryStatusLabel(status)}
                     </span>
                   </div>
@@ -551,11 +534,7 @@ function Enquiries() {
 
                   <div>
                     <span>Enquiry Type</span>
-                    <strong>
-                      {record.enquiryType === "booking"
-                        ? "Stay booking request"
-                        : "General enquiry"}
-                    </strong>
+                    <strong>General enquiry</strong>
                   </div>
                 </div>
 
@@ -564,6 +543,7 @@ function Enquiries() {
                     type="button"
                     className="pa-enquiry-expand-button"
                     onClick={() => toggleExpanded(record.id)}
+                    aria-expanded={isExpanded}
                   >
                     {isExpanded ? "Hide Details" : "Manage Enquiry"}
                   </button>
@@ -573,54 +553,24 @@ function Enquiries() {
                   <div className="pa-enquiry-details">
                     <section className="pa-enquiry-detail-section">
                       <h4>Customer Details</h4>
+
                       <p>
                         <strong>Email:</strong> {getCustomerEmail(record)}
                       </p>
+
                       <p>
                         <strong>Phone:</strong> {getCustomerPhone(record)}
                       </p>
+
                       <p>
                         <strong>Customer Message:</strong>{" "}
                         {record.message || "No message provided."}
                       </p>
                     </section>
 
-                    {record.category === "stay" && record.bookingDetails && (
-                      <section className="pa-enquiry-detail-section">
-                        <h4>Stay Request Details</h4>
-                        <p>
-                          <strong>Check-in:</strong>{" "}
-                          {record.bookingDetails.checkIn || "Not provided"}
-                        </p>
-                        <p>
-                          <strong>Check-out:</strong>{" "}
-                          {record.bookingDetails.checkOut || "Not provided"}
-                        </p>
-                        <p>
-                          <strong>Guests:</strong>{" "}
-                          {record.bookingDetails.guests ?? "Not provided"}
-                        </p>
-                        <p>
-                          <strong>Nights:</strong>{" "}
-                          {record.bookingDetails.nights ?? "Not provided"}
-                        </p>
-                        <p>
-                          <strong>Estimated Total:</strong>{" "}
-                          {record.bookingDetails.estimatedTotal != null
-                            ? `KSh ${new Intl.NumberFormat("en-KE").format(
-                                record.bookingDetails.estimatedTotal,
-                              )}`
-                            : "Not provided"}
-                        </p>
-                        <p className="pa-enquiry-important-note">
-                          This is a booking request. It does not confirm
-                          availability, a reservation or payment.
-                        </p>
-                      </section>
-                    )}
-
                     <section className="pa-enquiry-detail-section">
                       <h4>Assign Department Employee</h4>
+
                       <p>
                         Assign this enquiry to an employee in Property &
                         Accommodation. Do not assign employees from other
@@ -640,6 +590,7 @@ function Enquiries() {
                           }
                           placeholder="Employee full name"
                           aria-label="Employee full name"
+                          maxLength={150}
                         />
 
                         <input
@@ -654,6 +605,7 @@ function Enquiries() {
                           }
                           placeholder="Employee ID"
                           aria-label="Employee ID"
+                          maxLength={100}
                         />
 
                         <button
@@ -687,6 +639,7 @@ function Enquiries() {
                           aria-label="Choose next enquiry status"
                         >
                           <option value="">Select next status</option>
+
                           {nextStatuses.map((nextStatus) => (
                             <option key={nextStatus} value={nextStatus}>
                               {getEnquiryStatusLabel(nextStatus)}
@@ -700,6 +653,7 @@ function Enquiries() {
 
                     <section className="pa-enquiry-detail-section">
                       <h4>Internal Follow-up Notes</h4>
+
                       <textarea
                         value={noteDrafts[record.id] || ""}
                         onChange={(event) =>
@@ -710,7 +664,9 @@ function Enquiries() {
                         }
                         placeholder="Add an internal note for the department..."
                         rows={3}
+                        maxLength={2000}
                       />
+
                       <button
                         type="button"
                         className="pa-enquiry-save-note"
@@ -724,10 +680,10 @@ function Enquiries() {
                           {notes
                             .slice()
                             .reverse()
-                            .map((note) => (
+                            .map((note, index) => (
                               <div
                                 className="pa-enquiry-history-item"
-                                key={note.id || note.createdAt}
+                                key={note.id || `${note.createdAt}-${index}`}
                               >
                                 <p>{note.note}</p>
                                 <small>{formatDate(note.createdAt)}</small>
@@ -739,6 +695,7 @@ function Enquiries() {
 
                     <section className="pa-enquiry-detail-section">
                       <h4>Status History</h4>
+
                       {history.length === 0 ? (
                         <p>No status history recorded.</p>
                       ) : (
@@ -754,7 +711,9 @@ function Enquiries() {
                                 <strong>
                                   {getEnquiryStatusLabel(item.status)}
                                 </strong>
+
                                 <small>{formatDate(item.timestamp)}</small>
+
                                 {item.note && <p>{item.note}</p>}
                               </div>
                             ))}
@@ -765,6 +724,7 @@ function Enquiries() {
                     {activity.length > 0 && (
                       <section className="pa-enquiry-detail-section">
                         <h4>Department Activity</h4>
+
                         <div className="pa-enquiry-history-list">
                           {activity
                             .slice()

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./PerformanceDevelopment.css";
 
 const STORAGE_KEY = "elanHRPerformance";
+const UPDATE_EVENT = "elanHRPerformanceUpdated";
 
 const departments = [
   "Property & Accommodation",
@@ -15,28 +16,6 @@ const departments = [
   "Legal & Compliance",
 ];
 
-const initialReviews = [
-  {
-    id: 1,
-    employeeName: "Sample Employee",
-    employeeId: "ELAN-001",
-    department: "Human Resources",
-    role: "HR Officer",
-    reviewPeriod: "2026 Q4",
-    reviewDate: "2026-12-04",
-    reviewer: "HR Manager",
-    rating: 4,
-    performance: "Good",
-    goals: "Improve employee record management and reporting.",
-    strengths: "Good communication and organisation.",
-    improvements: "Improve reporting turnaround time.",
-    developmentPlan: "Advanced HR management training.",
-    status: "Scheduled",
-    history: [],
-    createdAt: new Date().toISOString(),
-  },
-];
-
 const ratings = [
   { value: "1", label: "1 - Unsatisfactory" },
   { value: "2", label: "2 - Needs Improvement" },
@@ -45,17 +24,174 @@ const ratings = [
   { value: "5", label: "5 - Excellent" },
 ];
 
+const reviewStatuses = ["Scheduled", "In Progress", "Completed"];
+
+const performanceLabels = [
+  "",
+  "Unsatisfactory",
+  "Needs Improvement",
+  "Meets Expectations",
+  "Good",
+  "Excellent",
+];
+
+const emptyForm = {
+  employeeName: "",
+  employeeId: "",
+  department: "",
+  role: "",
+  reviewPeriod: "",
+  reviewDate: "",
+  reviewer: "",
+  rating: "3",
+  performance: "Meets Expectations",
+  goals: "",
+  strengths: "",
+  improvements: "",
+  developmentPlan: "",
+  status: "Scheduled",
+};
+
+function createId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `HRP-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function normaliseStatus(status) {
+  const value = String(status || "")
+    .trim()
+    .toLowerCase();
+
+  if (value === "completed") return "Completed";
+
+  if (value === "in progress" || value === "in-progress") {
+    return "In Progress";
+  }
+
+  return "Scheduled";
+}
+
+function normaliseReview(review, index) {
+  if (!review || typeof review !== "object" || Array.isArray(review)) {
+    return null;
+  }
+
+  const rating = Number(review.rating);
+
+  const validRating =
+    Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 3;
+
+  const history = Array.isArray(review.history)
+    ? review.history
+        .filter(
+          (item) => item && typeof item === "object" && !Array.isArray(item),
+        )
+        .map((item) => ({
+          action: String(item.action || "Review updated"),
+          date: item.date || null,
+        }))
+    : [];
+
+  return {
+    ...review,
+    id: review.id ?? `legacy-review-${index}`,
+    employeeName: String(review.employeeName || ""),
+    employeeId: String(review.employeeId || ""),
+    department: String(review.department || ""),
+    role: String(review.role || ""),
+    reviewPeriod: String(review.reviewPeriod || ""),
+    reviewDate: String(review.reviewDate || ""),
+    reviewer: String(review.reviewer || ""),
+    rating: validRating,
+    performance: performanceLabels[validRating],
+    goals: String(review.goals || ""),
+    strengths: String(review.strengths || ""),
+    improvements: String(review.improvements || ""),
+    developmentPlan: String(review.developmentPlan || ""),
+    status: normaliseStatus(review.status),
+    history,
+    createdAt: review.createdAt || null,
+  };
+}
+
+// Identify only the original demonstration performance review.
+function isDemoReview(review) {
+  return (
+    String(review.id) === "1" &&
+    review.employeeName.trim() === "Sample Employee" &&
+    review.employeeId.trim() === "ELAN-001" &&
+    review.department.trim() === "Human Resources" &&
+    review.role.trim() === "HR Officer" &&
+    review.reviewPeriod.trim() === "2026 Q4" &&
+    review.reviewDate === "2026-12-04" &&
+    review.reviewer.trim() === "HR Manager" &&
+    Number(review.rating) === 4 &&
+    review.performance === "Good" &&
+    review.status === "Scheduled"
+  );
+}
+
 function readReviews() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initialReviews;
+
+    if (saved === null) {
+      return { reviews: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { reviews: [], error: true };
+    }
+
+    const normalisedReviews = parsed
+      .map((review, index) => normaliseReview(review, index))
+      .filter(Boolean);
+
+    // Remove only the original demonstration record.
+    const cleanedReviews = normalisedReviews.filter(
+      (review) => !isDemoReview(review),
+    );
+
+    let cleanupError = false;
+
+    // Persist the cleaned list so the sample does not return.
+    if (cleanedReviews.length !== normalisedReviews.length) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanedReviews));
+      } catch {
+        cleanupError = true;
+      }
+    }
+
+    return {
+      reviews: cleanedReviews,
+      error: cleanupError,
+    };
   } catch {
-    return initialReviews;
+    return { reviews: [], error: true };
   }
 }
 
+function formatDate(date) {
+  if (!date) return "Not set";
+
+  const parsed = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) return "Not set";
+
+  return parsed.toLocaleDateString();
+}
+
 function PerformanceDevelopment() {
-  const [reviews, setReviews] = useState(readReviews);
+  const [initialData] = useState(() => readReviews());
+
+  const [reviews, setReviews] = useState(initialData.reviews);
+  const [storageError, setStorageError] = useState(initialData.error);
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -63,28 +199,67 @@ function PerformanceDevelopment() {
   const [selectedReview, setSelectedReview] = useState(null);
   const [message, setMessage] = useState("");
 
-  const emptyForm = {
-    employeeName: "",
-    employeeId: "",
-    department: "",
-    role: "",
-    reviewPeriod: "",
-    reviewDate: "",
-    reviewer: "",
-    rating: "3",
-    performance: "Meets Expectations",
-    goals: "",
-    strengths: "",
-    improvements: "",
-    developmentPlan: "",
-    status: "Scheduled",
-  };
-
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
-  }, [reviews]);
+    const refreshReviews = () => {
+      const result = readReviews();
+
+      setReviews(result.reviews);
+      setStorageError(result.error);
+    };
+
+    const handleStorage = (event) => {
+      if (event.key === STORAGE_KEY || event.key === null) {
+        refreshReviews();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(UPDATE_EVENT, refreshReviews);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(UPDATE_EVENT, refreshReviews);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm && !selectedReview) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setSelectedReview(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedReview]);
+
+  function persistReviews(nextReviews) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextReviews));
+
+      setReviews(nextReviews);
+      setStorageError(false);
+
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+
+      return true;
+    } catch {
+      setStorageError(true);
+      setMessage(
+        "Unable to save performance reviews. Check browser storage and try again.",
+      );
+
+      return false;
+    }
+  }
 
   const completedCount = reviews.filter(
     (review) => review.status === "Completed",
@@ -100,7 +275,11 @@ function PerformanceDevelopment() {
 
   const averageRating = useMemo(() => {
     const completed = reviews.filter(
-      (review) => review.status === "Completed" && Number(review.rating) > 0,
+      (review) =>
+        review.status === "Completed" &&
+        Number.isInteger(Number(review.rating)) &&
+        Number(review.rating) >= 1 &&
+        Number(review.rating) <= 5,
     );
 
     if (!completed.length) return "—";
@@ -112,22 +291,24 @@ function PerformanceDevelopment() {
     return average.toFixed(1);
   }, [reviews]);
 
-  const filteredReviews = reviews.filter((review) => {
-    const term = search.toLowerCase();
+  const filteredReviews = useMemo(() => {
+    const term = search.trim().toLowerCase();
 
-    const matchesSearch =
-      review.employeeName.toLowerCase().includes(term) ||
-      review.employeeId.toLowerCase().includes(term) ||
-      review.role.toLowerCase().includes(term);
+    return reviews.filter((review) => {
+      const matchesSearch =
+        review.employeeName.toLowerCase().includes(term) ||
+        review.employeeId.toLowerCase().includes(term) ||
+        review.role.toLowerCase().includes(term);
 
-    const matchesDepartment =
-      departmentFilter === "All" || review.department === departmentFilter;
+      const matchesDepartment =
+        departmentFilter === "All" || review.department === departmentFilter;
 
-    const matchesStatus =
-      statusFilter === "All" || review.status === statusFilter;
+      const matchesStatus =
+        statusFilter === "All" || review.status === statusFilter;
 
-    return matchesSearch && matchesDepartment && matchesStatus;
-  });
+      return matchesSearch && matchesDepartment && matchesStatus;
+    });
+  }, [reviews, search, departmentFilter, statusFilter]);
 
   function updateForm(field, value) {
     setForm((previous) => ({
@@ -136,73 +317,192 @@ function PerformanceDevelopment() {
     }));
   }
 
+  function openCreateForm() {
+    setMessage("");
+    setForm({ ...emptyForm });
+    setShowForm(true);
+  }
+
   function submitReview(event) {
     event.preventDefault();
+    setMessage("");
+
+    if (storageError) {
+      setMessage(
+        "Performance review storage needs attention before new records can be saved.",
+      );
+      return;
+    }
+
+    const employeeName = form.employeeName.trim();
+    const employeeId = form.employeeId.trim();
+    const role = form.role.trim();
+    const reviewPeriod = form.reviewPeriod.trim();
+    const reviewer = form.reviewer.trim();
 
     if (
-      !form.employeeName.trim() ||
-      !form.employeeId.trim() ||
+      !employeeName ||
+      !employeeId ||
       !form.department ||
-      !form.role.trim() ||
-      !form.reviewPeriod.trim() ||
-      !form.reviewer.trim()
+      !role ||
+      !reviewPeriod ||
+      !reviewer
     ) {
       setMessage("Complete all required employee and review details.");
       return;
     }
 
+    if (!departments.includes(form.department)) {
+      setMessage("Select a valid department.");
+      return;
+    }
+
+    const rating = Number(form.rating);
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      setMessage("Select a valid performance rating.");
+      return;
+    }
+
+    if (!reviewStatuses.includes(form.status)) {
+      setMessage("Select a valid review status.");
+      return;
+    }
+
+    const duplicate = reviews.some(
+      (review) =>
+        review.employeeId.trim().toLowerCase() === employeeId.toLowerCase() &&
+        review.reviewPeriod.trim().toLowerCase() === reviewPeriod.toLowerCase(),
+    );
+
+    if (duplicate) {
+      setMessage(
+        "A performance review already exists for this employee and review period.",
+      );
+      return;
+    }
+
+    const now = new Date().toISOString();
+
     const newReview = {
       ...form,
-      id: Date.now(),
-      rating: Number(form.rating),
+      id: createId(),
+      employeeName,
+      employeeId,
+      role,
+      reviewPeriod,
+      reviewer,
+      rating,
+      performance: performanceLabels[rating],
       history: [
         {
           action: "Performance review created",
-          date: new Date().toISOString(),
+          date: now,
         },
       ],
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
 
-    setReviews((previous) => [newReview, ...previous]);
-    setForm(emptyForm);
+    const saved = persistReviews([newReview, ...reviews]);
+
+    if (!saved) return;
+
+    setForm({ ...emptyForm });
     setShowForm(false);
     setMessage("Performance review created successfully.");
   }
 
-  
-
   function updateSelectedReview(field, value) {
-    setSelectedReview((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
+    setSelectedReview((previous) => {
+      if (!previous) return previous;
+
+      const updated = {
+        ...previous,
+        [field]: value,
+      };
+
+      if (field === "rating") {
+        const rating = Number(value);
+
+        updated.performance = performanceLabels[rating] || previous.performance;
+      }
+
+      return updated;
+    });
   }
 
   function saveReviewChanges() {
     if (!selectedReview) return;
 
+    setMessage("");
+
+    if (storageError) {
+      setMessage(
+        "Performance review storage needs attention before changes can be saved.",
+      );
+      return;
+    }
+
+    const currentReview = reviews.find(
+      (review) => review.id === selectedReview.id,
+    );
+
+    if (!currentReview) {
+      setMessage(
+        "This performance review could not be found. Refresh the records.",
+      );
+      setSelectedReview(null);
+      return;
+    }
+
+    const rating = Number(selectedReview.rating);
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      setMessage("Select a valid performance rating.");
+      return;
+    }
+
+    if (!reviewStatuses.includes(selectedReview.status)) {
+      setMessage("Select a valid review status.");
+      return;
+    }
+
+    const now = new Date().toISOString();
+
     const updatedReview = {
+      ...currentReview,
       ...selectedReview,
-      rating: Number(selectedReview.rating),
-      updatedAt: new Date().toISOString(),
+      rating,
+      performance: performanceLabels[rating],
       history: [
-        ...(selectedReview.history || []),
+        ...(Array.isArray(currentReview.history) ? currentReview.history : []),
         {
           action: "Performance review details updated",
-          date: new Date().toISOString(),
+          date: now,
         },
       ],
+      updatedAt: now,
     };
 
-    setReviews((previous) =>
-      previous.map((review) =>
-        review.id === updatedReview.id ? updatedReview : review,
-      ),
+    const nextReviews = reviews.map((review) =>
+      review.id === updatedReview.id ? updatedReview : review,
     );
+
+    const saved = persistReviews(nextReviews);
+
+    if (!saved) return;
 
     setSelectedReview(updatedReview);
     setMessage("Performance review updated successfully.");
+  }
+
+  function openReview(review) {
+    setMessage("");
+
+    setSelectedReview({
+      ...review,
+      history: Array.isArray(review.history) ? [...review.history] : [],
+    });
   }
 
   return (
@@ -210,7 +510,7 @@ function PerformanceDevelopment() {
       <div className="hrp-header">
         <div>
           <span className="hrp-eyebrow">PEOPLE DEVELOPMENT</span>
-          <h2>Performance & Development</h2>
+          <h2>Performance &amp; Development</h2>
           <p>
             Manage employee performance reviews, goals, feedback and
             professional development plans.
@@ -218,21 +518,35 @@ function PerformanceDevelopment() {
         </div>
 
         <button
+          type="button"
           className="hrp-primary"
-          onClick={() => {
-            setMessage("");
-            setForm(emptyForm);
-            setShowForm(true);
-          }}
+          onClick={openCreateForm}
+          disabled={storageError}
         >
           + Create Performance Review
         </button>
       </div>
 
+      {storageError && (
+        <div className="hrp-message" role="alert">
+          <span>
+            Performance review storage could not be read or cleaned correctly.
+            Existing records have not been replaced. Saving is disabled until
+            storage is repaired.
+          </span>
+        </div>
+      )}
+
       {message && (
-        <div className="hrp-message">
+        <div className="hrp-message" role="status">
           <span>{message}</span>
-          <button onClick={() => setMessage("")}>×</button>
+          <button
+            type="button"
+            onClick={() => setMessage("")}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -241,18 +555,22 @@ function PerformanceDevelopment() {
           <span>Total Reviews</span>
           <strong>{reviews.length}</strong>
         </div>
+
         <div className="hrp-stat">
           <span>Scheduled</span>
           <strong>{scheduledCount}</strong>
         </div>
+
         <div className="hrp-stat">
           <span>In Progress</span>
           <strong>{inProgressCount}</strong>
         </div>
+
         <div className="hrp-stat">
           <span>Completed</span>
           <strong>{completedCount}</strong>
         </div>
+
         <div className="hrp-stat">
           <span>Average Rating</span>
           <strong>{averageRating}</strong>
@@ -272,28 +590,35 @@ function PerformanceDevelopment() {
           <input
             type="search"
             placeholder="Search employee, ID or role..."
+            aria-label="Search performance reviews"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter by department"
             value={departmentFilter}
             onChange={(event) => setDepartmentFilter(event.target.value)}
           >
             <option value="All">All departments</option>
             {departments.map((department) => (
-              <option key={department}>{department}</option>
+              <option key={department} value={department}>
+                {department}
+              </option>
             ))}
           </select>
 
           <select
+            aria-label="Filter by review status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="All">All review statuses</option>
-            <option value="Scheduled">Scheduled</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
+            {reviewStatuses.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -315,17 +640,20 @@ function PerformanceDevelopment() {
               {filteredReviews.map((review) => (
                 <tr key={review.id}>
                   <td>
-                    <strong>{review.employeeName}</strong>
-                    <small>{review.employeeId}</small>
+                    <strong>{review.employeeName || "Unnamed employee"}</strong>
+                    <small>{review.employeeId || "No employee ID"}</small>
                   </td>
-                  <td>{review.department}</td>
-                  <td>{review.reviewPeriod}</td>
-                  <td>{review.reviewDate || "Not set"}</td>
+
+                  <td>{review.department || "Not specified"}</td>
+                  <td>{review.reviewPeriod || "Not specified"}</td>
+                  <td>{formatDate(review.reviewDate)}</td>
+
                   <td>
                     {review.status === "Completed"
                       ? `${review.rating}/5`
                       : "Pending"}
                   </td>
+
                   <td>
                     <span
                       className={`hrp-status ${review.status
@@ -335,10 +663,12 @@ function PerformanceDevelopment() {
                       {review.status}
                     </span>
                   </td>
+
                   <td>
                     <button
+                      type="button"
                       className="hrp-view"
-                      onClick={() => setSelectedReview({ ...review })}
+                      onClick={() => openReview(review)}
                     >
                       View Review
                     </button>
@@ -349,20 +679,42 @@ function PerformanceDevelopment() {
           </table>
 
           {filteredReviews.length === 0 && (
-            <div className="hrp-empty">No performance reviews found.</div>
+            <div className="hrp-empty">
+              {reviews.length === 0
+                ? "No performance reviews have been recorded yet."
+                : "No performance reviews match your search or filters."}
+            </div>
           )}
         </div>
       </div>
 
       {showForm && (
-        <div className="hrp-overlay">
-          <div className="hrp-modal">
+        <div
+          className="hrp-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowForm(false);
+            }
+          }}
+        >
+          <div
+            className="hrp-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrp-create-title"
+          >
             <div className="hrp-modal-heading">
               <div>
                 <span className="hrp-eyebrow">NEW REVIEW</span>
-                <h3>Create Performance Review</h3>
+                <h3 id="hrp-create-title">Create Performance Review</h3>
               </div>
-              <button className="hrp-close" onClick={() => setShowForm(false)}>
+
+              <button
+                type="button"
+                className="hrp-close"
+                onClick={() => setShowForm(false)}
+                aria-label="Close create performance review"
+              >
                 ×
               </button>
             </div>
@@ -402,7 +754,9 @@ function PerformanceDevelopment() {
                   >
                     <option value="">Select department</option>
                     {departments.map((department) => (
-                      <option key={department}>{department}</option>
+                      <option key={department} value={department}>
+                        {department}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -458,9 +812,11 @@ function PerformanceDevelopment() {
                       updateForm("status", event.target.value)
                     }
                   >
-                    <option>Scheduled</option>
-                    <option>In Progress</option>
-                    <option>Completed</option>
+                    {reviewStatuses.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
                   </select>
                 </label>
 
@@ -470,18 +826,12 @@ function PerformanceDevelopment() {
                     value={form.rating}
                     onChange={(event) => {
                       const rating = event.target.value;
-                      updateForm("rating", rating);
-                      updateForm(
-                        "performance",
-                        [
-                          "",
-                          "Unsatisfactory",
-                          "Needs Improvement",
-                          "Meets Expectations",
-                          "Good",
-                          "Excellent",
-                        ][Number(rating)],
-                      );
+
+                      setForm((previous) => ({
+                        ...previous,
+                        rating,
+                        performance: performanceLabels[Number(rating)],
+                      }));
                     }}
                   >
                     {ratings.map((rating) => (
@@ -505,7 +855,7 @@ function PerformanceDevelopment() {
                 </label>
 
                 <label className="hrp-full">
-                  Strengths & Achievements
+                  Strengths &amp; Achievements
                   <textarea
                     rows="3"
                     value={form.strengths}
@@ -549,7 +899,12 @@ function PerformanceDevelopment() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="hrp-primary">
+
+                <button
+                  type="submit"
+                  className="hrp-primary"
+                  disabled={storageError}
+                >
                   Save Review
                 </button>
               </div>
@@ -559,17 +914,32 @@ function PerformanceDevelopment() {
       )}
 
       {selectedReview && (
-        <div className="hrp-overlay">
-          <div className="hrp-modal hrp-review-modal">
+        <div
+          className="hrp-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedReview(null);
+            }
+          }}
+        >
+          <div
+            className="hrp-modal hrp-review-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrp-review-title"
+          >
             <div className="hrp-modal-heading">
               <div>
                 <span className="hrp-eyebrow">EMPLOYEE REVIEW</span>
-                <h3>{selectedReview.employeeName}</h3>
+                <h3 id="hrp-review-title">{selectedReview.employeeName}</h3>
                 <p>{selectedReview.employeeId}</p>
               </div>
+
               <button
+                type="button"
                 className="hrp-close"
                 onClick={() => setSelectedReview(null)}
+                aria-label="Close performance review"
               >
                 ×
               </button>
@@ -580,14 +950,17 @@ function PerformanceDevelopment() {
                 <span>Department</span>
                 <strong>{selectedReview.department}</strong>
               </div>
+
               <div>
                 <span>Role</span>
                 <strong>{selectedReview.role}</strong>
               </div>
+
               <div>
                 <span>Review Period</span>
                 <strong>{selectedReview.reviewPeriod}</strong>
               </div>
+
               <div>
                 <span>Reviewer</span>
                 <strong>{selectedReview.reviewer}</strong>
@@ -603,9 +976,11 @@ function PerformanceDevelopment() {
                     updateSelectedReview("status", event.target.value)
                   }
                 >
-                  <option>Scheduled</option>
-                  <option>In Progress</option>
-                  <option>Completed</option>
+                  {reviewStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -637,7 +1012,7 @@ function PerformanceDevelopment() {
               </label>
 
               <label>
-                Strengths & Achievements
+                Strengths &amp; Achievements
                 <textarea
                   rows="3"
                   value={selectedReview.strengths}
@@ -672,21 +1047,36 @@ function PerformanceDevelopment() {
 
             <div className="hrp-history">
               <h4>Review History</h4>
-              {(selectedReview.history || []).map((item, index) => (
-                <p key={index}>
-                  {item.action} — {new Date(item.date).toLocaleString()}
-                </p>
-              ))}
+
+              {selectedReview.history.length > 0 ? (
+                selectedReview.history.map((item, index) => (
+                  <p key={`${selectedReview.id}-history-${index}`}>
+                    {item.action} —{" "}
+                    {item.date
+                      ? new Date(item.date).toLocaleString()
+                      : "Date not recorded"}
+                  </p>
+                ))
+              ) : (
+                <p>No review history recorded.</p>
+              )}
             </div>
 
             <div className="hrp-modal-actions">
               <button
+                type="button"
                 className="hrp-secondary"
                 onClick={() => setSelectedReview(null)}
               >
                 Close
               </button>
-              <button className="hrp-primary" onClick={saveReviewChanges}>
+
+              <button
+                type="button"
+                className="hrp-primary"
+                onClick={saveReviewChanges}
+                disabled={storageError}
+              >
                 Save Changes
               </button>
             </div>

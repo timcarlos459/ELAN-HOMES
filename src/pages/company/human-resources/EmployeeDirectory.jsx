@@ -1,38 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./EmployeeDirectory.css";
 
-const initialEmployees = [
-  {
-    id: "ELN-EMP-001",
-    name: "Sample Employee One",
-    email: "employee1@example.com",
-    department: "Finance & Accounts",
-    position: "Accounts Officer",
-    employmentType: "Full-time",
-    status: "Active",
-    joined: "2026-01-15",
-  },
-  {
-    id: "ELN-EMP-002",
-    name: "Sample Employee Two",
-    email: "employee2@example.com",
-    department: "Property & Accommodation",
-    position: "Property Officer",
-    employmentType: "Full-time",
-    status: "Active",
-    joined: "2026-02-10",
-  },
-  {
-    id: "ELN-EMP-003",
-    name: "Sample Employee Three",
-    email: "employee3@example.com",
-    department: "Marketing",
-    position: "Marketing Assistant",
-    employmentType: "Contract",
-    status: "On Leave",
-    joined: "2026-03-01",
-  },
-];
+const EMPLOYEE_STORAGE_KEY = "elanHREmployees";
 
 const departments = [
   "Property & Accommodation",
@@ -46,6 +15,16 @@ const departments = [
   "Legal & Compliance",
 ];
 
+const employmentTypes = [
+  "Full-time",
+  "Part-time",
+  "Contract",
+  "Internship",
+  "Temporary",
+];
+
+const employmentStatuses = ["Active", "On Leave", "Inactive", "Exited"];
+
 const emptyEmployee = {
   name: "",
   email: "",
@@ -56,43 +35,153 @@ const emptyEmployee = {
   joined: "",
 };
 
-function EmployeeDirectory() {
-  const [employees, setEmployees] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanHREmployees");
-      return saved ? JSON.parse(saved) : initialEmployees;
-    } catch {
-      return initialEmployees;
+const readEmployeeRecords = () => {
+  try {
+    const saved = localStorage.getItem(EMPLOYEE_STORAGE_KEY);
+
+    if (saved === null) {
+      return { records: [], error: false };
     }
-  });
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Employee records must be an array.");
+    }
+
+    const records = parsed
+      .filter(
+        (employee) =>
+          employee && typeof employee === "object" && !Array.isArray(employee),
+      )
+      .map((employee, index) => ({
+        ...employee,
+        id: String(
+          employee.id || employee.employeeId || `ELN-EMP-LEGACY-${index + 1}`,
+        ),
+        name: String(employee.name || ""),
+        email: String(employee.email || ""),
+        department: String(employee.department || ""),
+        position: String(employee.position || ""),
+        employmentType: String(employee.employmentType || "Full-time"),
+        status: employmentStatuses.includes(employee.status)
+          ? employee.status
+          : "Active",
+        joined: String(employee.joined || ""),
+      }));
+
+    return { records, error: false };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const createEmployeeId = () => {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `ELN-EMP-${crypto.randomUUID().toUpperCase()}`;
+  }
+
+  return `ELN-EMP-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2, 8)
+    .toUpperCase()}`;
+};
+
+const EmployeeDirectory = () => {
+  const [initialRead] = useState(() => readEmployeeRecords());
+  const [employees, setEmployees] = useState(initialRead.records);
+  const [storageError, setStorageError] = useState(initialRead.error);
 
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("All Departments");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
+
   const [showForm, setShowForm] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [editingId, setEditingId] = useState(null);
+
   const [formData, setFormData] = useState(emptyEmployee);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+
+  // Listen for updates made elsewhere in the company workspace.
+  useEffect(() => {
+    const refreshEmployees = () => {
+      const result = readEmployeeRecords();
+
+      setEmployees(result.records);
+      setStorageError(result.error);
+    };
+
+    window.addEventListener("elanHREmployeesUpdated", refreshEmployees);
+    window.addEventListener("storage", refreshEmployees);
+
+    return () => {
+      window.removeEventListener("elanHREmployeesUpdated", refreshEmployees);
+      window.removeEventListener("storage", refreshEmployees);
+    };
+  }, []);
+
+  // Close open dialogs with Escape.
+  useEffect(() => {
+    if (!showForm && !selectedEmployee) return;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setShowForm(false);
+        setSelectedEmployee(null);
+        setMessage("");
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm, selectedEmployee]);
 
   const saveEmployees = (updatedEmployees) => {
-    setEmployees(updatedEmployees);
-    localStorage.setItem("elanHREmployees", JSON.stringify(updatedEmployees));
+    try {
+      localStorage.setItem(
+        EMPLOYEE_STORAGE_KEY,
+        JSON.stringify(updatedEmployees),
+      );
 
-    window.dispatchEvent(new Event("elanHREmployeesUpdated"));
+      setEmployees(updatedEmployees);
+      setStorageError(false);
+
+      window.dispatchEvent(new Event("elanHREmployeesUpdated"));
+
+      return true;
+    } catch {
+      setStorageError(true);
+      setMessage(
+        "Unable to save employee records. Check browser storage and try again.",
+      );
+      setMessageType("error");
+
+      return false;
+    }
   };
 
   const filteredEmployees = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
     return employees.filter((employee) => {
-      const matchesSearch = [
+      const searchableText = [
         employee.name,
         employee.email,
         employee.id,
         employee.position,
       ]
         .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase());
+        .toLowerCase();
+
+      const matchesSearch = searchableText.includes(query);
 
       const matchesDepartment =
         departmentFilter === "All Departments" ||
@@ -113,76 +202,155 @@ function EmployeeDirectory() {
     (employee) => employee.status === "On Leave",
   ).length;
 
-  const inactiveCount = employees.filter(
-    (employee) =>
-      employee.status === "Inactive" || employee.status === "Exited",
+  const inactiveCount = employees.filter((employee) =>
+    ["Inactive", "Exited"].includes(employee.status),
   ).length;
+
+  const showMessage = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
+  };
 
   const openNewForm = () => {
     setEditingId(null);
-    setFormData(emptyEmployee);
+    setFormData({ ...emptyEmployee });
+    setSelectedEmployee(null);
     setShowForm(true);
     setMessage("");
   };
 
   const openEditForm = (employee) => {
     setEditingId(employee.id);
+
     setFormData({
       name: employee.name || "",
       email: employee.email || "",
       department: employee.department || "",
       position: employee.position || "",
-      employmentType: employee.employmentType || "Full-time",
-      status: employee.status || "Active",
+      employmentType: employmentTypes.includes(employee.employmentType)
+        ? employee.employmentType
+        : "Full-time",
+      status: employmentStatuses.includes(employee.status)
+        ? employee.status
+        : "Active",
       joined: employee.joined || "",
     });
+
+    setSelectedEmployee(null);
     setShowForm(true);
     setMessage("");
-    setSelectedEmployee(null);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setFormData({ ...emptyEmployee });
+    setMessage("");
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    const cleanEmployee = {
+      name: formData.name.trim(),
+      email: formData.email.trim().toLowerCase(),
+      department: formData.department,
+      position: formData.position.trim(),
+      employmentType: formData.employmentType,
+      status: formData.status,
+      joined: formData.joined,
+    };
+
     if (
-      !formData.name.trim() ||
-      !formData.email.trim() ||
-      !formData.department ||
-      !formData.position.trim()
+      !cleanEmployee.name ||
+      !cleanEmployee.email ||
+      !cleanEmployee.department ||
+      !cleanEmployee.position
     ) {
-      setMessage("Please complete all required employee details.");
+      showMessage("Please complete all required employee details.", "error");
       return;
     }
 
-    if (editingId) {
-      const updatedEmployees = employees.map((employee) =>
-        employee.id === editingId ? { ...employee, ...formData } : employee,
-      );
-
-      saveEmployees(updatedEmployees);
-      setMessage("Employee record updated.");
-    } else {
-      const newEmployee = {
-        ...formData,
-        id: `ELN-EMP-${Date.now()}`,
-      };
-
-      saveEmployees([newEmployee, ...employees]);
-      setMessage("Employee record added.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmployee.email)) {
+      showMessage("Please enter a valid email address.", "error");
+      return;
     }
 
-    setShowForm(false);
-    setFormData(emptyEmployee);
-    setEditingId(null);
+    if (!departments.includes(cleanEmployee.department)) {
+      showMessage("Please select a valid department.", "error");
+      return;
+    }
+
+    if (!employmentTypes.includes(cleanEmployee.employmentType)) {
+      showMessage("Please select a valid employment type.", "error");
+      return;
+    }
+
+    if (!employmentStatuses.includes(cleanEmployee.status)) {
+      showMessage("Please select a valid employment status.", "error");
+      return;
+    }
+
+    const duplicateEmail = employees.some(
+      (employee) =>
+        employee.email.trim().toLowerCase() === cleanEmployee.email &&
+        employee.id !== editingId,
+    );
+
+    if (duplicateEmail) {
+      showMessage(
+        "An employee with this email address already exists.",
+        "error",
+      );
+      return;
+    }
+
+    let updatedEmployees;
+
+    if (editingId) {
+      updatedEmployees = employees.map((employee) =>
+        employee.id === editingId
+          ? { ...employee, ...cleanEmployee }
+          : employee,
+      );
+    } else {
+      const newEmployee = {
+        ...cleanEmployee,
+        id: createEmployeeId(),
+      };
+
+      updatedEmployees = [newEmployee, ...employees];
+    }
+
+    if (saveEmployees(updatedEmployees)) {
+      setShowForm(false);
+      setEditingId(null);
+      setFormData({ ...emptyEmployee });
+
+      showMessage(
+        editingId
+          ? "Employee record updated successfully."
+          : "Employee record added successfully.",
+      );
+    }
   };
 
   const handleStatusChange = (employee, status) => {
+    if (!employmentStatuses.includes(status)) {
+      showMessage("Please select a valid employee status.", "error");
+      return;
+    }
+
+    const updatedEmployee = { ...employee, status };
+
     const updatedEmployees = employees.map((item) =>
-      item.id === employee.id ? { ...item, status } : item,
+      item.id === employee.id ? updatedEmployee : item,
     );
 
-    saveEmployees(updatedEmployees);
-    setSelectedEmployee(null);
+    if (saveEmployees(updatedEmployees)) {
+      setSelectedEmployee(updatedEmployee);
+      showMessage("Employee status updated successfully.");
+    }
   };
 
   return (
@@ -197,10 +365,26 @@ function EmployeeDirectory() {
           </p>
         </div>
 
-        <button className="hrd-primary-btn" onClick={openNewForm}>
+        <button type="button" className="hrd-primary-btn" onClick={openNewForm}>
           + Add Employee
         </button>
       </div>
+
+      {storageError && (
+        <div className="hrd-message error" role="alert">
+          Employee records could not be read correctly from browser storage.
+          Check the stored data before making changes.
+        </div>
+      )}
+
+      {message && (
+        <div
+          className={`hrd-message ${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </div>
+      )}
 
       <div className="hrd-stats">
         <div className="hrd-stat-card">
@@ -230,36 +414,43 @@ function EmployeeDirectory() {
             <h3>Company Employees</h3>
             <p>Search and filter employee records.</p>
           </div>
+
           <span>{filteredEmployees.length} records</span>
         </div>
 
         <div className="hrd-filters">
           <input
             type="search"
+            aria-label="Search employees"
             placeholder="Search name, email, ID or position..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter by department"
             value={departmentFilter}
             onChange={(event) => setDepartmentFilter(event.target.value)}
           >
             <option>All Departments</option>
             {departments.map((department) => (
-              <option key={department}>{department}</option>
+              <option key={department} value={department}>
+                {department}
+              </option>
             ))}
           </select>
 
           <select
+            aria-label="Filter by employment status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option>All Statuses</option>
-            <option>Active</option>
-            <option>On Leave</option>
-            <option>Inactive</option>
-            <option>Exited</option>
+            {employmentStatuses.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -281,13 +472,15 @@ function EmployeeDirectory() {
               {filteredEmployees.map((employee) => (
                 <tr key={employee.id}>
                   <td>
-                    <strong>{employee.name}</strong>
-                    <small>{employee.email}</small>
+                    <strong>{employee.name || "Name not recorded"}</strong>
+                    <small>{employee.email || "Email not recorded"}</small>
                   </td>
+
                   <td>{employee.id}</td>
-                  <td>{employee.department}</td>
-                  <td>{employee.position}</td>
+                  <td>{employee.department || "Not assigned"}</td>
+                  <td>{employee.position || "Not recorded"}</td>
                   <td>{employee.employmentType}</td>
+
                   <td>
                     <span
                       className={`hrd-status hrd-status-${employee.status
@@ -297,10 +490,16 @@ function EmployeeDirectory() {
                       {employee.status}
                     </span>
                   </td>
+
                   <td>
                     <button
+                      type="button"
                       className="hrd-view-btn"
-                      onClick={() => setSelectedEmployee(employee)}
+                      onClick={() => {
+                        setSelectedEmployee(employee);
+                        setMessage("");
+                      }}
+                      aria-label={`View employee ${employee.name || employee.id}`}
                     >
                       View
                     </button>
@@ -321,18 +520,33 @@ function EmployeeDirectory() {
       </div>
 
       {showForm && (
-        <div className="hrd-modal-overlay">
-          <form className="hrd-modal" onSubmit={handleSubmit}>
+        <div
+          className="hrd-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <form
+            className="hrd-modal"
+            onSubmit={handleSubmit}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrd-form-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hrd-modal-heading">
               <div>
                 <p className="hrd-eyebrow">EMPLOYEE RECORDS</p>
-                <h3>{editingId ? "Edit Employee" : "Add Employee"}</h3>
+                <h3 id="hrd-form-title">
+                  {editingId ? "Edit Employee" : "Add Employee"}
+                </h3>
               </div>
 
               <button
                 type="button"
                 className="hrd-close-btn"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
+                aria-label="Close employee form"
               >
                 ×
               </button>
@@ -347,6 +561,7 @@ function EmployeeDirectory() {
                     setFormData({ ...formData, name: event.target.value })
                   }
                   placeholder="Enter employee name"
+                  autoComplete="name"
                   required
                 />
               </label>
@@ -360,6 +575,7 @@ function EmployeeDirectory() {
                     setFormData({ ...formData, email: event.target.value })
                   }
                   placeholder="employee@elanhomes.co.ke"
+                  autoComplete="email"
                   required
                 />
               </label>
@@ -378,7 +594,9 @@ function EmployeeDirectory() {
                 >
                   <option value="">Select department</option>
                   {departments.map((department) => (
-                    <option key={department}>{department}</option>
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -409,11 +627,11 @@ function EmployeeDirectory() {
                     })
                   }
                 >
-                  <option>Full-time</option>
-                  <option>Part-time</option>
-                  <option>Contract</option>
-                  <option>Internship</option>
-                  <option>Temporary</option>
+                  {employmentTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -425,10 +643,11 @@ function EmployeeDirectory() {
                     setFormData({ ...formData, status: event.target.value })
                   }
                 >
-                  <option>Active</option>
-                  <option>On Leave</option>
-                  <option>Inactive</option>
-                  <option>Exited</option>
+                  {employmentStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -444,17 +663,29 @@ function EmployeeDirectory() {
               </label>
             </div>
 
-            {message && <p className="hrd-message">{message}</p>}
+            {message && (
+              <p
+                className={`hrd-message ${messageType}`}
+                role={messageType === "error" ? "alert" : "status"}
+              >
+                {message}
+              </p>
+            )}
 
             <div className="hrd-modal-actions">
               <button
                 type="button"
                 className="hrd-secondary-btn"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
               >
                 Cancel
               </button>
-              <button type="submit" className="hrd-primary-btn">
+
+              <button
+                type="submit"
+                className="hrd-primary-btn"
+                disabled={storageError}
+              >
                 {editingId ? "Save Changes" : "Add Employee"}
               </button>
             </div>
@@ -463,17 +694,34 @@ function EmployeeDirectory() {
       )}
 
       {selectedEmployee && (
-        <div className="hrd-modal-overlay">
-          <div className="hrd-modal">
+        <div
+          className="hrd-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedEmployee(null);
+            }
+          }}
+        >
+          <div
+            className="hrd-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hrd-profile-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <div className="hrd-modal-heading">
               <div>
                 <p className="hrd-eyebrow">EMPLOYEE PROFILE</p>
-                <h3>{selectedEmployee.name}</h3>
+                <h3 id="hrd-profile-title">
+                  {selectedEmployee.name || "Employee Profile"}
+                </h3>
               </div>
 
               <button
+                type="button"
                 className="hrd-close-btn"
                 onClick={() => setSelectedEmployee(null)}
+                aria-label="Close employee profile"
               >
                 ×
               </button>
@@ -484,13 +732,16 @@ function EmployeeDirectory() {
                 <strong>Employee ID:</strong> {selectedEmployee.id}
               </p>
               <p>
-                <strong>Email:</strong> {selectedEmployee.email}
+                <strong>Email:</strong>{" "}
+                {selectedEmployee.email || "Not recorded"}
               </p>
               <p>
-                <strong>Department:</strong> {selectedEmployee.department}
+                <strong>Department:</strong>{" "}
+                {selectedEmployee.department || "Not assigned"}
               </p>
               <p>
-                <strong>Position:</strong> {selectedEmployee.position}
+                <strong>Position:</strong>{" "}
+                {selectedEmployee.position || "Not recorded"}
               </p>
               <p>
                 <strong>Employment:</strong> {selectedEmployee.employmentType}
@@ -506,24 +757,29 @@ function EmployeeDirectory() {
 
             <div className="hrd-modal-actions">
               <button
+                type="button"
                 className="hrd-secondary-btn"
                 onClick={() => openEditForm(selectedEmployee)}
               >
                 Edit Record
               </button>
 
-              <select
-                aria-label="Change employee status"
-                value={selectedEmployee.status}
-                onChange={(event) =>
-                  handleStatusChange(selectedEmployee, event.target.value)
-                }
-              >
-                <option>Active</option>
-                <option>On Leave</option>
-                <option>Inactive</option>
-                <option>Exited</option>
-              </select>
+              <label className="hrd-status-control">
+                Change Status
+                <select
+                  aria-label="Change employee status"
+                  value={selectedEmployee.status}
+                  onChange={(event) =>
+                    handleStatusChange(selectedEmployee, event.target.value)
+                  }
+                >
+                  {employmentStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             <p className="hrd-security-note">
@@ -536,6 +792,6 @@ function EmployeeDirectory() {
       )}
     </div>
   );
-}
+};
 
 export default EmployeeDirectory;

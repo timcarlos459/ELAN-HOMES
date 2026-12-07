@@ -1,49 +1,8 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./Expenses.css";
 
-const demoExpenses = [
-  {
-    id: "EXP001",
-    date: "2026-11-20",
-    reference: "OFF-001",
-    category: "Office & Administration",
-    description: "Office supplies and stationery",
-    supplier: "Demo Office Supplier",
-    amount: 8500,
-    status: "Paid",
-  },
-  {
-    id: "EXP002",
-    date: "2026-11-22",
-    reference: "MKT-001",
-    category: "Marketing",
-    description: "Property advertising campaign",
-    supplier: "Demo Marketing Provider",
-    amount: 25000,
-    status: "Pending",
-  },
-  {
-    id: "EXP003",
-    date: "2026-11-24",
-    reference: "TECH-001",
-    category: "Technology",
-    description: "Company software subscription",
-    supplier: "Demo Software Provider",
-    amount: 12000,
-    status: "Paid",
-  },
-  {
-    id: "EXP004",
-    date: "2026-11-27",
-    reference: "OPS-001",
-    category: "Operations & Transport",
-    description: "Approved operational transport costs",
-    supplier: "Demo Transport Provider",
-    amount: 6500,
-    status: "Pending",
-  },
-];
+const STORAGE_KEY = "elanCompanyExpenseRecords";
+const UPDATE_EVENT = "elanCompanyExpensesUpdated";
 
 const expenseCategories = [
   "Office & Administration",
@@ -56,29 +15,96 @@ const expenseCategories = [
   "Other",
 ];
 
+const emptyForm = {
+  date: "",
+  reference: "",
+  category: "Office & Administration",
+  description: "",
+  supplier: "",
+  amount: "",
+  status: "Pending",
+};
+
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 
+const readExpenseRecords = () => {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return { records: [], error: true };
+    }
+
+    const validRecords = parsed.filter(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.reference === "string" &&
+        typeof item.description === "string" &&
+        typeof item.supplier === "string" &&
+        expenseCategories.includes(item.category) &&
+        Number.isFinite(Number(item.amount)) &&
+        Number(item.amount) > 0 &&
+        ["Paid", "Pending"].includes(item.status),
+    );
+
+    return {
+      records: validRecords.map((item) => ({
+        ...item,
+        amount: Number(item.amount),
+      })),
+      error: false,
+    };
+  } catch {
+    return { records: [], error: true };
+  }
+};
+
+const saveExpenseRecords = (records) => {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  window.dispatchEvent(new Event(UPDATE_EVENT));
+};
+
 const Expenses = () => {
-  const [records, setRecords] = useState(demoExpenses);
+  const [initialData] = useState(readExpenseRecords);
+
+  const [records, setRecords] = useState(initialData.records);
+  const [storageError, setStorageError] = useState(initialData.error);
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
-  const [formData, setFormData] = useState({
-    date: "",
-    reference: "",
-    category: "Office & Administration",
-    description: "",
-    supplier: "",
-    amount: "",
-    status: "Pending",
-  });
+  const [formData, setFormData] = useState(emptyForm);
+
+  useEffect(() => {
+    const refreshRecords = () => {
+      const result = readExpenseRecords();
+      setRecords(result.records);
+      setStorageError(result.error);
+    };
+
+    window.addEventListener("storage", refreshRecords);
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", refreshRecords);
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+    };
+  }, []);
 
   const totals = useMemo(() => {
     const paid = records
@@ -109,8 +135,10 @@ const Expenses = () => {
         .toLowerCase();
 
       const matchesSearch = searchText.includes(search.toLowerCase());
+
       const matchesCategory =
         categoryFilter === "All" || item.category === categoryFilter;
+
       const matchesStatus =
         statusFilter === "All" || item.status === statusFilter;
 
@@ -127,55 +155,70 @@ const Expenses = () => {
     }));
   };
 
+  const handleToggleForm = () => {
+    setShowForm((previous) => !previous);
+    setFeedback("");
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
+    setFeedback("");
+
+    const reference = formData.reference.trim();
+    const amount = Number(formData.amount);
 
     if (
       !formData.date ||
-      !formData.reference.trim() ||
+      !reference ||
       !formData.description.trim() ||
       !formData.supplier.trim() ||
-      !formData.amount ||
-      Number(formData.amount) <= 0
+      !Number.isFinite(amount) ||
+      amount <= 0
     ) {
-      window.alert("Please complete all required expense details.");
+      setFeedback("Please complete all required fields with valid details.");
       return;
     }
 
     const duplicate = records.some(
-      (item) =>
-        item.reference.toLowerCase() ===
-        formData.reference.trim().toLowerCase()
+      (item) => item.reference.toLowerCase() === reference.toLowerCase(),
     );
 
     if (duplicate) {
-      window.alert("This expense reference already exists.");
+      setFeedback("This expense reference already exists.");
       return;
     }
 
     const newExpense = {
-      ...formData,
-      id: `EXP${Date.now()}`,
-      reference: formData.reference.trim(),
+      id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `EXP-${Date.now()}`,
+      date: formData.date,
+      reference,
+      category: formData.category,
       description: formData.description.trim(),
       supplier: formData.supplier.trim(),
-      amount: Number(formData.amount),
+      amount,
+      status: formData.status,
+      createdAt: new Date().toISOString(),
     };
 
-    setRecords((previous) => [newExpense, ...previous]);
+    const updatedRecords = [newExpense, ...records];
 
-    setFormData({
-      date: "",
-      reference: "",
-      category: "Office & Administration",
-      description: "",
-      supplier: "",
-      amount: "",
-      status: "Pending",
-    });
+    try {
+      saveExpenseRecords(updatedRecords);
 
-    setShowForm(false);
-    window.alert("Demonstration expense record added.");
+      setRecords(updatedRecords);
+      setStorageError(false);
+      setFormData(emptyForm);
+      setShowForm(false);
+      setFeedback("Expense record saved successfully.");
+    } catch {
+      setStorageError(true);
+      setFeedback(
+        "The expense could not be saved. Check your browser storage and try again.",
+      );
+    }
   };
 
   return (
@@ -193,23 +236,36 @@ const Expenses = () => {
         <button
           type="button"
           className="expenses-add-button"
-          onClick={() => setShowForm((previous) => !previous)}
+          onClick={handleToggleForm}
         >
           {showForm ? "Close Form" : "+ Record Expense"}
         </button>
       </div>
 
+      {storageError && (
+        <div className="expenses-demo-notice" role="alert">
+          There is a problem reading the expense register. The figures may be
+          incomplete. Check your browser storage before relying on this data.
+        </div>
+      )}
+
+      {feedback && (
+        <div className="expenses-feedback" role="status">
+          {feedback}
+        </div>
+      )}
+
       <div className="expenses-summary-grid">
         <div className="expenses-summary-card">
           <span>Total Expenses Recorded</span>
           <h3>{formatCurrency(totals.total)}</h3>
-          <small>Paid and pending records</small>
+          <small>Paid and pending entries</small>
         </div>
 
         <div className="expenses-summary-card paid">
           <span>Expenses Paid</span>
           <h3>{formatCurrency(totals.paid)}</h3>
-          <small>Recorded as paid</small>
+          <small>Entries marked as paid</small>
         </div>
 
         <div className="expenses-summary-card pending">
@@ -221,7 +277,7 @@ const Expenses = () => {
         <div className="expenses-summary-card">
           <span>Expense Records</span>
           <h3>{totals.count}</h3>
-          <small>Recorded expenditure entries</small>
+          <small>Saved expenditure entries</small>
         </div>
       </div>
 
@@ -229,7 +285,10 @@ const Expenses = () => {
         <form className="expenses-form" onSubmit={handleSubmit}>
           <div className="expenses-form-heading">
             <h3>Record Company Expense</h3>
-            <p>Enter the expense details and its supporting reference.</p>
+            <p>
+              Enter the expense details and its supporting transaction
+              reference.
+            </p>
           </div>
 
           <div className="expenses-form-grid">
@@ -262,6 +321,7 @@ const Expenses = () => {
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
+                required
               >
                 {expenseCategories.map((category) => (
                   <option key={category} value={category}>
@@ -288,8 +348,8 @@ const Expenses = () => {
               <input
                 type="number"
                 name="amount"
-                min="1"
-                step="1"
+                min="0.01"
+                step="0.01"
                 placeholder="Enter amount"
                 value={formData.amount}
                 onChange={handleChange}
@@ -307,6 +367,9 @@ const Expenses = () => {
                 <option value="Pending">Pending</option>
                 <option value="Paid">Paid</option>
               </select>
+              <small>
+                Only mark as paid after confirming the payment and its evidence.
+              </small>
             </label>
 
             <label className="expenses-description-field">
@@ -342,11 +405,13 @@ const Expenses = () => {
             placeholder="Search reference, supplier or description..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search expense records"
           />
 
           <select
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
+            aria-label="Filter by expense category"
           >
             <option value="All">All Categories</option>
             {expenseCategories.map((category) => (
@@ -359,6 +424,7 @@ const Expenses = () => {
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by payment status"
           >
             <option value="All">All Statuses</option>
             <option value="Paid">Paid</option>
@@ -404,7 +470,9 @@ const Expenses = () => {
               ) : (
                 <tr>
                   <td colSpan="7" className="expenses-empty">
-                    No expense records match your search.
+                    {records.length === 0
+                      ? "No expense records have been added yet."
+                      : "No expense records match your search."}
                   </td>
                 </tr>
               )}
@@ -416,17 +484,17 @@ const Expenses = () => {
       <div className="expenses-control-note">
         <strong>Expense approval and record protection</strong>
         <p>
-          Expense records should include supporting receipts or invoices,
-          a responsible employee and the relevant approval. Paid records
-          should not be permanently deleted. Corrections must preserve the
-          original record and its audit history.
+          Expense records should include supporting receipts or invoices, a
+          responsible employee and the relevant approval. Paid records should
+          not be permanently deleted. Corrections must preserve the original
+          record and its audit history.
         </p>
       </div>
 
       <div className="expenses-demo-notice">
-        Demonstration mode: these sample expenses and form actions are
-        temporary frontend data. They are not verified company expenses
-        or actual supplier payments.
+        Demonstration mode: records are stored in this browser only. They are
+        not connected to a company database, bank account or payment provider.
+        Payment approval and verification are not yet enforced.
       </div>
     </div>
   );

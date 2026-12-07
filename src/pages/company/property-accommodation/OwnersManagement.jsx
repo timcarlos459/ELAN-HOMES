@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./OwnersManagement.css";
 
 const CURATOR_REGISTRY_KEY = "elanCurators";
@@ -6,25 +6,34 @@ const LISTINGS_DB = "ElanHomesCuratorDB";
 const LISTINGS_STORE = "listings";
 const LISTINGS_RECORD_KEY = "allListings";
 
+/* -------------------- CURATOR RECORDS -------------------- */
+
 const readCurators = () => {
   try {
     const saved = localStorage.getItem(CURATOR_REGISTRY_KEY);
     const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
+
+    return Array.isArray(parsed)
+      ? parsed.filter((curator) => curator && typeof curator === "object")
+      : [];
+  } catch (error) {
+    console.error("Unable to read curator registry:", error);
     return [];
   }
 };
 
 const normalizeStatus = (status) => {
   const value = String(status || "not_submitted")
+    .trim()
     .toLowerCase()
-    .replaceAll(" ", "_");
+    .replaceAll(" ", "_")
+    .replaceAll("-", "_");
 
   const labels = {
     not_submitted: "Not Submitted",
     draft: "Draft",
     pending: "Pending",
+    pending_review: "Pending",
     under_review: "Under Review",
     approved: "Approved",
     active: "Approved",
@@ -38,19 +47,26 @@ const normalizeStatus = (status) => {
 const normalizeCategories = (categories) => {
   if (!Array.isArray(categories)) return [];
 
-  return categories.map((category) => {
-    const value = String(category).toLowerCase();
+  return categories
+    .filter((category) => typeof category === "string" && category.trim())
+    .map((category) => {
+      const value = category.trim().toLowerCase();
 
-    if (value === "properties") return "Properties";
-    if (value === "stays") return "Stays";
-    if (value === "land") return "Land";
+      if (value === "properties") return "Properties";
+      if (value === "stays") return "Stays";
+      if (value === "land") return "Land";
 
-    return String(category);
-  });
+      return category.trim();
+    });
 };
 
 const getCuratorProfile = (curator) => {
-  const profile = curator.profile || {};
+  const profile =
+    curator.profile &&
+    typeof curator.profile === "object" &&
+    !Array.isArray(curator.profile)
+      ? curator.profile
+      : {};
 
   return {
     firstName: profile.firstName || "",
@@ -66,6 +82,8 @@ const getCuratorProfile = (curator) => {
   };
 };
 
+/* -------------------- INDEXEDDB -------------------- */
+
 const openListingsDatabase = () =>
   new Promise((resolve, reject) => {
     if (!window.indexedDB) {
@@ -75,8 +93,16 @@ const openListingsDatabase = () =>
 
     const request = window.indexedDB.open(LISTINGS_DB, 1);
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+
+    request.onerror = () => {
+      reject(
+        request.error ||
+          new Error("Unable to open the curator listings database."),
+      );
+    };
 
     request.onblocked = () => {
       reject(new Error("The curator listings database is blocked."));
@@ -92,33 +118,81 @@ const readCuratorListings = async () => {
     }
 
     return await new Promise((resolve, reject) => {
-      const transaction = db.transaction(LISTINGS_STORE, "readonly");
+      let settled = false;
+
+      const finish = (callback, value) => {
+        if (settled) return;
+
+        settled = true;
+        callback(value);
+      };
+
+      let transaction;
+
+      try {
+        transaction = db.transaction(LISTINGS_STORE, "readonly");
+      } catch (error) {
+        finish(reject, error);
+        return;
+      }
+
       const request = transaction
         .objectStore(LISTINGS_STORE)
         .get(LISTINGS_RECORD_KEY);
 
       request.onsuccess = () => {
-        resolve(
-          Array.isArray(request.result?.records) ? request.result.records : [],
+        const records = request.result?.records;
+
+        finish(
+          resolve,
+          Array.isArray(records)
+            ? records.filter((record) => record && typeof record === "object")
+            : [],
         );
       };
 
-      request.onerror = () => reject(request.error);
-      transaction.onerror = () => reject(transaction.error);
+      request.onerror = () => {
+        finish(
+          reject,
+          request.error || new Error("Unable to read curator listing records."),
+        );
+      };
+
+      transaction.onerror = () => {
+        finish(
+          reject,
+          transaction.error ||
+            new Error("The curator listing transaction failed."),
+        );
+      };
+
+      transaction.onabort = () => {
+        finish(
+          reject,
+          transaction.error ||
+            new Error("The curator listing transaction was cancelled."),
+        );
+      };
     });
   } finally {
     db.close();
   }
 };
 
-const getListingId = (listing) => String(listing.id ?? listing.listingId ?? "");
+/* -------------------- LISTING HELPERS -------------------- */
+
+const getListingId = (listing) =>
+  String(listing?.id ?? listing?.listingId ?? "");
 
 const getListingTitle = (listing) =>
-  listing.title || listing.name || listing.propertyName || "Untitled listing";
+  listing?.title ||
+  listing?.name ||
+  listing?.propertyName ||
+  "Untitled listing";
 
 const getListingCategory = (listing) => {
   const category = String(
-    listing.category || listing.listingType || listing.type || "",
+    listing?.category || listing?.listingType || listing?.type || "",
   ).toLowerCase();
 
   if (
@@ -136,14 +210,24 @@ const getListingCategory = (listing) => {
 
 const getListingReviewStatus = (listing) => {
   const approval = String(
-    listing.approvalStatus || listing.status || "",
-  ).toLowerCase();
+    listing?.approvalStatus || listing?.status || "pending",
+  )
+    .trim()
+    .toLowerCase()
+    .replaceAll(" ", "_")
+    .replaceAll("-", "_");
 
-  if (approval.includes("approved") || approval === "active") {
+  if (approval === "approved" || approval === "active") {
     return "Approved";
   }
 
-  if (approval.includes("rejected")) return "Rejected";
+  if (approval === "rejected") return "Rejected";
+
+  if (approval === "draft") return "Draft";
+
+  if (approval === "under_review" || approval === "reviewing") {
+    return "Under Review";
+  }
 
   return "Pending Review";
 };
@@ -161,6 +245,8 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? "Not available" : date.toLocaleString();
 };
 
+/* -------------------- MAIN COMPONENT -------------------- */
+
 function OwnersManagement() {
   const [curators, setCurators] = useState(readCurators);
   const [listings, setListings] = useState([]);
@@ -170,93 +256,175 @@ function OwnersManagement() {
   const [feedback, setFeedback] = useState("");
   const [loadingListings, setLoadingListings] = useState(true);
 
-  useEffect(() => {
-    let isMounted = true;
+  const mountedRef = useRef(false);
+  const listingRequestRef = useRef(0);
 
-    const refreshCuratorRecords = () => {
-      if (isMounted) {
+  /* -------------------- REFRESH LISTINGS -------------------- */
+
+  const refreshListingRecords = useCallback(async () => {
+    const requestId = ++listingRequestRef.current;
+
+    try {
+      const records = await readCuratorListings();
+
+      if (!mountedRef.current || requestId !== listingRequestRef.current) {
+        return;
+      }
+
+      setListings(records);
+      setFeedback("");
+    } catch (error) {
+      console.error("Unable to read curator listings:", error);
+
+      if (mountedRef.current && requestId === listingRequestRef.current) {
+        setFeedback(
+          "Curator listing records could not be loaded. Please refresh and try again.",
+        );
+      }
+    } finally {
+      if (mountedRef.current && requestId === listingRequestRef.current) {
+        setLoadingListings(false);
+      }
+    }
+  }, []);
+
+  /* -------------------- REFRESH ALL RECORDS -------------------- */
+
+  const refreshAllRecords = useCallback(() => {
+    setCurators(readCurators());
+    setLoadingListings(true);
+    refreshListingRecords();
+  }, [refreshListingRecords]);
+
+  /* -------------------- EXTERNAL DATA SYNC -------------------- */
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    const initialRequestId = ++listingRequestRef.current;
+
+    // Initial database read is asynchronous.
+    // State updates happen only after the promise settles.
+    readCuratorListings()
+      .then((records) => {
+        if (
+          !mountedRef.current ||
+          initialRequestId !== listingRequestRef.current
+        ) {
+          return;
+        }
+
+        setListings(records);
+        setFeedback("");
+      })
+      .catch((error) => {
+        console.error("Unable to read curator listings:", error);
+
+        if (
+          mountedRef.current &&
+          initialRequestId === listingRequestRef.current
+        ) {
+          setFeedback(
+            "Curator listing records could not be loaded. Please refresh and try again.",
+          );
+        }
+      })
+      .finally(() => {
+        if (
+          mountedRef.current &&
+          initialRequestId === listingRequestRef.current
+        ) {
+          setLoadingListings(false);
+        }
+      });
+
+    const handleStorage = (event) => {
+      if (!event.key || event.key === CURATOR_REGISTRY_KEY) {
         setCurators(readCurators());
       }
     };
 
-    const refreshListingRecords = async () => {
-      try {
-        const records = await readCuratorListings();
-
-        if (isMounted) {
-          setListings(records);
-          setFeedback("");
-        }
-      } catch (error) {
-        console.error("Unable to read curator listings:", error);
-
-        if (isMounted) {
-          setFeedback(
-            "Curator listing records could not be loaded. Please try refreshing.",
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingListings(false);
-        }
-      }
+    const handleCuratorUpdate = () => {
+      setCurators(readCurators());
     };
 
-    refreshCuratorRecords();
-    refreshListingRecords();
+    const handleListingUpdate = () => {
+      setLoadingListings(true);
+      refreshListingRecords();
+    };
 
-    window.addEventListener("storage", refreshCuratorRecords);
+    const handleWindowFocus = () => {
+      refreshAllRecords();
+    };
+
+    window.addEventListener("storage", handleStorage);
+
     window.addEventListener(
       "elanCuratorApplicationUpdated",
-      refreshCuratorRecords,
-    );
-    window.addEventListener(
-      "elanCuratorRegistryUpdated",
-      refreshCuratorRecords,
-    );
-    window.addEventListener(
-      "elanCuratorListingsUpdated",
-      refreshListingRecords,
+      handleCuratorUpdate,
     );
 
-    window.addEventListener("focus", refreshListingRecords);
+    window.addEventListener("elanCuratorRegistryUpdated", handleCuratorUpdate);
+
+    window.addEventListener("elanCuratorListingsUpdated", handleListingUpdate);
+
+    window.addEventListener("focus", handleWindowFocus);
 
     return () => {
-      isMounted = false;
+      mountedRef.current = false;
+      listingRequestRef.current += 1;
 
-      window.removeEventListener("storage", refreshCuratorRecords);
+      window.removeEventListener("storage", handleStorage);
+
       window.removeEventListener(
         "elanCuratorApplicationUpdated",
-        refreshCuratorRecords,
+        handleCuratorUpdate,
       );
+
       window.removeEventListener(
         "elanCuratorRegistryUpdated",
-        refreshCuratorRecords,
+        handleCuratorUpdate,
       );
+
       window.removeEventListener(
         "elanCuratorListingsUpdated",
-        refreshListingRecords,
+        handleListingUpdate,
       );
-      window.removeEventListener("focus", refreshListingRecords);
+
+      window.removeEventListener("focus", handleWindowFocus);
     };
-  }, []);
+  }, [refreshAllRecords, refreshListingRecords]);
+
+  /* -------------------- ENRICH CURATOR DATA -------------------- */
 
   const enrichedCurators = useMemo(() => {
-    return curators.map((curator) => {
+    return curators.map((curator, index) => {
       const profile = getCuratorProfile(curator);
+
       const curatorId = String(curator.curatorId || curator.id || "");
 
-      const curatorListings = listings.filter((listing) => {
-        const listingCuratorId = String(
-          listing.curatorId || listing.ownerId || "",
-        );
+      const recordKey = curatorId || `unassigned-curator-${index}`;
 
-        return listingCuratorId === curatorId;
-      });
+      const curatorListings = curatorId
+        ? listings.filter((listing) => {
+            const listingCuratorId = String(
+              listing.curatorId || listing.ownerId || "",
+            );
+
+            return listingCuratorId === curatorId;
+          })
+        : [];
+
+      const listingReviews = Array.isArray(curator.listingReviews)
+        ? curator.listingReviews.filter(
+            (review) => review && typeof review === "object",
+          )
+        : [];
 
       return {
         ...curator,
         curatorId,
+        recordKey,
         profile,
         curatorName:
           curator.curatorName ||
@@ -264,12 +432,12 @@ function OwnersManagement() {
           "Unnamed Curator",
         status: normalizeStatus(curator.status),
         listings: curatorListings,
-        listingReviews: Array.isArray(curator.listingReviews)
-          ? curator.listingReviews
-          : [],
+        listingReviews,
       };
     });
   }, [curators, listings]);
+
+  /* -------------------- SEARCH AND FILTER -------------------- */
 
   const filteredCurators = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -296,6 +464,8 @@ function OwnersManagement() {
     });
   }, [enrichedCurators, search, filter]);
 
+  /* -------------------- STATISTICS -------------------- */
+
   const approvedCount = enrichedCurators.filter(
     (curator) => curator.status === "Approved",
   ).length;
@@ -310,6 +480,8 @@ function OwnersManagement() {
     0,
   );
 
+  /* -------------------- RENDER -------------------- */
+
   return (
     <div className="owners-management">
       <div className="owners-heading">
@@ -321,6 +493,15 @@ function OwnersManagement() {
             status and submitted listings.
           </p>
         </div>
+
+        <button
+          type="button"
+          className="owners-refresh-button"
+          onClick={refreshAllRecords}
+          disabled={loadingListings}
+        >
+          {loadingListings ? "Refreshing..." : "Refresh Records"}
+        </button>
       </div>
 
       <div className="owners-stats">
@@ -347,8 +528,13 @@ function OwnersManagement() {
 
       {feedback && (
         <div className="owners-feedback" role="status">
-          {feedback}
-          <button type="button" onClick={() => setFeedback("")}>
+          <span>{feedback}</span>
+
+          <button
+            type="button"
+            onClick={() => setFeedback("")}
+            aria-label="Dismiss notification"
+          >
             Dismiss
           </button>
         </div>
@@ -358,22 +544,24 @@ function OwnersManagement() {
         <input
           type="search"
           placeholder="Search by name, Curator ID, email, phone or location..."
+          aria-label="Search curators"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
 
         <select
+          aria-label="Filter curators by status"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
-          <option>All</option>
-          <option>Not Submitted</option>
-          <option>Draft</option>
-          <option>Pending</option>
-          <option>Under Review</option>
-          <option>Approved</option>
-          <option>Rejected</option>
-          <option>Suspended</option>
+          <option value="All">All</option>
+          <option value="Not Submitted">Not Submitted</option>
+          <option value="Draft">Draft</option>
+          <option value="Pending">Pending</option>
+          <option value="Under Review">Under Review</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Suspended">Suspended</option>
         </select>
       </div>
 
@@ -382,16 +570,17 @@ function OwnersManagement() {
           <div className="owners-empty">
             <h3>No registered curators found</h3>
             <p>
-              Curators who register through the ÉLAN HOMES Curator Portal will
-              appear here.
+              {curators.length === 0
+                ? "Curators who register through the ÉLAN HOMES Curator Portal will appear here."
+                : "No curators match your current search or status filter."}
             </p>
           </div>
         ) : (
           filteredCurators.map((curator) => {
-            const isSelected = selectedCuratorId === curator.curatorId;
+            const isSelected = selectedCuratorId === curator.recordKey;
 
             return (
-              <article className="owner-card" key={curator.curatorId}>
+              <article className="owner-card" key={curator.recordKey}>
                 <div className="owner-card-main">
                   <div>
                     <span className="owner-type">
@@ -451,6 +640,7 @@ function OwnersManagement() {
 
                 <div className="owner-contact">
                   <strong>Listing Categories:</strong>
+
                   <p>
                     {curator.profile.categories.length
                       ? curator.profile.categories.join(", ")
@@ -461,9 +651,10 @@ function OwnersManagement() {
                 <div className="owner-card-actions">
                   <button
                     type="button"
+                    aria-expanded={isSelected}
                     onClick={() =>
                       setSelectedCuratorId(
-                        isSelected ? null : curator.curatorId,
+                        isSelected ? null : curator.recordKey,
                       )
                     }
                   >
@@ -499,7 +690,7 @@ function OwnersManagement() {
                     ) : curator.listings.length === 0 ? (
                       <p>No listing submissions found for this curator.</p>
                     ) : (
-                      curator.listings.map((listing) => {
+                      curator.listings.map((listing, index) => {
                         const listingId = getListingId(listing);
 
                         const review = curator.listingReviews.find(
@@ -511,14 +702,12 @@ function OwnersManagement() {
                         return (
                           <div
                             className="curator-listing-review"
-                            key={
-                              listingId ||
-                              `${curator.curatorId}-${getListingTitle(listing)}`
-                            }
+                            key={listingId || `${curator.recordKey}-${index}`}
                           >
                             <div className="curator-listing-review-header">
                               <div>
                                 <strong>{getListingTitle(listing)}</strong>
+
                                 <p>{getListingCategory(listing)}</p>
                               </div>
 
@@ -548,14 +737,14 @@ function OwnersManagement() {
                                 <strong>Company review note:</strong>{" "}
                                 {listing.reviewNote ||
                                   listing.reviewComment ||
-                                  review.reviewNote}
+                                  review?.reviewNote}
                               </p>
                             )}
 
                             {(listing.reviewedBy || review?.reviewedBy) && (
                               <p>
                                 <strong>Reviewed by:</strong>{" "}
-                                {listing.reviewedBy || review.reviewedBy}
+                                {listing.reviewedBy || review?.reviewedBy}
                               </p>
                             )}
 
@@ -563,7 +752,7 @@ function OwnersManagement() {
                               <p>
                                 <strong>Reviewed on:</strong>{" "}
                                 {formatDate(
-                                  listing.reviewedAt || review.reviewedAt,
+                                  listing.reviewedAt || review?.reviewedAt,
                                 )}
                               </p>
                             )}

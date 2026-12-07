@@ -16,7 +16,9 @@
   flex-direction: column;
   width: 265px;
   padding: 25px 17px 18px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: #211f1b;
   color: #fff;
   transition: transform 0.25s ease;
@@ -101,10 +103,18 @@
 
 .hr-nav-icon {
   display: flex;
+  flex-shrink: 0;
   justify-content: center;
   width: 19px;
   color: #c5a36b;
   font-size: 16px;
+}
+
+.hr-nav-item:focus-visible,
+.hr-sidebar-footer a:focus-visible,
+.hr-menu-toggle:focus-visible {
+  outline: 2px solid #c5a36b;
+  outline-offset: 3px;
 }
 
 .hr-sidebar-footer {
@@ -126,7 +136,7 @@
 }
 
 .hr-sidebar-footer small {
-  color: #89857d;
+  color: #aaa397;
   font-size: 9px;
 }
 
@@ -158,6 +168,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 9px;
+  min-width: 0;
   color: #918b80;
   font-size: 11px;
 }
@@ -179,6 +190,7 @@
 .hr-user-indicator {
   width: 8px;
   height: 8px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #b99a62;
 }
@@ -187,11 +199,15 @@
   flex: 1;
   min-width: 0;
   padding: 28px;
+  overflow-wrap: anywhere;
 }
 
 .hr-menu-toggle {
   display: none;
+  flex-shrink: 0;
+  padding: 5px;
   border: 0;
+  border-radius: 5px;
   background: transparent;
   color: #302c24;
   cursor: pointer;
@@ -239,6 +255,7 @@
     display: block;
     border: 0;
     background: rgba(0, 0, 0, 0.48);
+    cursor: pointer;
   }
 
   .hr-main {
@@ -280,5 +297,13 @@
 
   .hr-content {
     padding: 14px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-sidebar,
+  .hr-nav-item {
+    scroll-behavior: auto;
+    transition: none;
   }
 }

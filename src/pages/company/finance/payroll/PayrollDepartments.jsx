@@ -2,90 +2,133 @@ import { useMemo, useState } from "react";
 import { payrollDepartments, payrollRecords } from "./payrollData";
 import "./PayrollDepartments.css";
 
+const departments = Array.isArray(payrollDepartments) ? payrollDepartments : [];
+
+const records = Array.isArray(payrollRecords) ? payrollRecords : [];
+
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
     currency: "KES",
     maximumFractionDigits: 0,
-  }).format(amount || 0);
+  }).format(Number(amount) || 0);
+
+const getAmount = (value) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+};
 
 function PayrollDepartments() {
   const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [selectedPeriod, setSelectedPeriod] = useState("all");
 
-  const periods = [...new Set(payrollRecords.map((record) => record.period))];
+  const periods = useMemo(() => {
+    return [
+      ...new Set(
+        records
+          .map((record) => record.period)
+          .filter((period) => typeof period === "string" && period.trim()),
+      ),
+    ].sort((a, b) => {
+      const dateA = Date.parse(`1 ${a}`);
+      const dateB = Date.parse(`1 ${b}`);
+
+      if (Number.isNaN(dateA) || Number.isNaN(dateB)) {
+        return b.localeCompare(a);
+      }
+
+      return dateB - dateA;
+    });
+  }, []);
 
   const departmentSummaries = useMemo(() => {
-    return payrollDepartments.map((department) => {
-      const records = payrollRecords.filter(
+    return departments.map((department) => {
+      const departmentRecords = records.filter(
         (record) =>
           record.departmentId === department.id &&
           (selectedPeriod === "all" || record.period === selectedPeriod),
       );
 
-      const paidRecords = records.filter(
+      const paidRecords = departmentRecords.filter(
         (record) => record.paymentStatus === "paid",
       );
 
-      const outstandingRecords = records.filter(
-        (record) => record.paymentStatus === "outstanding",
+      const outstandingRecords = departmentRecords.filter(
+        (record) => record.paymentStatus !== "paid",
       );
 
       return {
         ...department,
-        employeeCount: records.length,
-        gross: records.reduce((sum, record) => sum + record.grossSalary, 0),
-        deductions: records.reduce((sum, record) => sum + record.deductions, 0),
-        net: records.reduce((sum, record) => sum + record.netSalary, 0),
-        paid: paidRecords.reduce((sum, record) => sum + record.netSalary, 0),
+        employeeCount: departmentRecords.length,
+        gross: departmentRecords.reduce(
+          (sum, record) => sum + getAmount(record.grossSalary),
+          0,
+        ),
+        deductions: departmentRecords.reduce(
+          (sum, record) => sum + getAmount(record.deductions),
+          0,
+        ),
+        net: departmentRecords.reduce(
+          (sum, record) => sum + getAmount(record.netSalary),
+          0,
+        ),
+        paid: paidRecords.reduce(
+          (sum, record) => sum + getAmount(record.netSalary),
+          0,
+        ),
         outstanding: outstandingRecords.reduce(
-          (sum, record) => sum + record.netSalary,
+          (sum, record) => sum + getAmount(record.netSalary),
           0,
         ),
         paidCount: paidRecords.length,
         outstandingCount: outstandingRecords.length,
-        employees: records,
+        employees: departmentRecords,
       };
     });
   }, [selectedPeriod]);
 
-  const companyTotals = departmentSummaries.reduce(
-    (result, department) => {
-      result.employees += department.employeeCount;
-      result.gross += department.gross;
-      result.deductions += department.deductions;
-      result.net += department.net;
-      result.paid += department.paid;
-      result.outstanding += department.outstanding;
-      return result;
-    },
-    {
-      employees: 0,
-      gross: 0,
-      deductions: 0,
-      net: 0,
-      paid: 0,
-      outstanding: 0,
-    },
-  );
+  const companyTotals = useMemo(() => {
+    return departmentSummaries.reduce(
+      (result, department) => {
+        result.employees += department.employeeCount;
+        result.gross += department.gross;
+        result.deductions += department.deductions;
+        result.net += department.net;
+        result.paid += department.paid;
+        result.outstanding += department.outstanding;
+
+        return result;
+      },
+      {
+        employees: 0,
+        gross: 0,
+        deductions: 0,
+        net: 0,
+        paid: 0,
+        outstanding: 0,
+      },
+    );
+  }, [departmentSummaries]);
 
   const activeDepartment = departmentSummaries.find(
     (department) => department.id === selectedDepartment,
   );
 
+  const hasCompanyRecords = companyTotals.employees > 0;
+
   return (
     <section className="payroll-departments">
+      {/* PAGE HEADING */}
+
       <div className="payroll-departments-heading">
         <div>
           <span>FINANCE & ACCOUNTS / PAYROLL</span>
           <h2>Department Salary Breakdown</h2>
           <p>
             View employee numbers, salary expenditure and payment obligations
-            across all eight company departments.
+            across all nine company departments.
           </p>
         </div>
-
-        <span className="payroll-departments-demo">DEMONSTRATION DATA</span>
       </div>
 
       {/* PERIOD FILTER */}
@@ -116,27 +159,35 @@ function PayrollDepartments() {
       <div className="payroll-department-totals">
         <article>
           <span>Total Employees</span>
-          <h3>{companyTotals.employees}</h3>
+          <h3>{hasCompanyRecords ? companyTotals.employees : "—"}</h3>
         </article>
 
         <article>
           <span>Gross Payroll</span>
-          <h3>{formatCurrency(companyTotals.gross)}</h3>
+          <h3>
+            {hasCompanyRecords ? formatCurrency(companyTotals.gross) : "—"}
+          </h3>
         </article>
 
         <article>
           <span>Net Payroll</span>
-          <h3>{formatCurrency(companyTotals.net)}</h3>
+          <h3>{hasCompanyRecords ? formatCurrency(companyTotals.net) : "—"}</h3>
         </article>
 
         <article>
           <span>Salary Paid</span>
-          <h3>{formatCurrency(companyTotals.paid)}</h3>
+          <h3>
+            {hasCompanyRecords ? formatCurrency(companyTotals.paid) : "—"}
+          </h3>
         </article>
 
         <article className="department-outstanding-total">
           <span>Outstanding</span>
-          <h3>{formatCurrency(companyTotals.outstanding)}</h3>
+          <h3>
+            {hasCompanyRecords
+              ? formatCurrency(companyTotals.outstanding)
+              : "—"}
+          </h3>
         </article>
       </div>
 
@@ -160,6 +211,7 @@ function PayrollDepartments() {
             className={`payroll-department-card ${
               selectedDepartment === department.id ? "selected" : ""
             }`}
+            aria-expanded={selectedDepartment === department.id}
             onClick={() =>
               setSelectedDepartment(
                 selectedDepartment === department.id ? null : department.id,
@@ -187,12 +239,27 @@ function PayrollDepartments() {
 
             <div className="payroll-department-card-amount">
               <small>Net Department Payroll</small>
-              <strong>{formatCurrency(department.net)}</strong>
+              <strong>
+                {department.employeeCount
+                  ? formatCurrency(department.net)
+                  : "—"}
+              </strong>
             </div>
 
             <div className="payroll-department-card-footer">
-              <span>Paid: {formatCurrency(department.paid)}</span>
-              <span>Outstanding: {formatCurrency(department.outstanding)}</span>
+              <span>
+                Paid:{" "}
+                {department.employeeCount
+                  ? formatCurrency(department.paid)
+                  : "—"}
+              </span>
+
+              <span>
+                Outstanding:{" "}
+                {department.employeeCount
+                  ? formatCurrency(department.outstanding)
+                  : "—"}
+              </span>
             </div>
           </button>
         ))}
@@ -220,30 +287,46 @@ function PayrollDepartments() {
           <div className="payroll-selected-summary">
             <div>
               <span>Gross</span>
-              <strong>{formatCurrency(activeDepartment.gross)}</strong>
+              <strong>
+                {activeDepartment.employeeCount
+                  ? formatCurrency(activeDepartment.gross)
+                  : "—"}
+              </strong>
             </div>
 
             <div>
               <span>Deductions</span>
-              <strong>{formatCurrency(activeDepartment.deductions)}</strong>
+              <strong>
+                {activeDepartment.employeeCount
+                  ? formatCurrency(activeDepartment.deductions)
+                  : "—"}
+              </strong>
             </div>
 
             <div>
               <span>Net</span>
-              <strong>{formatCurrency(activeDepartment.net)}</strong>
+              <strong>
+                {activeDepartment.employeeCount
+                  ? formatCurrency(activeDepartment.net)
+                  : "—"}
+              </strong>
             </div>
 
             <div>
               <span>Paid</span>
               <strong className="department-paid-text">
-                {formatCurrency(activeDepartment.paid)}
+                {activeDepartment.employeeCount
+                  ? formatCurrency(activeDepartment.paid)
+                  : "—"}
               </strong>
             </div>
 
             <div>
               <span>Outstanding</span>
               <strong className="department-outstanding-text">
-                {formatCurrency(activeDepartment.outstanding)}
+                {activeDepartment.employeeCount
+                  ? formatCurrency(activeDepartment.outstanding)
+                  : "—"}
               </strong>
             </div>
           </div>
@@ -271,13 +354,17 @@ function PayrollDepartments() {
                       </td>
 
                       <td>{employee.position}</td>
-                      <td>{formatCurrency(employee.grossSalary)}</td>
-                      <td>{formatCurrency(employee.deductions)}</td>
-                      <td>{formatCurrency(employee.netSalary)}</td>
+                      <td>{formatCurrency(getAmount(employee.grossSalary))}</td>
+                      <td>{formatCurrency(getAmount(employee.deductions))}</td>
+                      <td>{formatCurrency(getAmount(employee.netSalary))}</td>
 
                       <td>
                         <span
-                          className={`payroll-department-status ${employee.paymentStatus}`}
+                          className={`payroll-department-status ${
+                            employee.paymentStatus === "paid"
+                              ? "paid"
+                              : "outstanding"
+                          }`}
                         >
                           {employee.paymentStatus === "paid"
                             ? "Paid"
@@ -290,7 +377,8 @@ function PayrollDepartments() {
                   <tr>
                     <td colSpan="6" className="payroll-department-empty">
                       No employee payroll records are available for this
-                      department and period.
+                      department and period. Genuine payroll records will appear
+                      here once added.
                     </td>
                   </tr>
                 )}
@@ -304,16 +392,18 @@ function PayrollDepartments() {
 
       <div className="payroll-department-governance">
         <strong>Department payroll governance</strong>
+
         <p>
           Finance maintains salary payment records, HR maintains employee
           information, Department Heads review their departmental payroll, the
           Company Director provides oversight and the CEO retains final
           authority.
         </p>
+
         <small>
-          Demonstration figures only. Actual payroll approvals, employee access
-          restrictions and payment verification will be enforced through the
-          backend.
+          Payroll information is not yet connected to a verified employee or
+          payment system. Payment statuses must not be treated as proof of
+          actual salary payment.
         </small>
       </div>
     </section>

@@ -329,52 +329,69 @@ export default function MyBookings() {
       return (
         invoice.bookingId === record.id ||
         invoice.enquiryId === record.id ||
+        invoice.linkedRecordId === record.id ||
         invoice.recordId === record.id
       );
     });
   };
 
-  // FIND THE RECEIPT LINKED TO A BOOKING OR INVOICE
-  const getReceiptForRecord = (record, invoice) => {
-    const linkedReceiptId =
-      record.receiptId ||
-      invoice?.receiptId ||
-      invoice?.receipt?.receiptId ||
-      "";
+  // FIND ALL VERIFIED RECEIPTS LINKED TO A BOOKING OR INVOICE
+  const getReceiptsForRecord = (record, invoice) => {
+    const linkedIds = new Set(
+      [
+        record.id,
+        record.bookingId,
+        record.enquiryId,
+        record.invoiceId,
+        record.invoiceReference,
+        record.bookingReference,
+        invoice?.id,
+        invoice?.invoiceId,
+        invoice?.linkedRecordId,
+        invoice?.enquiryId,
+        invoice?.bookingId,
+        invoice?.invoiceReference,
+      ]
+        .filter(Boolean)
+        .map(String),
+    );
 
-    return receipts.find((receipt) => {
-      if (
-        linkedReceiptId &&
-        (receipt.receiptId === linkedReceiptId ||
-          receipt.id === linkedReceiptId ||
-          receipt.reference === linkedReceiptId)
-      ) {
-        return true;
-      }
+    return receipts
+      .filter((receipt) => {
+        const receiptLinkedIds = [
+          receipt.linkedRecordId,
+          receipt.bookingId,
+          receipt.enquiryId,
+          receipt.invoiceId,
+          receipt.invoiceReference,
+        ]
+          .filter(Boolean)
+          .map(String);
 
-      return (
-        receipt.bookingId === record.id ||
-        receipt.enquiryId === record.id ||
-        (invoice?.invoiceId && receipt.invoiceId === invoice.invoiceId) ||
-        (invoice?.id && receipt.invoiceId === invoice.id)
-      );
-    });
+        return receiptLinkedIds.some((id) => linkedIds.has(id));
+      })
+      .filter(
+        (receipt) =>
+          receipt.paymentStatus === "paid" && receipt.verified === true,
+      )
+      .sort((a, b) => {
+        const dateA = new Date(a.paymentDate || a.createdAt || 0).getTime();
+
+        const dateB = new Date(b.paymentDate || b.createdAt || 0).getTime();
+
+        return dateB - dateA;
+      });
   };
 
   // CHECK WHETHER A VIEWING REQUEST HAS BEEN PAID
   const isViewingFeePaid = (record) => {
-    const paymentStatus = String(
-      record.paymentStatus ||
-        record.payment?.status ||
-        record.viewingPayment?.status ||
-        "",
-    ).toLowerCase();
+    const payment = record.payment || {};
+    const viewingPayment = record.viewingPayment || {};
 
     return (
-      record.paid === true ||
-      record.payment?.paid === true ||
-      record.viewingPayment?.paid === true ||
-      ["paid", "confirmed", "completed"].includes(paymentStatus)
+      (record.paymentStatus === "paid" && record.verified === true) ||
+      (payment.status === "paid" && payment.verified === true) ||
+      (viewingPayment.status === "paid" && viewingPayment.verified === true)
     );
   };
 
@@ -867,20 +884,15 @@ export default function MyBookings() {
               const invoiceId = invoice?.invoiceId || invoice?.id;
 
               const invoiceIsOfficial =
-                invoice?.invoiceStatus === "issued" &&
+                String(invoice?.invoiceStatus || "").toLowerCase() ===
+                  "issued" &&
                 Number.isFinite(Number(invoice?.amount)) &&
                 Number(invoice.amount) > 0;
 
               const invoiceIsPaid =
                 invoice?.paymentStatus === "paid" && invoice?.verified === true;
 
-              const receipt = getReceiptForRecord(record, invoice);
-
-              const receiptIsVerified =
-                receipt?.paymentStatus === "paid" && receipt?.verified === true;
-
-              const receiptId =
-                receipt?.receiptId || receipt?.id || receipt?.reference;
+              const recordReceipts = getReceiptsForRecord(record, invoice);
 
               const isStay = record.category === "stay";
               const isProperty = record.category === "property";
@@ -1135,14 +1147,84 @@ export default function MyBookings() {
                           HOMES confirms your booking or viewing request.
                         </p>
                       )}
+                      {recordReceipts.length > 0 && (
+                        <div className="booking-receipt-history">
+                          <h4>Payment Receipt History</h4>
 
-                      {receiptIsVerified && receiptId && (
-                        <Link
-                          to={`/receipt/${encodeURIComponent(receiptId)}`}
-                          className="booking-invoice-button"
-                        >
-                          VIEW OFFICIAL RECEIPT ↗
-                        </Link>
+                          <p>
+                            View all verified payments and their corresponding
+                            receipts for this booking or request.
+                          </p>
+
+                          <div className="booking-receipt-list">
+                            {recordReceipts.map((receipt, receiptIndex) => {
+                              const receiptId =
+                                receipt.receiptId ||
+                                receipt.id ||
+                                receipt.reference;
+
+                              return (
+                                <div
+                                  className="booking-receipt-item"
+                                  key={receiptId || receiptIndex}
+                                >
+                                  <div>
+                                    <span>RECEIPT REFERENCE</span>
+                                    <strong>
+                                      {receipt.receiptId ||
+                                        receipt.reference ||
+                                        receipt.id}
+                                    </strong>
+                                  </div>
+
+                                  <div>
+                                    <span>PAYMENT DATE</span>
+                                    <strong>
+                                      {formatDate(
+                                        receipt.paymentDate ||
+                                          receipt.createdAt,
+                                      )}
+                                    </strong>
+                                  </div>
+
+                                  <div>
+                                    <span>AMOUNT RECEIVED</span>
+                                    <strong>
+                                      {formatPrice(receipt.amount)}
+                                    </strong>
+                                  </div>
+
+                                  <div>
+                                    <span>PAYMENT METHOD</span>
+                                    <strong>
+                                      {receipt.paymentSource ||
+                                        "Not specified"}{" "}
+                                    </strong>
+                                  </div>
+
+                                  <div>
+                                    <span>TRANSACTION REFERENCE</span>
+                                    <strong>
+                                      {receipt.transactionReference ||
+                                        "Not provided"}
+                                    </strong>
+                                  </div>
+
+                                  {receiptId && (
+                                    <Link
+                                      to={`/receipt/${encodeURIComponent(
+                                        receiptId,
+                                      )}`}
+                                      className="booking-invoice-button"
+                                    >
+                                      VIEW OFFICIAL RECEIPT ↗
+                                    </Link>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

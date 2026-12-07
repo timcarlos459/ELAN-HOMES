@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./LiveSupportWorkspace.css";
 
 import {
@@ -8,91 +8,72 @@ import {
   subscribeToLiveSupportUpdates,
 } from "../../../data/liveSupportStore";
 
+const DEPARTMENT = "Customer Service";
+
+const safeReadConversations = () => {
+  try {
+    const records = readLiveSupportConversations();
+    return Array.isArray(records) ? records : [];
+  } catch (error) {
+    console.error("Unable to read live support conversations:", error);
+    return [];
+  }
+};
+
+const getStatusClass = (status) =>
+  String(status || "Open")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+
 export default function LiveSupportWorkspace() {
-  const [conversations, setConversations] = useState(
-    readLiveSupportConversations,
-  );
+  const [conversations, setConversations] = useState(safeReadConversations);
 
   const [selectedId, setSelectedId] = useState("");
   const [reply, setReply] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [feedback, setFeedback] = useState(null);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const refreshConversations = () => {
-      setConversations(readLiveSupportConversations());
-    };
-
-    return subscribeToLiveSupportUpdates(refreshConversations);
+  const refresh = useCallback(() => {
+    setConversations(safeReadConversations());
   }, []);
 
-  const filteredConversations = conversations.filter((conversation) => {
-    const searchText = search.toLowerCase();
+  useEffect(() => {
+    const unsubscribe = subscribeToLiveSupportUpdates(refresh);
 
-    const matchesSearch =
-      conversation.customerName?.toLowerCase().includes(searchText) ||
-      conversation.customerEmail?.toLowerCase().includes(searchText) ||
-      conversation.reference?.toLowerCase().includes(searchText) ||
-      conversation.relatedReference?.toLowerCase().includes(searchText);
+    return typeof unsubscribe === "function" ? unsubscribe : undefined;
+  }, [refresh]);
 
-    const matchesStatus =
-      statusFilter === "All" || conversation.status === statusFilter;
+  const filteredConversations = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
 
-    return matchesSearch && matchesStatus;
-  });
+    return conversations.filter((conversation) => {
+      const matchesSearch =
+        !searchText ||
+        [
+          conversation.customerName,
+          conversation.customerEmail,
+          conversation.reference,
+          conversation.relatedReference,
+        ].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(searchText),
+        );
+
+      const matchesStatus =
+        statusFilter === "All" || conversation.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [conversations, search, statusFilter]);
 
   const selectedConversation =
     conversations.find((conversation) => conversation.id === selectedId) ||
     filteredConversations[0] ||
     null;
-
-  const refresh = () => {
-    setConversations(readLiveSupportConversations());
-  };
-
-  const handleReply = (event) => {
-    event.preventDefault();
-
-    if (!selectedConversation || !reply.trim()) return;
-
-    addLiveSupportMessage(
-      selectedConversation.id,
-      reply,
-      "staff",
-      "Customer Service",
-    );
-
-    setReply("");
-    refresh();
-  };
-
-  const handleStatusChange = (status) => {
-    if (!selectedConversation) return;
-
-    updateLiveSupportConversation(
-      selectedConversation.id,
-      { status },
-      "Customer Service",
-    );
-
-    refresh();
-  };
-
-  const handleAssignment = (event) => {
-    event.preventDefault();
-
-    if (!selectedConversation || !assignedTo.trim()) return;
-
-    updateLiveSupportConversation(
-      selectedConversation.id,
-      { assignedTo: assignedTo.trim() },
-      "Customer Service",
-    );
-
-    setAssignedTo("");
-    refresh();
-  };
 
   const totalOpen = conversations.filter(
     (item) => item.status === "Open",
@@ -122,6 +103,162 @@ export default function LiveSupportWorkspace() {
     });
   };
 
+  const showFeedback = (type, message) => {
+    setFeedback({ type, message });
+  };
+
+  const handleSelectConversation = (conversation) => {
+    setSelectedId(conversation.id);
+    setAssignedTo(conversation.assignedTo || "");
+    setReply("");
+    setFeedback(null);
+  };
+
+  const handleReply = (event) => {
+    event.preventDefault();
+
+    const message = reply.trim();
+
+    if (!selectedConversation || !message || saving) return;
+
+    const currentRecord = safeReadConversations().find(
+      (item) => item.id === selectedConversation.id,
+    );
+
+    if (!currentRecord) {
+      refresh();
+      showFeedback(
+        "error",
+        "This conversation could not be found. Refresh the inbox and try again.",
+      );
+      return;
+    }
+
+    if (currentRecord.status === "Closed") {
+      refresh();
+      showFeedback(
+        "error",
+        "This conversation is closed. Reopen it before sending a reply.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      addLiveSupportMessage(
+        selectedConversation.id,
+        message,
+        "staff",
+        DEPARTMENT,
+      );
+
+      setReply("");
+      refresh();
+
+      showFeedback(
+        "success",
+        "Your reply has been added to the conversation history.",
+      );
+    } catch (error) {
+      console.error("Unable to add support reply:", error);
+
+      showFeedback("error", "The reply could not be saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleStatusChange = (status) => {
+    if (!selectedConversation || saving) return;
+
+    const allowedStatuses = ["Open", "In Progress", "Closed"];
+
+    if (!allowedStatuses.includes(status)) return;
+
+    const currentRecord = safeReadConversations().find(
+      (item) => item.id === selectedConversation.id,
+    );
+
+    if (!currentRecord) {
+      refresh();
+      showFeedback("error", "This conversation is no longer available.");
+      return;
+    }
+
+    if (currentRecord.status === status) {
+      showFeedback("success", `Conversation is already ${status}.`);
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      updateLiveSupportConversation(
+        selectedConversation.id,
+        { status },
+        DEPARTMENT,
+      );
+
+      refresh();
+
+      showFeedback("success", `Conversation status updated to ${status}.`);
+    } catch (error) {
+      console.error("Unable to update conversation status:", error);
+
+      showFeedback(
+        "error",
+        "The conversation status could not be updated. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAssignment = (event) => {
+    event.preventDefault();
+
+    const staffName = assignedTo.trim();
+
+    if (!selectedConversation || !staffName || saving) return;
+
+    const currentRecord = safeReadConversations().find(
+      (item) => item.id === selectedConversation.id,
+    );
+
+    if (!currentRecord) {
+      refresh();
+      showFeedback("error", "This conversation is no longer available.");
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      updateLiveSupportConversation(
+        selectedConversation.id,
+        { assignedTo: staffName },
+        DEPARTMENT,
+      );
+
+      refresh();
+
+      showFeedback("success", `Conversation assigned to ${staffName}.`);
+    } catch (error) {
+      console.error("Unable to assign conversation:", error);
+
+      showFeedback(
+        "error",
+        "The conversation could not be assigned. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className="live-support-page">
       <div className="live-support-heading">
@@ -138,6 +275,16 @@ export default function LiveSupportWorkspace() {
 
         <span className="live-support-status">SUPPORT INBOX</span>
       </div>
+
+      {feedback && (
+        <div
+          className={`live-support-feedback live-support-feedback-${feedback.type}`}
+          role="status"
+          aria-live="polite"
+        >
+          {feedback.message}
+        </div>
+      )}
 
       <div className="live-support-stats">
         <div className="live-support-stat">
@@ -162,13 +309,18 @@ export default function LiveSupportWorkspace() {
       </div>
 
       <div className="live-support-layout">
-        <aside className="live-support-inbox">
+        <aside className="live-support-inbox" aria-label="Support inbox">
           <div className="live-support-inbox-heading">
             <h2>Conversations</h2>
             <span>{filteredConversations.length}</span>
           </div>
 
+          <label className="live-support-sr-only" htmlFor="live-support-search">
+            Search conversations
+          </label>
+
           <input
+            id="live-support-search"
             type="search"
             className="live-support-search"
             placeholder="Search customers or references..."
@@ -176,7 +328,12 @@ export default function LiveSupportWorkspace() {
             onChange={(event) => setSearch(event.target.value)}
           />
 
+          <label className="live-support-sr-only" htmlFor="live-support-filter">
+            Filter conversations by status
+          </label>
+
           <select
+            id="live-support-filter"
             className="live-support-filter"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
@@ -204,25 +361,23 @@ export default function LiveSupportWorkspace() {
                   className={`live-support-conversation ${
                     selectedConversation?.id === conversation.id ? "active" : ""
                   }`}
-                  onClick={() => {
-                    setSelectedId(conversation.id);
-                    setAssignedTo(conversation.assignedTo || "");
-                  }}
+                  aria-pressed={selectedConversation?.id === conversation.id}
+                  onClick={() => handleSelectConversation(conversation)}
                 >
                   <div className="live-support-conversation-top">
-                    <strong>{conversation.customerName}</strong>
+                    <strong>{conversation.customerName || "Customer"}</strong>
 
                     <span
-                      className={`live-support-status-tag ${conversation.status
-                        ?.toLowerCase()
-                        .replace(/\s+/g, "-")}`}
+                      className={`live-support-status-tag ${getStatusClass(
+                        conversation.status,
+                      )}`}
                     >
-                      {conversation.status}
+                      {conversation.status || "Open"}
                     </span>
                   </div>
 
                   <span className="live-support-reference">
-                    {conversation.reference}
+                    {conversation.reference || "No reference"}
                   </span>
 
                   <p>
@@ -254,7 +409,7 @@ export default function LiveSupportWorkspace() {
                     CUSTOMER CONVERSATION
                   </span>
 
-                  <h2>{selectedConversation.customerName}</h2>
+                  <h2>{selectedConversation.customerName || "Customer"}</h2>
 
                   <p>
                     {selectedConversation.customerEmail || "Email not provided"}
@@ -262,7 +417,7 @@ export default function LiveSupportWorkspace() {
                 </div>
 
                 <span className="live-support-reference-large">
-                  {selectedConversation.reference}
+                  {selectedConversation.reference || "No reference"}
                 </span>
               </div>
 
@@ -307,9 +462,15 @@ export default function LiveSupportWorkspace() {
                       placeholder="Enter staff member's name"
                       value={assignedTo}
                       onChange={(event) => setAssignedTo(event.target.value)}
+                      maxLength={100}
                     />
 
-                    <button type="submit">Assign</button>
+                    <button
+                      type="submit"
+                      disabled={!assignedTo.trim() || saving}
+                    >
+                      {saving ? "Saving..." : "Assign"}
+                    </button>
                   </div>
                 </form>
 
@@ -320,6 +481,8 @@ export default function LiveSupportWorkspace() {
                     <button
                       type="button"
                       onClick={() => handleStatusChange("Open")}
+                      disabled={saving}
+                      aria-pressed={selectedConversation.status === "Open"}
                     >
                       Open
                     </button>
@@ -327,6 +490,10 @@ export default function LiveSupportWorkspace() {
                     <button
                       type="button"
                       onClick={() => handleStatusChange("In Progress")}
+                      disabled={saving}
+                      aria-pressed={
+                        selectedConversation.status === "In Progress"
+                      }
                     >
                       In Progress
                     </button>
@@ -334,6 +501,8 @@ export default function LiveSupportWorkspace() {
                     <button
                       type="button"
                       onClick={() => handleStatusChange("Closed")}
+                      disabled={saving}
+                      aria-pressed={selectedConversation.status === "Closed"}
                     >
                       Close
                     </button>
@@ -346,9 +515,9 @@ export default function LiveSupportWorkspace() {
                   <h3>Conversation History</h3>
                 </div>
 
-                {(selectedConversation.messages || []).map((item) => (
+                {(selectedConversation.messages || []).map((item, index) => (
                   <div
-                    key={item.id}
+                    key={item.id || `${item.createdAt}-${index}`}
                     className={`live-support-message ${
                       item.sender === "staff"
                         ? "staff-message"
@@ -366,12 +535,19 @@ export default function LiveSupportWorkspace() {
                       <span>{formatDate(item.createdAt)}</span>
                     </div>
 
-                    <p>{item.message}</p>
+                    <p>{item.message || ""}</p>
                   </div>
                 ))}
+
+                {(!selectedConversation.messages ||
+                  selectedConversation.messages.length === 0) && (
+                  <p className="live-support-empty-message">
+                    No messages have been recorded for this conversation yet.
+                  </p>
+                )}
               </div>
 
-              {selectedConversation.status !== "Closed" && (
+              {selectedConversation.status !== "Closed" ? (
                 <form
                   className="live-support-reply-form"
                   onSubmit={handleReply}
@@ -384,16 +560,15 @@ export default function LiveSupportWorkspace() {
                     placeholder="Write your response..."
                     value={reply}
                     onChange={(event) => setReply(event.target.value)}
+                    maxLength={5000}
                     required
                   />
 
-                  <button type="submit" disabled={!reply.trim()}>
-                    Send Reply
+                  <button type="submit" disabled={!reply.trim() || saving}>
+                    {saving ? "Sending..." : "Send Reply"}
                   </button>
                 </form>
-              )}
-
-              {selectedConversation.status === "Closed" && (
+              ) : (
                 <div className="live-support-closed-notice">
                   This conversation is closed. Reopen it to send another
                   response.
@@ -407,18 +582,30 @@ export default function LiveSupportWorkspace() {
                   .slice()
                   .reverse()
                   .map((item, index) => (
-                    <div key={`${item.createdAt}-${index}`}>
-                      <strong>{item.action}</strong>
+                    <div key={item.id || `${item.createdAt}-${index}`}>
+                      <strong>{item.action || "Activity recorded"}</strong>
                       <span>
-                        {item.performedBy} · {formatDate(item.createdAt)}
+                        {item.performedBy || "Staff"} ·{" "}
+                        {formatDate(item.createdAt)}
                       </span>
                     </div>
                   ))}
+
+                {(!selectedConversation.history ||
+                  selectedConversation.history.length === 0) && (
+                  <p>No activity history is available yet.</p>
+                )}
               </div>
             </>
           )}
         </div>
       </div>
+
+      <p className="live-support-data-note">
+        Support conversations are currently managed through the application's
+        local data store. Secure staff access and persistent customer messaging
+        will be connected during backend integration.
+      </p>
     </section>
   );
 }

@@ -1,75 +1,70 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./AuditTrail.css";
 
-const initialAuditRecords = [
-  {
-    id: "AUD-001",
-    date: "2026-12-01",
-    time: "09:15 AM",
-    employee: "Finance Officer",
-    department: "Finance & Accounts",
-    action: "Created financial record",
-    record: "INV-001",
-    category: "Record Creation",
-    status: "Completed",
-    details: "Demonstration invoice record created.",
-  },
-  {
-    id: "AUD-002",
-    date: "2026-12-01",
-    time: "10:30 AM",
-    employee: "Department Head",
-    department: "Marketing",
-    action: "Submitted budget adjustment",
-    record: "BCR-001",
-    category: "Budget Approval",
-    status: "Pending Review",
-    details: "Demonstration budget adjustment submitted for review.",
-  },
-  {
-    id: "AUD-003",
-    date: "2026-12-01",
-    time: "11:05 AM",
-    employee: "Finance Officer",
-    department: "Finance & Accounts",
-    action: "Reviewed payment",
-    record: "PAY-001",
-    category: "Payment",
-    status: "Completed",
-    details: "Demonstration payment review recorded.",
-  },
-  {
-    id: "AUD-004",
-    date: "2026-12-01",
-    time: "11:45 AM",
-    employee: "System",
-    department: "Technology & IT",
-    action: "Restricted access attempt",
-    record: "SEC-001",
-    category: "Security Alert",
-    status: "Flagged",
-    details: "Demonstration restricted access alert.",
-  },
-  {
-    id: "AUD-005",
-    date: "2026-12-01",
-    time: "12:10 PM",
-    employee: "System",
-    department: "Finance & Accounts",
-    action: "Deletion request blocked",
-    record: "FIN-001",
-    category: "Record Protection",
-    status: "Blocked",
-    details: "Demonstration unauthorised deletion attempt was blocked.",
-  },
+const STORAGE_KEY = "elanFinanceAuditTrail";
+const UPDATE_EVENT = "elanFinanceAuditTrailUpdated";
+
+const DEPARTMENTS = [
+  "Property & Accommodation",
+  "Curator Relations",
+  "Finance & Accounts",
+  "Customers & Reservations",
+  "Customer Service",
+  "Marketing",
+  "Technology & IT",
+  "Human Resources",
+  "Legal & Compliance",
 ];
+
+const readAuditRecords = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return { records: [], error: false };
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error("Audit records must be an array.");
+    }
+
+    const ids = new Set();
+
+    const validRecords = parsed.filter((record) => {
+      if (
+        !record ||
+        typeof record !== "object" ||
+        Array.isArray(record) ||
+        typeof record.id !== "string" ||
+        !record.id.trim() ||
+        ids.has(record.id)
+      ) {
+        return false;
+      }
+
+      ids.add(record.id);
+      return true;
+    });
+
+    return {
+      records: validRecords,
+      error: validRecords.length !== parsed.length,
+    };
+  } catch (error) {
+    console.error("Could not read finance audit records:", error);
+
+    return { records: [], error: true };
+  }
+};
 
 const formatDate = (date) => {
   if (!date) return "—";
 
   const parsed = new Date(`${date}T00:00:00`);
 
-  if (Number.isNaN(parsed.getTime())) return date;
+  if (Number.isNaN(parsed.getTime())) return String(date);
 
   return parsed.toLocaleDateString("en-KE", {
     day: "2-digit",
@@ -78,38 +73,92 @@ const formatDate = (date) => {
   });
 };
 
+const escapeCSVValue = (value) => {
+  let text = String(value ?? "");
+
+  if (/^[\s]*[=+\-@]/.test(text)) {
+    text = `'${text}`;
+  }
+
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
 const AuditTrail = () => {
-  const [records] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanFinanceAuditTrail");
+  const [initialState] = useState(readAuditRecords);
 
-      if (!saved) return initialAuditRecords;
-
-      const parsed = JSON.parse(saved);
-
-      return Array.isArray(parsed) ? parsed : initialAuditRecords;
-    } catch {
-      return initialAuditRecords;
-    }
-  });
+  const [records, setRecords] = useState(initialState.records);
+  const [storageError, setStorageError] = useState(initialState.error);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
 
+  useEffect(() => {
+    const refreshRecords = () => {
+      const result = readAuditRecords();
+
+      setRecords(result.records);
+      setStorageError(result.error);
+    };
+
+    const handleStorageChange = (event) => {
+      if (event.key === STORAGE_KEY || event.key === null) {
+        refreshRecords();
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(UPDATE_EVENT, refreshRecords);
+    window.addEventListener("elanAuditTrailUpdated", refreshRecords);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(UPDATE_EVENT, refreshRecords);
+      window.removeEventListener("elanAuditTrailUpdated", refreshRecords);
+    };
+  }, []);
+
+  const categories = useMemo(
+    () =>
+      [
+        ...new Set(
+          records
+            .map((record) => record.category)
+            .filter((value) => typeof value === "string" && value.trim()),
+        ),
+      ].sort(),
+    [records],
+  );
+
+  const statuses = useMemo(
+    () =>
+      [
+        ...new Set(
+          records
+            .map((record) => record.status)
+            .filter((value) => typeof value === "string" && value.trim()),
+        ),
+      ].sort(),
+    [records],
+  );
+
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
-      const searchText = search.toLowerCase();
+      const searchText = search.trim().toLowerCase();
 
       const matchesSearch = [
         record.id,
+        record.date,
+        record.time,
         record.employee,
         record.department,
         record.action,
         record.record,
+        record.category,
+        record.status,
         record.details,
       ].some((value) =>
-        String(value || "")
+        String(value ?? "")
           .toLowerCase()
           .includes(searchText),
       );
@@ -133,6 +182,8 @@ const AuditTrail = () => {
   ).length;
 
   const exportCSV = () => {
+    if (filteredRecords.length === 0) return;
+
     const headings = [
       "Audit ID",
       "Date",
@@ -160,11 +211,7 @@ const AuditTrail = () => {
     ]);
 
     const csv = [headings, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
-          .join(","),
-      )
+      .map((row) => row.map(escapeCSVValue).join(","))
       .join("\n");
 
     const blob = new Blob(["\uFEFF" + csv], {
@@ -175,7 +222,7 @@ const AuditTrail = () => {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "elan-homes-audit-trail.csv";
+    link.download = "elan-homes-finance-audit-trail.csv";
 
     document.body.appendChild(link);
     link.click();
@@ -197,32 +244,49 @@ const AuditTrail = () => {
           <span>FINANCIAL GOVERNANCE & SECURITY</span>
           <h2>Audit Trail & Security</h2>
           <p>
-            Review financial activity, record changes, approval history and
-            security alerts across the company.
+            Review available financial activity, record changes, approval
+            history and security-related audit entries.
           </p>
         </div>
 
-        <button type="button" onClick={exportCSV}>
+        <button
+          type="button"
+          onClick={exportCSV}
+          disabled={filteredRecords.length === 0 || storageError}
+        >
           ↓ Export Audit Records
         </button>
       </div>
 
       <div className="finance-audit-notice">
-        <strong>Demonstration audit records</strong>
+        <strong>Audit record status</strong>
         <p>
-          These are sample frontend records. They are not live security logs or
-          verified employee activity. A protected backend audit system will be
-          required before the company relies on these records.
+          This workspace reads records saved in this browser. It does not
+          independently verify employee identities, payments, approvals or
+          security events. A protected backend audit service is required before
+          these records can be relied upon for official company oversight.
         </p>
       </div>
 
+      {storageError && (
+        <div className="finance-audit-notice finance-audit-error" role="alert">
+          <strong>Audit register requires attention</strong>
+          <p>
+            Some saved records could not be read or validated. The register may
+            be incomplete. Existing saved data has not been intentionally
+            overwritten.
+          </p>
+        </div>
+      )}
+
       <div className="finance-audit-governance">
         <div>
-          <span>FINANCIAL RECORD PROTECTION</span>
+          <span>PROPOSED FINANCIAL GOVERNANCE</span>
           <strong>Director oversight · CEO final authority</strong>
           <p>
-            Financial records must remain traceable. Unauthorised deletion must
-            be blocked and escalated.
+            Financial records should remain traceable. Unauthorised deletion
+            should be prevented and escalated through the approved company
+            process.
           </p>
         </div>
 
@@ -233,7 +297,7 @@ const AuditTrail = () => {
         <div>
           <span>Total Audit Records</span>
           <strong>{records.length}</strong>
-          <small>Available demonstration entries</small>
+          <small>Records currently available</small>
         </div>
 
         <div>
@@ -245,7 +309,7 @@ const AuditTrail = () => {
         <div>
           <span>Pending Reviews</span>
           <strong>{pendingCount}</strong>
-          <small>Awaiting authorised review</small>
+          <small>Entries awaiting review</small>
         </div>
       </div>
 
@@ -255,29 +319,35 @@ const AuditTrail = () => {
           placeholder="Search employee, record or activity..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          aria-label="Search audit records"
         />
 
         <select
           value={categoryFilter}
           onChange={(event) => setCategoryFilter(event.target.value)}
+          aria-label="Filter by category"
         >
           <option value="All">All categories</option>
-          <option value="Record Creation">Record Creation</option>
-          <option value="Budget Approval">Budget Approval</option>
-          <option value="Payment">Payment</option>
-          <option value="Security Alert">Security Alert</option>
-          <option value="Record Protection">Record Protection</option>
+
+          {categories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
         </select>
 
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
+          aria-label="Filter by status"
         >
           <option value="All">All statuses</option>
-          <option value="Completed">Completed</option>
-          <option value="Pending Review">Pending Review</option>
-          <option value="Flagged">Flagged</option>
-          <option value="Blocked">Blocked</option>
+
+          {statuses.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
         </select>
 
         <button type="button" onClick={clearFilters}>
@@ -297,7 +367,9 @@ const AuditTrail = () => {
 
         {filteredRecords.length === 0 ? (
           <div className="finance-audit-empty">
-            No audit records match your filters.
+            {records.length === 0
+              ? "No audit records have been recorded yet. Entries will appear here when connected company workflows generate them."
+              : "No audit records match your filters."}
           </div>
         ) : (
           <div className="finance-audit-table-wrap">
@@ -323,28 +395,33 @@ const AuditTrail = () => {
 
                     <td>
                       <strong>{formatDate(record.date)}</strong>
-                      <small>{record.time}</small>
+                      <small>{record.time || "—"}</small>
                     </td>
 
-                    <td>{record.employee}</td>
-                    <td>{record.department}</td>
+                    <td>{record.employee || "—"}</td>
 
                     <td>
-                      <strong>{record.action}</strong>
-                      <small>{record.details}</small>
+                      {DEPARTMENTS.includes(record.department)
+                        ? record.department
+                        : record.department || "—"}
                     </td>
 
-                    <td>{record.record}</td>
+                    <td>
+                      <strong>{record.action || "—"}</strong>
+                      <small>{record.details || "—"}</small>
+                    </td>
+
+                    <td>{record.record || "—"}</td>
 
                     <td>
                       <span
                         className={`finance-audit-status ${String(
-                          record.status || "",
+                          record.status || "unknown",
                         )
                           .toLowerCase()
                           .replace(/\s+/g, "-")}`}
                       >
-                        {record.status}
+                        {record.status || "Unspecified"}
                       </span>
                     </td>
                   </tr>
@@ -361,9 +438,9 @@ const AuditTrail = () => {
           <div>
             <strong>Preserve financial history</strong>
             <p>
-              Paid, approved and historical financial records must not be
-              permanently erased. Corrections should retain the original record
-              and change history.
+              Approved, paid and historical financial records should retain
+              their original history. Corrections should preserve the original
+              entry and record the changes made.
             </p>
           </div>
         </div>
@@ -373,8 +450,8 @@ const AuditTrail = () => {
           <div>
             <strong>Restrict deletion authority</strong>
             <p>
-              Deletion requests must follow the required Department Head,
-              Director and CEO approval process. Unauthorised attempts must be
+              Deletion requests should follow the required Department Head,
+              Director and CEO approval process. Unauthorised attempts should be
               blocked.
             </p>
           </div>
@@ -386,8 +463,8 @@ const AuditTrail = () => {
             <strong>Escalate security incidents</strong>
             <p>
               Serious access violations and attempted unauthorised deletions
-              must be escalated to the Director and CEO, with IT retaining the
-              investigation trail.
+              should be escalated to the Director and CEO, with IT retaining the
+              investigation history.
             </p>
           </div>
         </div>
@@ -397,8 +474,8 @@ const AuditTrail = () => {
           <div>
             <strong>Maintain accountability</strong>
             <p>
-              Every sensitive action should eventually record the employee,
-              date, time, affected record and approval reference.
+              Sensitive actions should record the responsible employee, date,
+              time, affected record and approval reference.
             </p>
           </div>
         </div>
@@ -407,10 +484,10 @@ const AuditTrail = () => {
       <div className="finance-audit-footer">
         <strong>Backend security requirement</strong>
         <p>
-          Browser storage is editable and is not a secure audit log. The
-          completed system must enforce access permissions on the server,
-          protect audit records against alteration and retain reliable
-          timestamps and employee identities.
+          Browser storage can be edited and is not a secure audit log. The
+          completed system must enforce permissions on the server, protect audit
+          records against alteration, and retain reliable timestamps and
+          employee identities.
         </p>
       </div>
     </div>

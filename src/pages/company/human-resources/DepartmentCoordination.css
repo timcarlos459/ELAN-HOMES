@@ -1,6 +1,13 @@
 .hrc-coordination {
   width: 100%;
+  min-width: 0;
   color: #292720;
+}
+
+.hrc-coordination *,
+.hrc-coordination *::before,
+.hrc-coordination *::after {
+  box-sizing: border-box;
 }
 
 .hrc-header {
@@ -37,8 +44,11 @@
 .hrc-view-btn {
   border: none;
   cursor: pointer;
+  font: inherit;
   font-weight: 700;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .hrc-primary-btn {
@@ -61,6 +71,13 @@
 
 .hrc-secondary-btn:hover {
   background: #e2ddd2;
+}
+
+.hrc-primary-btn:disabled,
+.hrc-secondary-btn:disabled,
+.hrc-view-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .hrc-notice {
@@ -91,6 +108,27 @@
   line-height: 1.5;
 }
 
+.hrc-feedback {
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hrc-feedback.success {
+  background: #edf5ed;
+  border: 1px solid #c9dfca;
+  color: #28633a;
+}
+
+.hrc-feedback.error {
+  background: #fbefed;
+  border: 1px solid #e9c9c4;
+  color: #963f35;
+}
+
 .hrc-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -99,6 +137,7 @@
 }
 
 .hrc-stat {
+  min-width: 0;
   background: #fff;
   border: 1px solid #eae6dd;
   padding: 19px;
@@ -114,6 +153,7 @@
 
 .hrc-stat strong {
   font-size: 25px;
+  overflow-wrap: anywhere;
 }
 
 .hrc-toolbar {
@@ -129,7 +169,7 @@
 .hrc-form-grid select,
 .hrc-form-grid textarea {
   width: 100%;
-  box-sizing: border-box;
+  min-width: 0;
   padding: 11px 12px;
   border: 1px solid #dedbd3;
   border-radius: 5px;
@@ -148,8 +188,17 @@
   border-color: #b99a62;
 }
 
+.hrc-coordination button:focus-visible,
+.hrc-coordination input:focus-visible,
+.hrc-coordination select:focus-visible,
+.hrc-coordination textarea:focus-visible {
+  outline: 2px solid #b99a62;
+  outline-offset: 3px;
+}
+
 .hrc-table-wrap {
   width: 100%;
+  min-width: 0;
   overflow-x: auto;
   background: #fff;
   border: 1px solid #eae6dd;
@@ -179,6 +228,7 @@
   font-size: 12px;
   color: #514e47;
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .hrc-table td strong,
@@ -202,6 +252,7 @@
   border-radius: 20px;
   font-size: 10px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .hrc-outgoing {
@@ -212,6 +263,43 @@
 .hrc-incoming {
   background: #e8f3e9;
   color: #347344;
+}
+
+.hrc-record-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #eeeae2;
+  color: #625c50;
+}
+
+.hrc-record-status.pending,
+.hrc-record-status.awaiting-review,
+.hrc-record-status.awaiting-approval {
+  background: #fbf1dc;
+  color: #8a672b;
+}
+
+.hrc-record-status.approved,
+.hrc-record-status.completed,
+.hrc-record-status.resolved {
+  background: #e8f3e9;
+  color: #347344;
+}
+
+.hrc-record-status.rejected,
+.hrc-record-status.declined,
+.hrc-record-status.cancelled {
+  background: #f8e9e7;
+  color: #963f35;
+}
+
+.hrc-record-status.in-progress,
+.hrc-record-status.under-review {
+  background: #e8f0fa;
+  color: #3c6593;
 }
 
 .hrc-view-btn {
@@ -248,10 +336,10 @@
   max-width: 760px;
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: #fff;
   border-radius: 9px;
   padding: 25px;
-  box-sizing: border-box;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
 }
 
@@ -280,6 +368,7 @@
 }
 
 .hrc-close {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: #777;
@@ -297,6 +386,7 @@
 .hrc-form-grid label {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 7px;
   color: #514e47;
   font-size: 12px;
@@ -305,6 +395,7 @@
 
 .hrc-form-grid textarea {
   resize: vertical;
+  min-height: 110px;
 }
 
 .hrc-form-grid label small {
@@ -333,6 +424,7 @@
 }
 
 .hrc-detail-grid > div {
+  min-width: 0;
   padding: 13px;
   background: #f8f7f3;
   border-radius: 5px;
@@ -356,6 +448,7 @@
   color: #514e47;
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .hrc-shared-data,
@@ -372,12 +465,15 @@
 }
 
 .hrc-shared-data pre {
+  max-width: 100%;
   padding: 14px;
   background: #f8f7f3;
   border-radius: 5px;
-  overflow-x: auto;
+  overflow: auto;
   font-size: 12px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .hrc-history > div {
@@ -401,6 +497,8 @@
 .hrc-history p {
   color: #89847a;
   font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {
@@ -439,6 +537,7 @@
 
   .hrc-modal {
     padding: 18px;
+    max-height: 94vh;
   }
 
   .hrc-actions {
@@ -447,5 +546,16 @@
 
   .hrc-actions button {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hrc-coordination *,
+  .hrc-coordination *::before,
+  .hrc-coordination *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

@@ -10,6 +10,7 @@ const readCurators = () => {
   try {
     const saved = localStorage.getItem(CURATORS_KEY);
     const records = saved ? JSON.parse(saved) : [];
+
     return Array.isArray(records) ? records : [];
   } catch {
     return [];
@@ -28,10 +29,30 @@ const getListingStatus = (listing) =>
       listing.reviewStatus ||
       listing.approvalStatus ||
       "Pending",
-  ).toLowerCase();
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
 
 const getListingCuratorId = (listing) =>
-  listing.curatorId || listing.ownerId || "";
+  String(listing.curatorId || listing.ownerId || "");
+
+const isApproved = (listing) =>
+  ["approved", "published", "active"].includes(getListingStatus(listing));
+
+const isRejected = (listing) =>
+  ["rejected", "declined"].includes(getListingStatus(listing));
+
+const isPending = (listing) =>
+  [
+    "pending",
+    "submitted",
+    "under review",
+    "pending review",
+    "awaiting review",
+    "awaiting approval",
+  ].includes(getListingStatus(listing));
 
 const formatDate = (value) => {
   if (!value) return "Not recorded";
@@ -47,49 +68,125 @@ const formatDate = (value) => {
       });
 };
 
+const getLatestActivity = (listings, fallback) => {
+  const dates = listings
+    .map(
+      (listing) =>
+        listing.updatedAt || listing.submittedAt || listing.createdAt,
+    )
+    .filter((value) => {
+      if (!value) return false;
+
+      return !Number.isNaN(new Date(value).getTime());
+    })
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+
+  return dates[0] || fallback || null;
+};
+
 const readListings = () =>
   new Promise((resolve) => {
-    if (!window.indexedDB) {
+    if (typeof window === "undefined" || !window.indexedDB) {
       resolve([]);
       return;
     }
 
-    const request = window.indexedDB.open(DATABASE_NAME);
+    let settled = false;
 
-    request.onerror = () => resolve([]);
-    request.onupgradeneeded = () => resolve([]);
-
-    request.onsuccess = () => {
-      const database = request.result;
-
-      if (!database.objectStoreNames.contains(LISTINGS_STORE)) {
-        database.close();
-        resolve([]);
-        return;
-      }
-
-      try {
-        const transaction = database.transaction(LISTINGS_STORE, "readonly");
-        const store = transaction.objectStore(LISTINGS_STORE);
-        const recordRequest = store.get(LISTINGS_RECORD_KEY);
-
-        recordRequest.onsuccess = () => {
-          const result = recordRequest.result;
-          const records = Array.isArray(result?.records) ? result.records : [];
-
-          database.close();
-          resolve(records);
-        };
-
-        recordRequest.onerror = () => {
-          database.close();
-          resolve([]);
-        };
-      } catch {
-        database.close();
-        resolve([]);
-      }
+    const finish = (records = []) => {
+      if (settled) return;
+      settled = true;
+      resolve(Array.isArray(records) ? records : []);
     };
+
+    const openExistingDatabase = () => {
+      const request = window.indexedDB.open(DATABASE_NAME);
+
+      request.onerror = () => finish([]);
+
+      request.onblocked = () => finish([]);
+
+      request.onupgradeneeded = () => {
+        const database = request.result;
+
+        // Do not leave behind an empty database if it did not exist.
+        database.close();
+
+        const deleteRequest = window.indexedDB.deleteDatabase(DATABASE_NAME);
+
+        deleteRequest.onsuccess = () => finish([]);
+        deleteRequest.onerror = () => finish([]);
+        deleteRequest.onblocked = () => finish([]);
+      };
+
+      request.onsuccess = () => {
+        if (settled) {
+          request.result.close();
+          return;
+        }
+
+        const database = request.result;
+
+        if (!database.objectStoreNames.contains(LISTINGS_STORE)) {
+          database.close();
+          finish([]);
+          return;
+        }
+
+        database.onversionchange = () => {
+          database.close();
+        };
+
+        try {
+          const transaction = database.transaction(LISTINGS_STORE, "readonly");
+
+          const store = transaction.objectStore(LISTINGS_STORE);
+          const recordRequest = store.get(LISTINGS_RECORD_KEY);
+
+          recordRequest.onsuccess = () => {
+            const result = recordRequest.result;
+
+            finish(Array.isArray(result?.records) ? result.records : []);
+          };
+
+          recordRequest.onerror = () => finish([]);
+
+          transaction.onabort = () => finish([]);
+          transaction.onerror = () => finish([]);
+
+          transaction.oncomplete = () => {
+            database.close();
+          };
+        } catch {
+          database.close();
+          finish([]);
+        }
+      };
+    };
+
+    // Check whether the database already exists before opening it.
+    if (typeof window.indexedDB.databases === "function") {
+      window.indexedDB
+        .databases()
+        .then((databases) => {
+          const exists = databases.some(
+            (database) => database.name === DATABASE_NAME,
+          );
+
+          if (!exists) {
+            finish([]);
+            return;
+          }
+
+          openExistingDatabase();
+        })
+        .catch(() => finish([]));
+
+      return;
+    }
+
+    // Fallback for browsers without indexedDB.databases().
+    openExistingDatabase();
   });
 
 function CuratorPerformance() {
@@ -103,7 +200,9 @@ function CuratorPerformance() {
     let mounted = true;
 
     const refreshCurators = () => {
-      if (mounted) setCurators(readCurators());
+      if (mounted) {
+        setCurators(readCurators());
+      }
     };
 
     const refreshListings = async () => {
@@ -123,6 +222,7 @@ function CuratorPerformance() {
 
     return () => {
       mounted = false;
+
       window.removeEventListener("storage", refreshCurators);
       window.removeEventListener("elanCuratorsUpdated", refreshCurators);
       window.removeEventListener("elanCuratorListingsUpdated", refreshListings);
@@ -131,27 +231,21 @@ function CuratorPerformance() {
 
   const curatorMetrics = useMemo(() => {
     return curators.map((curator) => {
+      const curatorId = String(curator.curatorId || "");
+
       const curatorListings = listings.filter(
-        (listing) => getListingCuratorId(listing) === curator.curatorId,
+        (listing) =>
+          getListingCuratorId(listing) === curatorId && curatorId !== "",
       );
 
-      const approved = curatorListings.filter((listing) =>
-        ["approved", "published", "active"].includes(getListingStatus(listing)),
-      ).length;
-
-      const rejected = curatorListings.filter((listing) =>
-        ["rejected", "declined"].includes(getListingStatus(listing)),
-      ).length;
-
-      const pending = curatorListings.filter((listing) =>
-        ["pending", "submitted", "under review", "pending review"].includes(
-          getListingStatus(listing),
-        ),
-      ).length;
+      const approved = curatorListings.filter(isApproved).length;
+      const rejected = curatorListings.filter(isRejected).length;
+      const pending = curatorListings.filter(isPending).length;
 
       const decisions = approved + rejected;
+
       const approvalRate =
-        decisions > 0 ? Math.round((approved / decisions) * 100) : 0;
+        decisions > 0 ? Math.round((approved / decisions) * 100) : null;
 
       return {
         ...curator,
@@ -161,51 +255,48 @@ function CuratorPerformance() {
         rejected,
         pending,
         approvalRate,
-        lastActivity:
-          curatorListings
-            .map(
-              (listing) =>
-                listing.updatedAt || listing.submittedAt || listing.createdAt,
-            )
-            .filter(Boolean)
-            .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ||
-          curator.registeredAt,
+        lastActivity: getLatestActivity(curatorListings, curator.registeredAt),
       };
     });
   }, [curators, listings]);
 
-  const filteredMetrics = curatorMetrics.filter((curator) => {
+  const filteredMetrics = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    const matchesSearch =
-      !query ||
-      [curator.name, curator.email, curator.curatorId].some((value) =>
-        String(value || "")
-          .toLowerCase()
-          .includes(query),
-      );
+    return curatorMetrics.filter((curator) => {
+      const matchesSearch =
+        !query ||
+        [curator.name, curator.email, curator.curatorId].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(query),
+        );
 
-    const matchesCurator =
-      selectedCuratorId === "all" || curator.curatorId === selectedCuratorId;
+      const matchesCurator =
+        selectedCuratorId === "all" ||
+        String(curator.curatorId || "") === selectedCuratorId;
 
-    return matchesSearch && matchesCurator;
-  });
+      return matchesSearch && matchesCurator;
+    });
+  }, [curatorMetrics, search, selectedCuratorId]);
 
-  const totals = useMemo(
-    () => ({
+  const totals = useMemo(() => {
+    const approved = listings.filter(isApproved).length;
+    const rejected = listings.filter(isRejected).length;
+    const pending = listings.filter(isPending).length;
+
+    return {
       curators: curators.length,
       listings: listings.length,
-      approved: listings.filter((listing) =>
-        ["approved", "published", "active"].includes(getListingStatus(listing)),
-      ).length,
-      pending: listings.filter((listing) =>
-        ["pending", "submitted", "under review", "pending review"].includes(
-          getListingStatus(listing),
-        ),
-      ).length,
-    }),
-    [curators, listings],
-  );
+      approved,
+      rejected,
+      pending,
+      unclassified: Math.max(
+        listings.length - approved - rejected - pending,
+        0,
+      ),
+    };
+  }, [curators, listings]);
 
   return (
     <div className="cp-workspace">
@@ -224,9 +315,9 @@ function CuratorPerformance() {
         <strong>Performance information</strong>
         <p>
           These indicators are based on available curator registry and listing
-          submission records. They do not measure revenue, customer satisfaction
-          or completed transactions unless those records are connected
-          separately.
+          submission records. Approval rates are calculated from decided
+          listings only. They do not measure revenue, customer satisfaction or
+          completed transactions.
         </p>
       </div>
 
@@ -258,6 +349,7 @@ function CuratorPerformance() {
             <span>CURATOR ACTIVITY</span>
             <h2>Performance Register</h2>
           </div>
+
           <small>{filteredMetrics.length} curators</small>
         </div>
 
@@ -276,10 +368,19 @@ function CuratorPerformance() {
             aria-label="Filter by curator"
           >
             <option value="all">All Curators</option>
+
             {curators
-              .filter((curator) => curator.curatorId)
+              .filter(
+                (curator) =>
+                  curator.curatorId !== undefined &&
+                  curator.curatorId !== null &&
+                  String(curator.curatorId).trim() !== "",
+              )
               .map((curator) => (
-                <option key={curator.curatorId} value={curator.curatorId}>
+                <option
+                  key={curator.curatorId}
+                  value={String(curator.curatorId)}
+                >
                   {getCuratorName(curator)}
                 </option>
               ))}
@@ -332,11 +433,16 @@ function CuratorPerformance() {
                         <div>
                           <span
                             style={{
-                              width: `${curator.approvalRate}%`,
+                              width: `${curator.approvalRate ?? 0}%`,
                             }}
                           />
                         </div>
-                        <small>{curator.approvalRate}%</small>
+
+                        <small>
+                          {curator.approvalRate === null
+                            ? "N/A"
+                            : `${curator.approvalRate}%`}
+                        </small>
                       </div>
                     </td>
 
@@ -364,15 +470,18 @@ function CuratorPerformance() {
           </article>
 
           <article>
+            <span>Rejected</span>
+            <strong>{totals.rejected}</strong>
+          </article>
+
+          <article>
             <span>Pending Review</span>
             <strong>{totals.pending}</strong>
           </article>
 
           <article>
             <span>Other / Unclassified</span>
-            <strong>
-              {Math.max(totals.listings - totals.approved - totals.pending, 0)}
-            </strong>
+            <strong>{totals.unclassified}</strong>
           </article>
         </div>
       </section>

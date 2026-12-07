@@ -331,15 +331,20 @@ function CustomersReservations() {
   );
 
   // OVERVIEW FOLLOW-UP COUNT
-  const pendingFollowUps = enquiries.filter((record) => {
-    const status = String(
-      record?.viewingDetails?.status || record?.status || "",
-    ).toLowerCase();
+  // Count actual outstanding follow-up tasks, not unfinished enquiries.
+  const pendingFollowUps = enquiries.reduce((total, record) => {
+    const followUps = Array.isArray(record.followUps) ? record.followUps : [];
 
-    return !["confirmed", "declined", "cancelled", "completed"].includes(
-      status,
-    );
-  });
+    const pendingCount = followUps.filter((followUp) => {
+      const status = String(followUp?.status || "pending")
+        .trim()
+        .toLowerCase();
+
+      return !["completed", "done", "cancelled", "closed"].includes(status);
+    }).length;
+
+    return total + pendingCount;
+  }, 0);
 
   // DEPARTMENT WORKSPACE CONTENT
   const renderSection = () => {
@@ -390,7 +395,7 @@ function CustomersReservations() {
             totalCustomers={customers.length}
             totalViewings={viewingRequests.length}
             totalReservations={stayReservations.length}
-            totalFollowUps={pendingFollowUps.length}
+            totalFollowUps={pendingFollowUps}
           />
         );
     }

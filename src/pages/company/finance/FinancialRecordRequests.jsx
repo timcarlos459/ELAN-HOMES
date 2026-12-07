@@ -1,31 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./FinancialRecordRequests.css";
 
-const initialRequests = [
-  {
-    id: "FR-001",
-    recordType: "Expense",
-    recordReference: "EXP-2026-014",
-    department: "Marketing",
-    action: "Correction",
-    reason: "The recorded amount does not match the supporting receipt.",
-    requestedBy: "Marketing Department Head",
-    submittedAt: "2026-11-27",
-    status: "Pending Department Head Review",
-    comments: [],
-  },
-  {
-    id: "FR-002",
-    recordType: "Payment",
-    recordReference: "PAY-2026-008",
-    department: "Property & Accommodation",
-    action: "Archive",
-    reason: "This is a duplicate demonstration entry.",
-    requestedBy: "Property Department Head",
-    submittedAt: "2026-11-28",
-    status: "Pending Department Head Review",
-    comments: [],
-  },
+const STORAGE_KEY = "elanFinancialRecordRequests";
+const UPDATE_EVENT = "elanFinancialRecordRequestsUpdated";
+
+const DEPARTMENTS = [
+  "Property & Accommodation",
+  "Curator Relations",
+  "Finance & Accounts",
+  "Customers & Reservations",
+  "Customer Service",
+  "Marketing",
+  "Technology & IT",
+  "Human Resources",
+  "Legal & Compliance",
 ];
 
 const REVIEW_STAGES = [
@@ -37,14 +25,22 @@ const REVIEW_STAGES = [
   "Rejected",
 ];
 
-const reviewers = [
+const REVIEWERS = [
   "Department Head",
   "Company Director",
   "CEO",
   "Finance & Accounts",
 ];
 
-const getStatusClass = (status) => {
+const INITIAL_FORM = {
+  recordType: "Expense",
+  recordReference: "",
+  department: DEPARTMENTS[0],
+  action: "Correction",
+  reason: "",
+};
+
+const getStatusClass = (status = "") => {
   if (status === "Completed") return "completed";
   if (status === "Rejected") return "rejected";
   if (status.includes("Approved")) return "approved";
@@ -52,41 +48,114 @@ const getStatusClass = (status) => {
   return "neutral";
 };
 
-function FinancialRecordRequests() {
-  const [requests, setRequests] = useState(() => {
-    try {
-      const saved = localStorage.getItem("elanFinancialRecordRequests");
-      if (!saved) return initialRequests;
+const validateRequests = (records) => {
+  if (!Array.isArray(records)) {
+    throw new Error("Financial record requests must be an array.");
+  }
 
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? parsed : initialRequests;
-    } catch (error) {
-      console.error("Could not load financial record requests:", error);
-      return initialRequests;
+  const ids = new Set();
+
+  return records.filter((request) => {
+    if (
+      !request ||
+      typeof request.id !== "string" ||
+      !request.id.trim() ||
+      ids.has(request.id) ||
+      typeof request.recordReference !== "string" ||
+      typeof request.reason !== "string" ||
+      !DEPARTMENTS.includes(request.department) ||
+      !REVIEW_STAGES.includes(request.status) ||
+      !Array.isArray(request.comments)
+    ) {
+      throw new Error("One or more financial record requests are invalid.");
     }
-  });
 
+    ids.add(request.id);
+
+    return true;
+  });
+};
+
+const loadRequestState = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    return {
+      requests: saved ? validateRequests(JSON.parse(saved)) : [],
+      storageError: false,
+    };
+  } catch (error) {
+    console.error("Could not load financial record requests:", error);
+
+    return {
+      requests: [],
+      storageError: true,
+    };
+  }
+};
+const createRequestId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return `FR-${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `FR-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+};
+
+function FinancialRecordRequests() {
+  const [storedState, setStoredState] = useState(loadRequestState);
   const [reviewer, setReviewer] = useState("Department Head");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
-  const [selectedId, setSelectedId] = useState("FR-001");
+  const [selectedId, setSelectedId] = useState("");
   const [notice, setNotice] = useState("");
+  const [form, setForm] = useState(INITIAL_FORM);
 
-  const [form, setForm] = useState({
-    recordType: "Expense",
-    recordReference: "",
-    department: "Property & Accommodation",
-    action: "Correction",
-    reason: "",
-  });
+  const { requests, storageError } = storedState;
+
+  useEffect(() => {
+    const refreshRequests = () => {
+      setStoredState(loadRequestState());
+    };
+
+    window.addEventListener(UPDATE_EVENT, refreshRequests);
+    window.addEventListener("storage", refreshRequests);
+
+    return () => {
+      window.removeEventListener(UPDATE_EVENT, refreshRequests);
+      window.removeEventListener("storage", refreshRequests);
+    };
+  }, []);
 
   const saveRequests = (updated) => {
-    setRequests(updated);
-    localStorage.setItem(
-      "elanFinancialRecordRequests",
-      JSON.stringify(updated),
-    );
+    try {
+      const validated = validateRequests(updated);
+
+      // Save first. Update the interface only after storage succeeds.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(validated));
+
+      setStoredState({
+        requests: validated,
+        storageError: false,
+      });
+
+      window.dispatchEvent(new Event(UPDATE_EVENT));
+
+      return true;
+    } catch (error) {
+      console.error("Unable to save financial record requests:", error);
+
+      setStoredState((previous) => ({
+        ...previous,
+        storageError: true,
+      }));
+
+      setNotice(
+        "Unable to save the request. Check browser storage and try again.",
+      );
+
+      return false;
+    }
   };
 
   const filteredRequests = useMemo(() => {
@@ -111,142 +180,11 @@ function FinancialRecordRequests() {
 
   const selectedRequest = useMemo(
     () =>
-      requests.find((request) => request.id === selectedId) ||
+      filteredRequests.find((request) => request.id === selectedId) ||
       filteredRequests[0] ||
       null,
-    [requests, selectedId, filteredRequests],
+    [filteredRequests, selectedId],
   );
-
-  const updateRequest = (id, updates, comment) => {
-    const updated = requests.map((request) =>
-      request.id === id
-        ? {
-            ...request,
-            ...updates,
-            comments: comment
-              ? [
-                  ...(request.comments || []),
-                  {
-                    by: reviewer,
-                    text: comment,
-                    date: new Date().toLocaleString(),
-                  },
-                ]
-              : request.comments || [],
-          }
-        : request,
-    );
-
-    saveRequests(updated);
-  };
-
-  const submitRequest = (event) => {
-    event.preventDefault();
-
-    if (!form.recordReference.trim() || !form.reason.trim()) {
-      setNotice("Enter the record reference and reason.");
-      return;
-    }
-
-    const newRequest = {
-      ...form,
-      id: `FR-${Date.now().toString().slice(-6)}`,
-      recordReference: form.recordReference.trim(),
-      reason: form.reason.trim(),
-      requestedBy: `${form.department} Department`,
-      submittedAt: new Date().toISOString().slice(0, 10),
-      status: "Pending Department Head Review",
-      comments: [],
-    };
-
-    saveRequests([newRequest, ...requests]);
-    setSelectedId(newRequest.id);
-    setShowForm(false);
-    setForm({
-      recordType: "Expense",
-      recordReference: "",
-      department: "Property & Accommodation",
-      action: "Correction",
-      reason: "",
-    });
-    setNotice("Request submitted for Department Head review.");
-  };
-
-  const reviewRequest = (decision) => {
-    if (!selectedRequest) return;
-
-    const comment = window.prompt(
-      "Enter a review comment. This will be saved with the request:",
-    );
-
-    if (comment === null || !comment.trim()) {
-      setNotice("A review comment is required.");
-      return;
-    }
-
-    const status = selectedRequest.status;
-
-    if (decision === "Reject") {
-      updateRequest(
-        selectedRequest.id,
-        { status: "Rejected" },
-        `Rejected: ${comment.trim()}`,
-      );
-      setNotice("Request rejected. The original record remains unchanged.");
-      return;
-    }
-
-    if (
-      reviewer === "Department Head" &&
-      status === "Pending Department Head Review"
-    ) {
-      updateRequest(
-        selectedRequest.id,
-        { status: "Pending Director Review" },
-        `Department Head forwarded: ${comment.trim()}`,
-      );
-      setNotice("Forwarded to Company Director.");
-      return;
-    }
-
-    if (
-      reviewer === "Company Director" &&
-      status === "Pending Director Review"
-    ) {
-      updateRequest(
-        selectedRequest.id,
-        { status: "Pending CEO Approval" },
-        `Director forwarded: ${comment.trim()}`,
-      );
-      setNotice("Forwarded to CEO for final approval.");
-      return;
-    }
-
-    if (reviewer === "CEO" && status === "Pending CEO Approval") {
-      updateRequest(
-        selectedRequest.id,
-        { status: "Approved - Awaiting Finance Action" },
-        `CEO approved: ${comment.trim()}`,
-      );
-      setNotice("Approved by CEO. Finance can now action the request.");
-      return;
-    }
-
-    if (
-      reviewer === "Finance & Accounts" &&
-      status === "Approved - Awaiting Finance Action"
-    ) {
-      updateRequest(
-        selectedRequest.id,
-        { status: "Completed" },
-        `Finance action completed: ${comment.trim()}`,
-      );
-      setNotice("Request marked as completed.");
-      return;
-    }
-
-    setNotice("This request is not awaiting action from the selected role.");
-  };
 
   const pendingCount = requests.filter((request) =>
     request.status.includes("Pending"),
@@ -259,6 +197,162 @@ function FinancialRecordRequests() {
   const rejectedCount = requests.filter(
     (request) => request.status === "Rejected",
   ).length;
+
+  const submitRequest = (event) => {
+    event.preventDefault();
+
+    if (storageError) {
+      setNotice("Resolve the storage problem before submitting a request.");
+      return;
+    }
+
+    if (!form.recordReference.trim() || !form.reason.trim()) {
+      setNotice("Enter the record reference and reason.");
+      return;
+    }
+
+    const newRequest = {
+      ...form,
+      id: createRequestId(),
+      recordReference: form.recordReference.trim(),
+      reason: form.reason.trim(),
+      requestedBy: `${form.department} — submitter identity not verified`,
+      submittedAt: new Date().toISOString(),
+      status: "Pending Department Head Review",
+      comments: [],
+    };
+
+    const saved = saveRequests([newRequest, ...requests]);
+
+    if (!saved) return;
+
+    setSelectedId(newRequest.id);
+    setShowForm(false);
+    setForm(INITIAL_FORM);
+    setNotice("Request submitted for Department Head review.");
+  };
+
+  const updateRequest = (id, updates, comment) => {
+    const updated = requests.map((request) =>
+      request.id === id
+        ? {
+            ...request,
+            ...updates,
+            comments: [
+              ...(request.comments || []),
+              {
+                by: reviewer,
+                text: comment,
+                date: new Date().toISOString(),
+              },
+            ],
+          }
+        : request,
+    );
+
+    return saveRequests(updated);
+  };
+
+  const reviewRequest = (decision) => {
+    if (!selectedRequest || storageError) return;
+
+    const status = selectedRequest.status;
+
+    const comment = window.prompt(
+      "Enter a review comment. This will be saved with the request:",
+    );
+
+    if (comment === null || !comment.trim()) {
+      setNotice("A review comment is required.");
+      return;
+    }
+
+    const cleanComment = comment.trim();
+
+    if (decision === "Reject") {
+      if (
+        !["Department Head", "Company Director", "CEO"].includes(reviewer) ||
+        !status.includes("Pending")
+      ) {
+        setNotice("This role cannot reject the request at this stage.");
+        return;
+      }
+
+      if (
+        updateRequest(
+          selectedRequest.id,
+          { status: "Rejected" },
+          `Rejected: ${cleanComment}`,
+        )
+      ) {
+        setNotice(
+          "Request rejected. The original financial record remains unchanged.",
+        );
+      }
+
+      return;
+    }
+
+    let nextStatus = "";
+    let historyComment = "";
+
+    if (
+      reviewer === "Department Head" &&
+      status === "Pending Department Head Review"
+    ) {
+      nextStatus = "Pending Director Review";
+      historyComment = `Department Head forwarded: ${cleanComment}`;
+    } else if (
+      reviewer === "Company Director" &&
+      status === "Pending Director Review"
+    ) {
+      nextStatus = "Pending CEO Approval";
+      historyComment = `Director forwarded: ${cleanComment}`;
+    } else if (reviewer === "CEO" && status === "Pending CEO Approval") {
+      nextStatus = "Approved - Awaiting Finance Action";
+      historyComment = `CEO approved: ${cleanComment}`;
+    } else if (
+      reviewer === "Finance & Accounts" &&
+      status === "Approved - Awaiting Finance Action"
+    ) {
+      nextStatus = "Completed";
+      historyComment = `Finance action recorded: ${cleanComment}`;
+    }
+
+    if (!nextStatus) {
+      setNotice("This request is not awaiting action from the selected role.");
+      return;
+    }
+
+    if (
+      updateRequest(selectedRequest.id, { status: nextStatus }, historyComment)
+    ) {
+      const messages = {
+        "Pending Director Review": "Forwarded to Company Director.",
+        "Pending CEO Approval": "Forwarded to CEO for final approval.",
+        "Approved - Awaiting Finance Action":
+          "Approved by CEO. Finance can now review the requested action.",
+        Completed:
+          "Finance action marked as completed in this demonstration register.",
+      };
+
+      setNotice(messages[nextStatus]);
+    }
+  };
+
+  const canForward =
+    (reviewer === "Department Head" &&
+      selectedRequest?.status === "Pending Department Head Review") ||
+    (reviewer === "Company Director" &&
+      selectedRequest?.status === "Pending Director Review") ||
+    (reviewer === "CEO" &&
+      selectedRequest?.status === "Pending CEO Approval") ||
+    (reviewer === "Finance & Accounts" &&
+      selectedRequest?.status === "Approved - Awaiting Finance Action");
+
+  const canReject =
+    ["Department Head", "Company Director", "CEO"].includes(reviewer) &&
+    selectedRequest?.status?.includes("Pending");
 
   return (
     <section className="financial-record-requests">
@@ -273,22 +367,41 @@ function FinancialRecordRequests() {
         </div>
 
         <button
+          type="button"
           className="record-request-primary"
-          onClick={() => setShowForm(!showForm)}
+          onClick={() => {
+            setShowForm((previous) => !previous);
+            setNotice("");
+          }}
+          disabled={storageError}
         >
           {showForm ? "Close Form" : "+ New Request"}
         </button>
       </div>
 
       <div className="record-request-demo-notice">
-        DEMONSTRATION MODE — Requests are stored in this browser only. No
-        financial record is actually changed or deleted by this module.
+        DEMONSTRATION MODE — Requests are stored in this browser only. Approval
+        stages are simulated. No financial record is actually changed, archived
+        or deleted by this module.
       </div>
+
+      {storageError && (
+        <div
+          className="record-request-notice record-request-error"
+          role="alert"
+        >
+          Financial record requests could not be read or saved. Check browser
+          storage before continuing. Existing records have not been
+          intentionally overwritten.
+        </div>
+      )}
 
       {notice && (
         <div className="record-request-notice" role="status">
           {notice}
-          <button onClick={() => setNotice("")}>Dismiss</button>
+          <button type="button" onClick={() => setNotice("")}>
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -297,14 +410,17 @@ function FinancialRecordRequests() {
           <span>Total Requests</span>
           <strong>{requests.length}</strong>
         </article>
+
         <article>
           <span>Awaiting Review</span>
           <strong>{pendingCount}</strong>
         </article>
+
         <article>
           <span>Completed</span>
           <strong>{completedCount}</strong>
         </article>
+
         <article>
           <span>Rejected</span>
           <strong>{rejectedCount}</strong>
@@ -343,6 +459,7 @@ function FinancialRecordRequests() {
                 }
                 placeholder="e.g. EXP-2026-014"
                 required
+                maxLength={100}
               />
             </label>
 
@@ -354,14 +471,9 @@ function FinancialRecordRequests() {
                   setForm({ ...form, department: event.target.value })
                 }
               >
-                <option>Property & Accommodation</option>
-                <option>Curator Relations</option>
-                <option>Finance & Accounts</option>
-                <option>Customer Service</option>
-                <option>Marketing</option>
-                <option>Technology & IT</option>
-                <option>Human Resources</option>
-                <option>Legal & Compliance</option>
+                {DEPARTMENTS.map((department) => (
+                  <option key={department}>{department}</option>
+                ))}
               </select>
             </label>
 
@@ -387,13 +499,18 @@ function FinancialRecordRequests() {
                   setForm({ ...form, reason: event.target.value })
                 }
                 placeholder="Explain why this record needs correction or review..."
-                rows="4"
+                rows={4}
                 required
+                maxLength={2000}
               />
             </label>
           </div>
 
-          <button className="record-request-primary" type="submit">
+          <button
+            className="record-request-primary"
+            type="submit"
+            disabled={storageError}
+          >
             Submit for Review
           </button>
         </form>
@@ -401,35 +518,43 @@ function FinancialRecordRequests() {
 
       <div className="record-request-reviewer">
         <label htmlFor="record-reviewer">Demonstration reviewer role</label>
+
         <select
           id="record-reviewer"
           value={reviewer}
           onChange={(event) => setReviewer(event.target.value)}
         >
-          {reviewers.map((role) => (
+          {REVIEWERS.map((role) => (
             <option key={role}>{role}</option>
           ))}
         </select>
+
         <small>
           This selector simulates the approval stages. It does not authenticate
-          or enforce employee permissions.
+          users or enforce employee permissions.
         </small>
       </div>
 
       <div className="record-request-toolbar">
         <input
+          type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search reference, department or reason..."
+          aria-label="Search financial record requests"
         />
 
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
+          aria-label="Filter requests by status"
         >
-          <option>All</option>
+          <option value="All">All statuses</option>
+
           {REVIEW_STAGES.map((status) => (
-            <option key={status}>{status}</option>
+            <option key={status} value={status}>
+              {status}
+            </option>
           ))}
         </select>
       </div>
@@ -439,10 +564,15 @@ function FinancialRecordRequests() {
           <h3>Request Register</h3>
 
           {filteredRequests.length === 0 ? (
-            <p className="record-request-empty">No matching requests found.</p>
+            <p className="record-request-empty">
+              {requests.length === 0
+                ? "No financial record requests have been submitted yet."
+                : "No matching requests found."}
+            </p>
           ) : (
             filteredRequests.map((request) => (
               <button
+                type="button"
                 key={request.id}
                 className={`record-request-item ${
                   selectedRequest?.id === request.id ? "active" : ""
@@ -453,11 +583,13 @@ function FinancialRecordRequests() {
                   <strong>{request.id}</strong>
                   <small>{request.recordReference}</small>
                 </span>
+
                 <span
                   className={`record-request-status ${getStatusClass(request.status)}`}
                 >
                   {request.status}
                 </span>
+
                 <small>{request.department}</small>
               </button>
             ))
@@ -472,6 +604,7 @@ function FinancialRecordRequests() {
                   <span>REQUEST REFERENCE</span>
                   <h3>{selectedRequest.id}</h3>
                 </div>
+
                 <span
                   className={`record-request-status ${getStatusClass(selectedRequest.status)}`}
                 >
@@ -484,25 +617,34 @@ function FinancialRecordRequests() {
                   <dt>Record reference</dt>
                   <dd>{selectedRequest.recordReference}</dd>
                 </div>
+
                 <div>
                   <dt>Record type</dt>
                   <dd>{selectedRequest.recordType}</dd>
                 </div>
+
                 <div>
                   <dt>Department</dt>
                   <dd>{selectedRequest.department}</dd>
                 </div>
+
                 <div>
                   <dt>Requested action</dt>
                   <dd>{selectedRequest.action}</dd>
                 </div>
+
                 <div>
                   <dt>Submitted by</dt>
                   <dd>{selectedRequest.requestedBy}</dd>
                 </div>
+
                 <div>
                   <dt>Submission date</dt>
-                  <dd>{selectedRequest.submittedAt}</dd>
+                  <dd>
+                    {selectedRequest.submittedAt
+                      ? new Date(selectedRequest.submittedAt).toLocaleString()
+                      : "Not recorded"}
+                  </dd>
                 </div>
               </dl>
 
@@ -513,12 +655,17 @@ function FinancialRecordRequests() {
 
               <div className="record-request-history">
                 <h4>Review History</h4>
+
                 {selectedRequest.comments?.length ? (
                   selectedRequest.comments.map((comment, index) => (
                     <article key={`${selectedRequest.id}-${index}`}>
                       <strong>{comment.by}</strong>
                       <p>{comment.text}</p>
-                      <small>{comment.date}</small>
+                      <small>
+                        {comment.date
+                          ? new Date(comment.date).toLocaleString()
+                          : "Date not recorded"}
+                      </small>
                     </article>
                   ))
                 ) : (
@@ -528,52 +675,34 @@ function FinancialRecordRequests() {
 
               <div className="record-request-actions">
                 <button
+                  type="button"
                   className="record-request-approve"
                   onClick={() => reviewRequest("Forward")}
-                  disabled={
-                    (reviewer === "Department Head" &&
-                      selectedRequest.status !==
-                        "Pending Department Head Review") ||
-                    (reviewer === "Company Director" &&
-                      selectedRequest.status !== "Pending Director Review") ||
-                    (reviewer === "CEO" &&
-                      selectedRequest.status !== "Pending CEO Approval") ||
-                    (reviewer === "Finance & Accounts" &&
-                      selectedRequest.status !==
-                        "Approved - Awaiting Finance Action") ||
-                    ![
-                      "Department Head",
-                      "Company Director",
-                      "CEO",
-                      "Finance & Accounts",
-                    ].includes(reviewer)
-                  }
+                  disabled={!canForward || storageError}
                 >
                   {reviewer === "CEO"
                     ? "Approve Request"
                     : reviewer === "Finance & Accounts"
-                      ? "Mark Finance Action Complete"
+                      ? "Record Finance Action"
                       : "Review & Forward"}
                 </button>
 
                 <button
+                  type="button"
                   className="record-request-reject"
                   onClick={() => reviewRequest("Reject")}
-                  disabled={
-                    !selectedRequest.status.includes("Pending") ||
-                    !["Department Head", "Company Director", "CEO"].includes(
-                      reviewer,
-                    )
-                  }
+                  disabled={!canReject || storageError}
                 >
                   Reject Request
                 </button>
               </div>
 
               <p className="record-request-protection-note">
-                Approval does not erase the original record. Corrections,
-                reversals and archival actions must preserve the original
-                information and an auditable history.
+                Approval does not erase or modify the original record.
+                Corrections, reversals and archival actions must preserve
+                original information and an auditable history. Marking this
+                request completed records a workflow step only; it does not
+                verify that an external financial change occurred.
               </p>
             </>
           ) : (

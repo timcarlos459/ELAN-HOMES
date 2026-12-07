@@ -1,14 +1,23 @@
-/* PROPERTY & ACCOMMODATION DEPARTMENT */
+/* =========================================
+   PROPERTY & ACCOMMODATION DEPARTMENT
+========================================= */
 
 .pa-dashboard {
   display: flex;
   min-height: 100vh;
+  width: 100%;
   background: #f6f4ef;
   color: #24231f;
   font-family: Arial, sans-serif;
 }
 
-/* SIDEBAR */
+.pa-dashboard * {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   SIDEBAR
+========================================= */
 
 .pa-sidebar {
   width: 245px;
@@ -62,11 +71,13 @@
   font-family: Georgia, serif;
   font-size: 16px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.4;
   flex-shrink: 0;
 }
 
-/* SCROLLABLE NAVIGATION */
+/* =========================================
+   SCROLLABLE NAVIGATION
+========================================= */
 
 .pa-navigation {
   display: flex;
@@ -105,9 +116,11 @@
   color: #c7c3b9;
   text-align: left;
   font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.4;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
 }
 
 .pa-nav-item:hover {
@@ -121,7 +134,14 @@
   font-weight: 700;
 }
 
-/* SIDEBAR FOOTER */
+.pa-nav-item:focus-visible {
+  outline: 2px solid #e4c98f;
+  outline-offset: 2px;
+}
+
+/* =========================================
+   SIDEBAR FOOTER
+========================================= */
 
 .pa-sidebar-footer {
   display: flex;
@@ -141,7 +161,9 @@
   letter-spacing: 0;
 }
 
-/* MAIN CONTENT */
+/* =========================================
+   MAIN CONTENT
+========================================= */
 
 .pa-main {
   flex: 1;
@@ -172,6 +194,7 @@
   font-family: Georgia, serif;
   font-size: 25px;
   font-weight: 500;
+  line-height: 1.4;
 }
 
 .pa-user-placeholder {
@@ -183,10 +206,14 @@
   font-size: 12px;
 }
 
-/* SECTION HEADINGS */
+/* =========================================
+   SECTION HEADINGS
+========================================= */
 
 .pa-section {
+  width: 100%;
   max-width: 1450px;
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -194,6 +221,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 20px;
   margin-bottom: 27px;
 }
 
@@ -220,7 +248,9 @@
   line-height: 1.7;
 }
 
-/* STATISTICS */
+/* =========================================
+   STATISTICS
+========================================= */
 
 .pa-stat-grid {
   display: grid;
@@ -230,6 +260,7 @@
 }
 
 .pa-stat-card {
+  min-width: 0;
   min-height: 135px;
   display: flex;
   flex-direction: column;
@@ -244,6 +275,7 @@
 .pa-stat-card span {
   color: #777267;
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .pa-stat-card strong {
@@ -256,11 +288,15 @@
 .pa-stat-card small {
   color: #9a9487;
   font-size: 11px;
+  line-height: 1.5;
 }
 
-/* CONTENT CARDS */
+/* =========================================
+   CONTENT CARDS
+========================================= */
 
 .pa-content-card {
+  min-width: 0;
   margin-bottom: 22px;
   padding: 27px;
   border: 1px solid #e9e4d9;
@@ -282,14 +318,19 @@
   line-height: 1.8;
 }
 
+/* =========================================
+   DEPARTMENT RESPONSIBILITIES
+========================================= */
+
 .pa-responsibility-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: 20px;
 }
 
 .pa-responsibility-grid > div {
-  padding: 17px;
+  min-width: 0;
+  padding: 19px;
   border-left: 3px solid #c5a36b;
   background: #faf9f6;
 }
@@ -298,6 +339,7 @@
   margin: 0 0 9px;
   color: #37342d;
   font-size: 14px;
+  font-weight: 700;
 }
 
 .pa-responsibility-grid p {
@@ -307,15 +349,9 @@
   line-height: 1.7;
 }
 
-/* PLACEHOLDER WORKSPACES */
-
-.pa-placeholder-notice {
-  padding: 15px;
-  border: 1px solid #eadfc9;
-  border-radius: 5px;
-  background: #fbf8f1;
-  color: #776849 !important;
-}
+/* =========================================
+   OPTIONAL FEATURE COMPONENTS
+========================================= */
 
 .pa-feature-list {
   display: grid;
@@ -328,6 +364,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
+  min-width: 0;
   padding: 15px;
   border: 1px solid #eeeae2;
   border-radius: 5px;
@@ -343,7 +380,9 @@
   background: #c5a36b;
 }
 
-/* RESPONSIVE */
+/* =========================================
+   RESPONSIVE: TABLETS
+========================================= */
 
 @media (max-width: 1100px) {
   .pa-stat-grid {
@@ -355,6 +394,10 @@
     padding-left: 24px;
   }
 }
+
+/* =========================================
+   RESPONSIVE: MOBILE
+========================================= */
 
 @media (max-width: 760px) {
   .pa-dashboard {
@@ -395,6 +438,7 @@
 
   .pa-topbar {
     min-height: 85px;
+    margin-bottom: 25px;
   }
 
   .pa-topbar h1 {
@@ -409,11 +453,19 @@
     font-size: 25px;
   }
 
+  .pa-section-heading p {
+    font-size: 13px;
+  }
+
   .pa-responsibility-grid,
   .pa-feature-list {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================
+   RESPONSIVE: SMALL MOBILE
+========================================= */
 
 @media (max-width: 480px) {
   .pa-stat-grid {
@@ -426,5 +478,28 @@
 
   .pa-content-card {
     padding: 19px;
+  }
+
+  .pa-stat-card {
+    min-height: 110px;
+  }
+
+  .pa-topbar h1 {
+    font-size: 18px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-dashboard *,
+  .pa-dashboard *::before,
+  .pa-dashboard *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,29 +1,40 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./PromotionsAdvertising.css";
 
-const initialPromotions = [
-  {
-    id: 1,
-    name: "Featured Property Promotion",
-    type: "Property Promotion",
-    channel: "Website",
-    startDate: "2026-12-05",
-    endDate: "2026-12-20",
-    budget: 15000,
-    status: "Active",
-    description: "Promote selected properties on the website.",
-  },
-  {
-    id: 2,
-    name: "Holiday Stay Campaign",
-    type: "Stay Promotion",
-    channel: "Social Media",
-    startDate: "2026-12-10",
-    endDate: "2026-12-31",
-    budget: 20000,
-    status: "Scheduled",
-    description: "Promote selected short stays during the holiday season.",
-  },
+const STORAGE_KEY = "elanMarketingPromotions";
+
+const PROMOTION_TYPES = [
+  "Property Promotion",
+  "Stay Promotion",
+  "Brand Awareness",
+  "Seasonal Promotion",
+  "Paid Advertising",
+  "Other",
+];
+
+const CHANNELS = [
+  "Website",
+  "Instagram",
+  "Facebook",
+  "TikTok",
+  "Google Ads",
+  "Email Marketing",
+  "Multiple Channels",
+  "Other",
+];
+
+const STATUSES = [
+  "Planned",
+  "Scheduled",
+  "Active",
+  "Paused",
+  "Completed",
+  "Cancelled",
+];
+
+const LEGACY_SAMPLES = [
+  { id: 1, name: "Featured Property Promotion" },
+  { id: 2, name: "Holiday Stay Campaign" },
 ];
 
 const emptyForm = {
@@ -40,34 +51,221 @@ const emptyForm = {
 const formatMoney = (amount) =>
   `KSh ${Number(amount || 0).toLocaleString("en-KE")}`;
 
+function createId() {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+
+  return `promo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function isLegacySample(promotion) {
+  return LEGACY_SAMPLES.some(
+    (sample) =>
+      String(promotion.id) === String(sample.id) &&
+      promotion.name === sample.name,
+  );
+}
+
+function normalisePromotion(promotion) {
+  if (!promotion || typeof promotion !== "object" || promotion.id == null) {
+    return null;
+  }
+
+  const name = String(promotion.name || "").trim();
+  if (!name) return null;
+
+  const budget = Number(promotion.budget);
+
+  return {
+    id: promotion.id,
+    name,
+    type: PROMOTION_TYPES.includes(promotion.type) ? promotion.type : "Other",
+    channel: CHANNELS.includes(promotion.channel) ? promotion.channel : "Other",
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(promotion.startDate || "")
+      ? promotion.startDate
+      : "",
+    endDate: /^\d{4}-\d{2}-\d{2}$/.test(promotion.endDate || "")
+      ? promotion.endDate
+      : "",
+    budget: Number.isSafeInteger(budget) && budget >= 0 ? budget : 0,
+    status: STATUSES.includes(promotion.status) ? promotion.status : "Planned",
+    description: String(promotion.description || ""),
+  };
+}
+
+function readPromotionStore() {
+  if (typeof window === "undefined") {
+    return { promotions: [], error: false };
+  }
+
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (!stored) {
+      return { promotions: [], error: false };
+    }
+
+    const parsed = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      return { promotions: [], error: true };
+    }
+
+    return {
+      promotions: parsed
+        .map(normalisePromotion)
+        .filter(Boolean)
+        .filter((promotion) => !isLegacySample(promotion)),
+      error: false,
+    };
+  } catch {
+    return { promotions: [], error: true };
+  }
+}
+
+function savePromotionStore(promotions) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(promotions));
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    return Array.isArray(saved) && saved.length === promotions.length;
+  } catch {
+    return false;
+  }
+}
+
+function getAvailableTransitions(status) {
+  const transitions = {
+    Planned: ["Scheduled", "Cancelled"],
+    Scheduled: ["Planned", "Active", "Cancelled"],
+    Active: ["Paused", "Completed", "Cancelled"],
+    Paused: ["Active", "Cancelled"],
+    Completed: ["Active"],
+    Cancelled: ["Planned"],
+  };
+
+  return transitions[status] || [];
+}
+
 export default function PromotionsAdvertising() {
-  const [promotions, setPromotions] = useState(initialPromotions);
+  const [initialStore] = useState(() => readPromotionStore());
+
+  const [promotions, setPromotions] = useState(initialStore.promotions);
+  const [storageError, setStorageError] = useState(initialStore.error);
+
   const [formData, setFormData] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
-  const updateField = (event) => {
+  const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
+
+  useEffect(() => {
+    function handleStorage(event) {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+
+      const result = readPromotionStore();
+
+      setPromotions(result.promotions);
+      setStorageError(result.error);
+    }
+
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        resetForm();
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showForm]);
+
+  function showMessage(message, type = "success") {
+    setFeedback(message);
+    setFeedbackType(type);
+  }
+
+  function resetForm() {
+    setFormData(emptyForm);
+    setEditingId(null);
+    setShowForm(false);
+  }
+
+  function updateField(event) {
     const { name, value } = event.target;
 
     setFormData((previous) => ({
       ...previous,
       [name]: value,
     }));
-  };
+  }
 
-  const resetForm = () => {
-    setFormData(emptyForm);
-    setEditingId(null);
-    setShowForm(false);
-  };
+  function persistPromotions(nextPromotions, successMessage) {
+    if (storageError) {
+      showMessage(
+        "Saving is unavailable because stored promotion data could not be read. Please check browser storage.",
+        "error",
+      );
+      return false;
+    }
 
-  const handleSubmit = (event) => {
+    if (!savePromotionStore(nextPromotions)) {
+      setStorageError(true);
+      showMessage(
+        "The promotion could not be saved. Your current screen has not been updated.",
+        "error",
+      );
+      return false;
+    }
+
+    setPromotions(nextPromotions);
+    showMessage(successMessage);
+
+    return true;
+  }
+
+  function handleSubmit(event) {
     event.preventDefault();
 
-    if (!formData.name.trim()) {
-      alert("Please enter a promotion name.");
+    const name = formData.name.trim();
+
+    if (!name) {
+      showMessage("Please enter a promotion name.", "error");
+      return;
+    }
+
+    if (name.length > 150) {
+      showMessage("Promotion names cannot exceed 150 characters.", "error");
+      return;
+    }
+
+    if (
+      !PROMOTION_TYPES.includes(formData.type) ||
+      !CHANNELS.includes(formData.channel) ||
+      !STATUSES.includes(formData.status)
+    ) {
+      showMessage("Please select valid promotion options.", "error");
       return;
     }
 
@@ -76,64 +274,131 @@ export default function PromotionsAdvertising() {
       formData.endDate &&
       formData.endDate < formData.startDate
     ) {
-      alert("The end date cannot be earlier than the start date.");
+      showMessage(
+        "The end date cannot be earlier than the start date.",
+        "error",
+      );
+      return;
+    }
+
+    if (formData.budget !== "") {
+      const budget = Number(formData.budget);
+
+      if (!Number.isSafeInteger(budget) || budget < 0) {
+        showMessage(
+          "Enter a valid whole-number budget of zero or more.",
+          "error",
+        );
+        return;
+      }
+    }
+
+    if (formData.description.length > 2000) {
+      showMessage(
+        "The promotion description cannot exceed 2,000 characters.",
+        "error",
+      );
       return;
     }
 
     const promotionData = {
       ...formData,
-      budget: Number(formData.budget) || 0,
+      name,
+      budget: formData.budget === "" ? 0 : Number(formData.budget),
+      description: formData.description.trim(),
     };
 
-    if (editingId) {
-      setPromotions((previous) =>
-        previous.map((promotion) =>
-          promotion.id === editingId
-            ? { ...promotionData, id: editingId }
-            : promotion,
-        ),
+    let nextPromotions;
+
+    if (editingId !== null) {
+      const exists = promotions.some((promotion) => promotion.id === editingId);
+
+      if (!exists) {
+        showMessage(
+          "This promotion could not be found. Refresh and try again.",
+          "error",
+        );
+        return;
+      }
+
+      nextPromotions = promotions.map((promotion) =>
+        promotion.id === editingId
+          ? { ...promotionData, id: editingId }
+          : promotion,
       );
     } else {
-      setPromotions((previous) => [
-        {
-          ...promotionData,
-          id: crypto.randomUUID(),
-        },
-        ...previous,
-      ]);
+      nextPromotions = [{ ...promotionData, id: createId() }, ...promotions];
     }
 
-    resetForm();
-  };
+    const message =
+      editingId !== null
+        ? "Promotion updated successfully."
+        : "Promotion created successfully.";
 
-  const handleEdit = (promotion) => {
+    if (persistPromotions(nextPromotions, message)) {
+      resetForm();
+    }
+  }
+
+  function handleEdit(promotion) {
     setEditingId(promotion.id);
     setFormData({
       ...promotion,
-      budget: String(promotion.budget || ""),
+      budget: String(promotion.budget),
     });
     setShowForm(true);
-  };
+    setFeedback("");
+  }
 
-  const updateStatus = (id, status) => {
-    setPromotions((previous) =>
-      previous.map((promotion) =>
-        promotion.id === id ? { ...promotion, status } : promotion,
-      ),
+  function updateStatus(id, nextStatus) {
+    if (!STATUSES.includes(nextStatus)) {
+      showMessage("Please select a valid promotion status.", "error");
+      return;
+    }
+
+    const current = promotions.find((promotion) => promotion.id === id);
+
+    if (!current) {
+      showMessage("The selected promotion could not be found.", "error");
+      return;
+    }
+
+    if (
+      current.status !== nextStatus &&
+      !getAvailableTransitions(current.status).includes(nextStatus)
+    ) {
+      showMessage(
+        `A promotion cannot move directly from ${current.status} to ${nextStatus}.`,
+        "error",
+      );
+      return;
+    }
+
+    if (current.status === nextStatus) return;
+
+    const nextPromotions = promotions.map((promotion) =>
+      promotion.id === id ? { ...promotion, status: nextStatus } : promotion,
     );
-  };
 
-  const filteredPromotions = promotions.filter((promotion) => {
-    const matchesSearch =
-      promotion.name.toLowerCase().includes(search.toLowerCase()) ||
-      promotion.type.toLowerCase().includes(search.toLowerCase()) ||
-      promotion.channel.toLowerCase().includes(search.toLowerCase());
+    persistPromotions(nextPromotions, "Promotion status updated successfully.");
+  }
 
-    const matchesStatus =
-      statusFilter === "All" || promotion.status === statusFilter;
+  const filteredPromotions = useMemo(() => {
+    const query = search.trim().toLowerCase();
 
-    return matchesSearch && matchesStatus;
-  });
+    return promotions.filter((promotion) => {
+      const matchesSearch =
+        promotion.name.toLowerCase().includes(query) ||
+        promotion.type.toLowerCase().includes(query) ||
+        promotion.channel.toLowerCase().includes(query) ||
+        promotion.description.toLowerCase().includes(query);
+
+      const matchesStatus =
+        statusFilter === "All" || promotion.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [promotions, search, statusFilter]);
 
   const activeCount = promotions.filter(
     (promotion) => promotion.status === "Active",
@@ -144,7 +409,7 @@ export default function PromotionsAdvertising() {
   ).length;
 
   const totalBudget = promotions.reduce(
-    (total, promotion) => total + Number(promotion.budget || 0),
+    (total, promotion) => total + promotion.budget,
     0,
   );
 
@@ -163,15 +428,39 @@ export default function PromotionsAdvertising() {
         <button
           type="button"
           className="pa-promo-primary"
+          aria-expanded={showForm}
+          aria-controls="pa-promo-form"
           onClick={() => {
-            setEditingId(null);
-            setFormData(emptyForm);
-            setShowForm((previous) => !previous);
+            if (showForm) {
+              resetForm();
+            } else {
+              setEditingId(null);
+              setFormData(emptyForm);
+              setShowForm(true);
+              setFeedback("");
+            }
           }}
         >
           {showForm ? "CLOSE FORM" : "+ CREATE PROMOTION"}
         </button>
       </div>
+
+      {feedback && (
+        <div
+          className={`pa-promo-feedback pa-promo-${feedbackType}`}
+          role={feedbackType === "error" ? "alert" : "status"}
+          aria-live="polite"
+        >
+          {feedback}
+        </div>
+      )}
+
+      {storageError && (
+        <div className="pa-promo-feedback pa-promo-error" role="alert">
+          Browser storage could not be read or updated. Promotion changes are
+          disabled to protect existing records.
+        </div>
+      )}
 
       <div className="pa-promo-notice">
         <strong>Advertising coordination</strong>
@@ -205,10 +494,16 @@ export default function PromotionsAdvertising() {
       </div>
 
       {showForm && (
-        <form className="pa-promo-form" onSubmit={handleSubmit}>
+        <form
+          id="pa-promo-form"
+          className="pa-promo-form"
+          onSubmit={handleSubmit}
+        >
           <div className="pa-promo-section-heading">
             <span>PROMOTION DETAILS</span>
-            <h2>{editingId ? "Edit Promotion" : "Create Promotion"}</h2>
+            <h2>
+              {editingId !== null ? "Edit Promotion" : "Create Promotion"}
+            </h2>
           </div>
 
           <div className="pa-promo-form-grid">
@@ -219,6 +514,7 @@ export default function PromotionsAdvertising() {
                 value={formData.name}
                 onChange={updateField}
                 placeholder="Enter promotion name"
+                maxLength={150}
                 required
               />
             </label>
@@ -226,12 +522,11 @@ export default function PromotionsAdvertising() {
             <label>
               Promotion Type
               <select name="type" value={formData.type} onChange={updateField}>
-                <option>Property Promotion</option>
-                <option>Stay Promotion</option>
-                <option>Brand Awareness</option>
-                <option>Seasonal Promotion</option>
-                <option>Paid Advertising</option>
-                <option>Other</option>
+                {PROMOTION_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -242,14 +537,11 @@ export default function PromotionsAdvertising() {
                 value={formData.channel}
                 onChange={updateField}
               >
-                <option>Website</option>
-                <option>Instagram</option>
-                <option>Facebook</option>
-                <option>TikTok</option>
-                <option>Google Ads</option>
-                <option>Email Marketing</option>
-                <option>Multiple Channels</option>
-                <option>Other</option>
+                {CHANNELS.map((channel) => (
+                  <option key={channel} value={channel}>
+                    {channel}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -258,6 +550,7 @@ export default function PromotionsAdvertising() {
               <input
                 type="number"
                 min="0"
+                step="1"
                 name="budget"
                 value={formData.budget}
                 onChange={updateField}
@@ -293,12 +586,11 @@ export default function PromotionsAdvertising() {
                 value={formData.status}
                 onChange={updateField}
               >
-                <option>Planned</option>
-                <option>Scheduled</option>
-                <option>Active</option>
-                <option>Paused</option>
-                <option>Completed</option>
-                <option>Cancelled</option>
+                {STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -307,6 +599,7 @@ export default function PromotionsAdvertising() {
               <textarea
                 name="description"
                 rows={4}
+                maxLength={2000}
                 value={formData.description}
                 onChange={updateField}
                 placeholder="Describe the promotion and its objectives..."
@@ -319,8 +612,12 @@ export default function PromotionsAdvertising() {
               CANCEL
             </button>
 
-            <button type="submit" className="pa-promo-primary">
-              {editingId ? "SAVE CHANGES" : "SAVE PROMOTION"}
+            <button
+              type="submit"
+              className="pa-promo-primary"
+              disabled={storageError}
+            >
+              {editingId !== null ? "SAVE CHANGES" : "SAVE PROMOTION"}
             </button>
           </div>
         </form>
@@ -336,98 +633,107 @@ export default function PromotionsAdvertising() {
           <input
             type="search"
             placeholder="Search promotions..."
+            aria-label="Search promotions"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
+            aria-label="Filter promotions by status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
-            <option>All</option>
-            <option>Planned</option>
-            <option>Scheduled</option>
-            <option>Active</option>
-            <option>Paused</option>
-            <option>Completed</option>
-            <option>Cancelled</option>
+            <option value="All">All Statuses</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
         </div>
 
         <div className="pa-promo-list">
           {filteredPromotions.length === 0 ? (
             <div className="pa-promo-empty">
-              No promotions match your search.
+              {promotions.length === 0
+                ? "No promotions have been created yet."
+                : "No promotions match your search."}
             </div>
           ) : (
-            filteredPromotions.map((promotion) => (
-              <article className="pa-promo-card" key={promotion.id}>
-                <div className="pa-promo-card-top">
-                  <div>
-                    <span className="pa-promo-type">{promotion.type}</span>
-                    <h3>{promotion.name}</h3>
-                    <p>{promotion.description || "No description provided."}</p>
+            filteredPromotions.map((promotion) => {
+              const transitions = getAvailableTransitions(promotion.status);
+
+              return (
+                <article className="pa-promo-card" key={promotion.id}>
+                  <div className="pa-promo-card-top">
+                    <div>
+                      <span className="pa-promo-type">{promotion.type}</span>
+                      <h3>{promotion.name}</h3>
+                      <p>
+                        {promotion.description || "No description provided."}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`pa-promo-status pa-promo-status-${promotion.status
+                        .toLowerCase()
+                        .replace(/\s+/g, "-")}`}
+                    >
+                      {promotion.status}
+                    </span>
                   </div>
 
-                  <span
-                    className={`pa-promo-status pa-promo-status-${promotion.status
-                      .toLowerCase()
-                      .replace(/\s+/g, "-")}`}
-                  >
-                    {promotion.status}
-                  </span>
-                </div>
+                  <div className="pa-promo-details">
+                    <span>
+                      Channel: <strong>{promotion.channel}</strong>
+                    </span>
 
-                <div className="pa-promo-details">
-                  <span>
-                    Channel: <strong>{promotion.channel}</strong>
-                  </span>
+                    <span>
+                      Budget: <strong>{formatMoney(promotion.budget)}</strong>
+                    </span>
 
-                  <span>
-                    Budget: <strong>{formatMoney(promotion.budget)}</strong>
-                  </span>
+                    <span>
+                      Start: <strong>{promotion.startDate || "Not set"}</strong>
+                    </span>
 
-                  <span>
-                    Start: <strong>{promotion.startDate || "Not set"}</strong>
-                  </span>
+                    <span>
+                      End: <strong>{promotion.endDate || "Not set"}</strong>
+                    </span>
+                  </div>
 
-                  <span>
-                    End: <strong>{promotion.endDate || "Not set"}</strong>
-                  </span>
-                </div>
+                  <div className="pa-promo-card-actions">
+                    <button type="button" onClick={() => handleEdit(promotion)}>
+                      EDIT PROMOTION
+                    </button>
 
-                <div className="pa-promo-card-actions">
-                  <button type="button" onClick={() => handleEdit(promotion)}>
-                    EDIT PROMOTION
-                  </button>
+                    <label>
+                      Update Status
+                      <select
+                        aria-label={`Update status for ${promotion.name}`}
+                        value={promotion.status}
+                        disabled={storageError || transitions.length === 0}
+                        onChange={(event) =>
+                          updateStatus(promotion.id, event.target.value)
+                        }
+                      >
+                        <option value={promotion.status}>
+                          {promotion.status}
+                        </option>
 
-                  <label>
-                    Update Status
-                    <select
-                      value={promotion.status}
-                      onChange={(event) =>
-                        updateStatus(promotion.id, event.target.value)
-                      }
-                    >
-                      <option>Planned</option>
-                      <option>Scheduled</option>
-                      <option>Active</option>
-                      <option>Paused</option>
-                      <option>Completed</option>
-                      <option>Cancelled</option>
-                    </select>
-                  </label>
-                </div>
-              </article>
-            ))
+                        {transitions.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </article>
+              );
+            })
           )}
         </div>
       </section>
-
-      <p className="pa-promo-demo-note">
-        Sample promotions are temporary demonstration records. Changes currently
-        remain in component state and are not permanently saved.
-      </p>
     </div>
   );
 }

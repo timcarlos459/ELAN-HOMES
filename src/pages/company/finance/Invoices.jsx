@@ -1,47 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import "./Invoices.css";
 
-const initialInvoices = [
-  {
-    id: "INV-001",
-    type: "Receivable",
-    party: "Sample Property Client",
-    description: "Property service fee",
-    issueDate: "2026-11-20",
-    dueDate: "2026-12-05",
-    amount: 85000,
-    paid: 0,
-    status: "Unpaid",
-    invoiceStatus: "Draft",
-    reference: "PROP-001",
-  },
-  {
-    id: "INV-002",
-    type: "Receivable",
-    party: "Sample Accommodation Client",
-    description: "Short-stay service commission",
-    issueDate: "2026-11-22",
-    dueDate: "2026-12-02",
-    amount: 12500,
-    paid: 0,
-    status: "Unpaid",
-    invoiceStatus: "Draft",
-    reference: "STAY-001",
-  },
-  {
-    id: "BILL-001",
-    type: "Payable",
-    party: "Sample Internet Provider",
-    description: "Monthly internet services",
-    issueDate: "2026-11-25",
-    dueDate: "2026-12-10",
-    amount: 18000,
-    paid: 0,
-    status: "Unpaid",
-    invoiceStatus: "Internal",
-    reference: "EXP-001",
-  },
-];
+const INVOICES_KEY = "elanFinanceInvoices";
+const CUSTOMER_INVOICES_KEY = "elanInvoices";
+const INVOICES_EVENT = "elanFinanceInvoicesUpdated";
+const INVOICE_CLEANUP_KEY = "elanFinanceInvoicesSampleCleanupV1";
 
 const emptyForm = {
   type: "Receivable",
@@ -55,16 +18,104 @@ const emptyForm = {
 };
 
 /* =====================================
+   ONE-TIME SAMPLE DATA CLEANUP
+===================================== */
+
+const clearOldSampleInvoices = () => {
+  try {
+    if (localStorage.getItem(INVOICE_CLEANUP_KEY) === "done") {
+      return;
+    }
+
+    // All existing Finance invoice records were confirmed as samples.
+    localStorage.removeItem(INVOICES_KEY);
+
+    // Preserve all genuine invoices created after this cleanup.
+    localStorage.setItem(INVOICE_CLEANUP_KEY, "done");
+  } catch (error) {
+    console.error("Unable to clear old sample invoices:", error);
+    throw new Error("The old sample invoices could not be cleared.", {
+      cause: error,
+    });
+  }
+};
+
+/* =====================================
    STORAGE HELPERS
 ===================================== */
 
-const readRecords = (key) => {
+const readArray = (key) => {
+  const saved = localStorage.getItem(key);
+
+  if (saved === null) return [];
+
+  const parsed = JSON.parse(saved);
+
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Saved records in ${key} are invalid.`);
+  }
+
+  return parsed;
+};
+
+const readFinanceInvoices = () => {
+  const invoices = readArray(INVOICES_KEY);
+  const ids = new Set();
+
+  invoices.forEach((invoice) => {
+    if (!invoice || typeof invoice !== "object" || Array.isArray(invoice)) {
+      throw new Error("The invoice register contains an invalid record.");
+    }
+
+    if (!invoice.id || typeof invoice.id !== "string") {
+      throw new Error("An invoice is missing its unique ID.");
+    }
+
+    if (ids.has(invoice.id)) {
+      throw new Error(`Duplicate invoice ID: ${invoice.id}`);
+    }
+
+    ids.add(invoice.id);
+
+    if (!["Receivable", "Payable"].includes(invoice.type)) {
+      throw new Error(`Invoice ${invoice.id} has an invalid type.`);
+    }
+
+    const amount = Number(invoice.amount);
+    const paid = Number(invoice.paid || 0);
+
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !Number.isFinite(paid) ||
+      paid < 0 ||
+      paid > amount
+    ) {
+      throw new Error(`Invoice ${invoice.id} has invalid financial amounts.`);
+    }
+  });
+
+  return invoices;
+};
+
+const readCustomerRecords = (key) => {
   try {
-    const value = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value : [];
+    return readArray(key);
   } catch {
     return [];
   }
+};
+
+const notifyInvoiceUpdate = () => {
+  window.dispatchEvent(new Event(INVOICES_EVENT));
+};
+
+const createUniqueId = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
 const formatMoney = (amount) =>
@@ -114,8 +165,9 @@ const isViewingFeeRecord = (record) =>
   ["property_viewing", "land_viewing"].includes(record?.enquiryType);
 
 const getLinkedCustomerRecords = () => {
-  const bookings = readRecords("elanBookings");
-  const enquiries = readRecords("elanEnquiries");
+  const bookings = readCustomerRecords("elanBookings");
+  const enquiries = readCustomerRecords("elanEnquiries");
+
   const records = new Map();
 
   [...enquiries, ...bookings].forEach((record) => {
@@ -133,16 +185,12 @@ const getLinkedCustomerRecords = () => {
     (record) =>
       record.id &&
       getCustomerName(record) &&
-      (record.customer || record.customerName || record.category),
+      (record.customer ||
+        record.customerName ||
+        record.category ||
+        record.fullName ||
+        record.name),
   );
-};
-
-const createUniqueId = () => {
-  if (globalThis.crypto?.randomUUID) {
-    return globalThis.crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
 const getInvoiceStatus = (invoice) =>
@@ -163,15 +211,22 @@ const getInvoiceBalance = (invoice) =>
 function Invoices() {
   const [invoices, setInvoices] = useState(() => {
     try {
-      const saved = localStorage.getItem("elanFinanceInvoices");
+      clearOldSampleInvoices();
+      return readFinanceInvoices();
+    } catch (error) {
+      console.error("Invoice register initialization failed:", error);
+      return [];
+    }
+  });
 
-      if (!saved) return initialInvoices;
-
-      const parsed = JSON.parse(saved);
-
-      return Array.isArray(parsed) ? parsed : initialInvoices;
+  const [storageError, setStorageError] = useState(() => {
+    try {
+      // The cleanup is also checked before validating the register.
+      clearOldSampleInvoices();
+      readFinanceInvoices();
+      return "";
     } catch {
-      return initialInvoices;
+      return "The invoice register could not be read. Check the saved records before making changes.";
     }
   });
 
@@ -187,7 +242,7 @@ function Invoices() {
   const [message, setMessage] = useState("");
 
   /* =====================================
-     CUSTOMER RECORD REFRESH
+     CUSTOMER RECORD AND INVOICE REFRESH
   ===================================== */
 
   useEffect(() => {
@@ -195,9 +250,40 @@ function Invoices() {
       setCustomerRecords(getLinkedCustomerRecords());
     };
 
+    const refreshInvoices = () => {
+      try {
+        setInvoices(readFinanceInvoices());
+        setStorageError("");
+      } catch {
+        setStorageError(
+          "The invoice register could not be refreshed because saved data is invalid.",
+        );
+      }
+    };
+
     window.addEventListener("elanEnquiriesUpdated", refreshCustomerRecords);
     window.addEventListener("elanBookingsUpdated", refreshCustomerRecords);
-    window.addEventListener("storage", refreshCustomerRecords);
+
+    const handleCustomerStorage = (event) => {
+      if (
+        event.key === "elanEnquiries" ||
+        event.key === "elanBookings" ||
+        event.key === null
+      ) {
+        refreshCustomerRecords();
+      }
+    };
+
+    window.addEventListener("storage", handleCustomerStorage);
+    window.addEventListener(INVOICES_EVENT, refreshInvoices);
+
+    const handleInvoiceStorage = (event) => {
+      if (event.key === INVOICES_KEY || event.key === null) {
+        refreshInvoices();
+      }
+    };
+
+    window.addEventListener("storage", handleInvoiceStorage);
 
     return () => {
       window.removeEventListener(
@@ -207,18 +293,54 @@ function Invoices() {
 
       window.removeEventListener("elanBookingsUpdated", refreshCustomerRecords);
 
-      window.removeEventListener("storage", refreshCustomerRecords);
+      window.removeEventListener("storage", handleCustomerStorage);
+      window.removeEventListener(INVOICES_EVENT, refreshInvoices);
+      window.removeEventListener("storage", handleInvoiceStorage);
     };
   }, []);
 
   /* =====================================
-     SAVE FINANCE INVOICES
+     PERSIST FINANCE INVOICES
   ===================================== */
 
   const persistInvoices = (updated) => {
-    localStorage.setItem("elanFinanceInvoices", JSON.stringify(updated));
+    if (storageError) {
+      throw new Error("The invoice register is unavailable.");
+    }
+
+    if (!Array.isArray(updated)) {
+      throw new Error("Invalid invoice register.");
+    }
+
+    const ids = new Set();
+
+    updated.forEach((invoice) => {
+      if (
+        !invoice?.id ||
+        typeof invoice.id !== "string" ||
+        ids.has(invoice.id)
+      ) {
+        throw new Error("Invoice IDs must be unique.");
+      }
+
+      ids.add(invoice.id);
+
+      if (
+        !["Receivable", "Payable"].includes(invoice.type) ||
+        !Number.isFinite(Number(invoice.amount)) ||
+        Number(invoice.amount) <= 0 ||
+        !Number.isFinite(Number(invoice.paid || 0)) ||
+        Number(invoice.paid || 0) < 0 ||
+        Number(invoice.paid || 0) > Number(invoice.amount)
+      ) {
+        throw new Error("An invoice contains invalid financial information.");
+      }
+    });
+
+    localStorage.setItem(INVOICES_KEY, JSON.stringify(updated));
 
     setInvoices(updated);
+    notifyInvoiceUpdate();
   };
 
   /* =====================================
@@ -269,8 +391,8 @@ function Invoices() {
 
       const matchesStatus =
         statusFilter === "All" ||
-        paymentStatus === statusFilter ||
-        workflowStatus === statusFilter;
+        paymentStatus.toLowerCase() === statusFilter.toLowerCase() ||
+        workflowStatus.toLowerCase() === statusFilter.toLowerCase();
 
       const term = search.toLowerCase();
 
@@ -339,6 +461,13 @@ function Invoices() {
   const handleCreateInvoice = (event) => {
     event.preventDefault();
     setMessage("");
+
+    if (storageError) {
+      setMessage(
+        "Resolve the invoice register storage issue before creating records.",
+      );
+      return;
+    }
 
     const amount = Number(form.amount);
 
@@ -425,12 +554,13 @@ function Invoices() {
 
       setMessage(
         form.type === "Receivable"
-          ? "Customer invoice draft created. Issue it when it is ready to be sent to the customer."
+          ? "Customer invoice draft created. It has not yet been issued."
           : "Supplier bill saved in the internal Finance register.",
       );
-    } catch {
+    } catch (error) {
+      console.error("Invoice creation failed:", error);
       setMessage(
-        "The record could not be saved. Please check browser storage and try again.",
+        "The record could not be saved. Check browser storage and try again.",
       );
     }
   };
@@ -440,9 +570,16 @@ function Invoices() {
   ===================================== */
 
   const handleIssueInvoice = (invoice) => {
+    if (storageError) {
+      setMessage(
+        "Resolve the invoice register storage issue before issuing invoices.",
+      );
+      return;
+    }
+
     if (invoice.type !== "Receivable") return;
 
-    if (getInvoiceStatus(invoice) === "Issued") {
+    if (getInvoiceStatus(invoice).toLowerCase() === "issued") {
       setMessage("This customer invoice has already been issued.");
       return;
     }
@@ -471,6 +608,8 @@ function Invoices() {
     const viewingFee = isViewingFeeRecord(linkedRecord);
     const listingTitle = getListingName(linkedRecord);
     const listingLocation = getListingLocation(linkedRecord);
+
+    const issuedAt = new Date().toISOString();
 
     const customerInvoice = {
       id: invoice.id,
@@ -517,34 +656,42 @@ function Invoices() {
 
       reference: invoice.reference,
 
-      createdAt: new Date().toISOString(),
-      issuedAt: new Date().toISOString(),
+      createdAt: issuedAt,
+      issuedAt,
     };
 
-    try {
-      /* CUSTOMER-FACING INVOICE */
+    const storageKeys = [
+      CUSTOMER_INVOICES_KEY,
+      "elanEnquiries",
+      "elanBookings",
+      INVOICES_KEY,
+    ];
 
-      const existingCustomerInvoices = readRecords("elanInvoices");
+    const previousValues = {};
+
+    try {
+      storageKeys.forEach((key) => {
+        previousValues[key] = localStorage.getItem(key);
+      });
+
+      const existingCustomerInvoices = readArray(CUSTOMER_INVOICES_KEY);
 
       const updatedCustomerInvoices = [
         customerInvoice,
         ...existingCustomerInvoices.filter(
           (item) =>
             item.id !== customerInvoice.id &&
-            item.invoiceId !== customerInvoice.invoiceId &&
-            item.enquiryId !== customerInvoice.enquiryId,
+            item.invoiceId !== customerInvoice.invoiceId,
         ),
       ];
 
       localStorage.setItem(
-        "elanInvoices",
+        CUSTOMER_INVOICES_KEY,
         JSON.stringify(updatedCustomerInvoices),
       );
 
-      /* UPDATE LINKED ENQUIRY AND BOOKING */
-
       const updateLinkedRecords = (key) => {
-        const records = readRecords(key);
+        const records = readArray(key);
 
         const updatedRecords = records.map((record) => {
           if (record.id !== linkedRecord.id) return record;
@@ -574,24 +721,26 @@ function Invoices() {
       updateLinkedRecords("elanEnquiries");
       updateLinkedRecords("elanBookings");
 
-      /* UPDATE FINANCE REGISTER */
-
       const updatedFinanceInvoices = invoices.map((item) =>
         item.id === invoice.id
           ? {
               ...item,
               invoiceStatus: "Issued",
-              issuedAt: customerInvoice.issuedAt,
+              issuedAt,
               paid: 0,
               status: "Unpaid",
             }
           : item,
       );
 
-      persistInvoices(updatedFinanceInvoices);
+      localStorage.setItem(
+        INVOICES_KEY,
+        JSON.stringify(updatedFinanceInvoices),
+      );
 
-      /* NOTIFY CONNECTED WORKSPACES */
+      setInvoices(updatedFinanceInvoices);
 
+      notifyInvoiceUpdate();
       window.dispatchEvent(new Event("elanInvoicesUpdated"));
       window.dispatchEvent(new Event("elanEnquiriesUpdated"));
       window.dispatchEvent(new Event("elanBookingsUpdated"));
@@ -599,11 +748,35 @@ function Invoices() {
       setCustomerRecords(getLinkedCustomerRecords());
 
       setMessage(
-        `Invoice ${customerInvoice.invoiceReference} issued and added to the customer's invoice records. Payment is still unverified.`,
+        `Invoice ${customerInvoice.invoiceReference} issued and added to the customer's invoice records. Payment remains unverified.`,
       );
-    } catch {
+    } catch (error) {
+      console.error("Invoice issuance failed:", error);
+
+      storageKeys.forEach((key) => {
+        try {
+          const previousValue = previousValues[key];
+
+          if (previousValue === null || previousValue === undefined) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, previousValue);
+          }
+        } catch {
+          // Continue best-effort rollback.
+        }
+      });
+
+      try {
+        setInvoices(readFinanceInvoices());
+      } catch {
+        setStorageError(
+          "Invoice issuance failed and the register could not be reloaded. Review saved records before retrying.",
+        );
+      }
+
       setMessage(
-        "The invoice could not be fully issued because the browser could not save the records. Please review the invoice register before trying again.",
+        "The invoice could not be fully issued. The app attempted to restore the previous records. Review the invoice and customer records before trying again.",
       );
     }
   };
@@ -613,6 +786,11 @@ function Invoices() {
   ===================================== */
 
   const handleRecordPayment = (invoice) => {
+    if (storageError) {
+      setMessage("Resolve the invoice register storage issue first.");
+      return;
+    }
+
     if (invoice.type !== "Payable") {
       setMessage(
         "Customer payments must be confirmed through a verified payment provider. Manual entry cannot mark a customer invoice as paid.",
@@ -654,8 +832,11 @@ function Invoices() {
 
     try {
       persistInvoices(updated);
-      setMessage("Supplier payment recorded in the Finance register.");
-    } catch {
+      setMessage(
+        "Supplier payment recorded as an internal Finance entry. It has not been independently verified.",
+      );
+    } catch (error) {
+      console.error("Supplier payment could not be saved:", error);
       setMessage("The supplier payment could not be saved.");
     }
   };
@@ -665,12 +846,24 @@ function Invoices() {
   ===================================== */
 
   const handleDelete = (invoice) => {
+    if (storageError) {
+      setMessage("Resolve the invoice register storage issue first.");
+      return;
+    }
+
     if (
       invoice.type === "Receivable" &&
-      getInvoiceStatus(invoice) === "Issued"
+      getInvoiceStatus(invoice).toLowerCase() === "issued"
     ) {
       setMessage(
-        "An issued customer invoice cannot be removed from this register. Any correction or cancellation must be handled through an authorised process.",
+        "An issued customer invoice cannot be removed. Corrections or cancellations must follow an authorised process.",
+      );
+      return;
+    }
+
+    if (Number(invoice.paid || 0) > 0) {
+      setMessage(
+        "A bill with recorded payments cannot be removed from the register.",
       );
       return;
     }
@@ -683,9 +876,9 @@ function Invoices() {
 
     try {
       persistInvoices(invoices.filter((item) => item.id !== invoice.id));
-
       setMessage("Record removed from the Finance register.");
-    } catch {
+    } catch (error) {
+      console.error("Invoice removal failed:", error);
       setMessage("The record could not be removed.");
     }
   };
@@ -699,9 +892,7 @@ function Invoices() {
       <div className="invoices-header">
         <div>
           <span className="finance-eyebrow">FINANCE & ACCOUNTS</span>
-
           <h2>Invoices & Bills</h2>
-
           <p>Manage customer invoices and supplier bills for ÉLAN HOMES.</p>
         </div>
 
@@ -712,10 +903,17 @@ function Invoices() {
             setShowForm(!showForm);
             setMessage("");
           }}
+          disabled={Boolean(storageError)}
         >
           {showForm ? "Close Form" : "+ Create Invoice"}
         </button>
       </div>
+
+      {storageError && (
+        <div className="invoice-message invoice-error" role="alert">
+          {storageError}
+        </div>
+      )}
 
       {message && (
         <div className="invoice-message" role="status">
@@ -735,7 +933,7 @@ function Invoices() {
         <div className="invoice-summary-card">
           <span>Payments Collected</span>
           <h3>{formatMoney(collected)}</h3>
-          <small>Amounts recorded in the Finance register</small>
+          <small>Amounts recorded, not independently verified</small>
         </div>
 
         <div className="invoice-summary-card">
@@ -791,7 +989,6 @@ function Invoices() {
                 <option value="Receivable">
                   Receivable — Customer Invoice
                 </option>
-
                 <option value="Payable">Payable — Supplier Bill</option>
               </select>
             </label>
@@ -882,7 +1079,7 @@ function Invoices() {
                 name="amount"
                 value={form.amount}
                 onChange={handleChange}
-                min="1"
+                min="0.01"
                 step="0.01"
                 placeholder="0.00"
                 required
@@ -893,8 +1090,8 @@ function Invoices() {
           {form.type === "Receivable" && selectedCustomerRecord && (
             <p className="invoice-note">
               Customer: {getCustomerName(selectedCustomerRecord)}. Email:{" "}
-              {getCustomerEmail(selectedCustomerRecord)}. The invoice will
-              remain a draft until Finance issues it.
+              {getCustomerEmail(selectedCustomerRecord)}. The invoice remains a
+              draft until Finance issues it.
               {isViewingFeeRecord(selectedCustomerRecord) &&
                 " This is a property or land viewing-fee request."}
             </p>
@@ -1000,6 +1197,8 @@ function Invoices() {
                   .toLowerCase()
                   .replaceAll(" ", "-");
 
+                const isIssued = workflowStatus.toLowerCase() === "issued";
+
                 return (
                   <tr key={invoice.id}>
                     <td>
@@ -1031,40 +1230,42 @@ function Invoices() {
                       <span className={`invoice-status ${statusClass}`}>
                         {paymentStatus}
                       </span>
-
                       <small>{workflowStatus}</small>
                     </td>
 
                     <td>
                       <div className="invoice-row-actions">
-                        {invoice.type === "Receivable" &&
-                          workflowStatus !== "Issued" && (
-                            <button
-                              type="button"
-                              onClick={() => handleIssueInvoice(invoice)}
-                              disabled={!invoice.linkedRecordId}
-                            >
-                              Issue Invoice
-                            </button>
-                          )}
+                        {invoice.type === "Receivable" && !isIssued && (
+                          <button
+                            type="button"
+                            onClick={() => handleIssueInvoice(invoice)}
+                            disabled={
+                              Boolean(storageError) || !invoice.linkedRecordId
+                            }
+                          >
+                            Issue Invoice
+                          </button>
+                        )}
 
                         {invoice.type === "Payable" && balance > 0 && (
                           <button
                             type="button"
                             onClick={() => handleRecordPayment(invoice)}
+                            disabled={Boolean(storageError)}
                           >
                             Record Payment
                           </button>
                         )}
 
-                        {!(
-                          invoice.type === "Receivable" &&
-                          workflowStatus === "Issued"
-                        ) && (
+                        {!(invoice.type === "Receivable" && isIssued) && (
                           <button
                             type="button"
                             className="invoice-delete-btn"
                             onClick={() => handleDelete(invoice)}
+                            disabled={
+                              Boolean(storageError) ||
+                              Number(invoice.paid || 0) > 0
+                            }
                           >
                             Remove
                           </button>
@@ -1078,7 +1279,9 @@ function Invoices() {
               {filteredInvoices.length === 0 && (
                 <tr>
                   <td colSpan="10" className="invoice-empty">
-                    No matching invoice records found.
+                    {storageError
+                      ? "Invoice records are unavailable until the storage issue is resolved."
+                      : "No invoice records found. Create a record when a genuine company transaction requires one."}
                   </td>
                 </tr>
               )}
@@ -1089,10 +1292,10 @@ function Invoices() {
         <p className="invoice-note">
           Customer invoices are published to customer records only after Finance
           issues them. Viewing-fee invoices update the linked viewing request to
-          awaiting payment. Supplier bills remain internal. Manual supplier
-          payment entries do not verify customer payments. Payment-provider
-          verification, official tax documents, permissions and secure record
-          storage require backend integration.
+          awaiting payment. Supplier bills remain internal. Manually recorded
+          supplier payments are not independently verified. Payment-provider
+          verification, official tax documents, secure permissions and protected
+          record storage require backend integration.
         </p>
       </div>
     </div>
