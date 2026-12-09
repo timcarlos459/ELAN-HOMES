@@ -4,6 +4,7 @@ import "./CustomersReservations.css";
 import CustomerRecords from "./CustomerRecords";
 import Overview from "./Overview";
 import ViewingRequestsWorkspace from "./ViewingRequestsWorkspace";
+import GeneralEnquiriesWorkspace from "./GeneralEnquiriesWorkspace";
 import StayReservationsWorkspace from "./StayReservationsWorkspace";
 import CustomerChangesWorkspace from "./CustomerChangesWorkspace";
 import DepartmentCoordinationWorkspace from "./DepartmentCoordinationWorkspace";
@@ -17,6 +18,7 @@ import {
   readEnquiries,
   isViewingRequest,
   isStayReservation,
+  isGeneralEnquiry,
   getCustomerRequests,
   getCustomerName,
   getCustomerEmail,
@@ -52,6 +54,7 @@ const sections = [
   { id: "overview", label: "Department Overview" },
   { id: "customers", label: "Customer Records" },
   { id: "viewings", label: "Property Viewings" },
+  { id: "general-enquiries", label: "General Enquiries" },
   { id: "reservations", label: "Stay Reservations" },
   { id: "changes", label: "Changes & Cancellations" },
   { id: "coordination", label: "Department Coordination" },
@@ -128,6 +131,9 @@ function CustomersReservations() {
 
   // PROPERTY VIEWING REQUESTS
   const viewingRequests = enquiries.filter(isViewingRequest);
+
+  // GENERAL PROPERTY AND LAND ENQUIRIES
+  const generalEnquiries = enquiries.filter(isGeneralEnquiry);
 
   // STAY RESERVATIONS
   // Customer and enquiry information comes from elanEnquiries.
@@ -331,7 +337,6 @@ function CustomersReservations() {
   );
 
   // OVERVIEW FOLLOW-UP COUNT
-  // Count actual outstanding follow-up tasks, not unfinished enquiries.
   const pendingFollowUps = enquiries.reduce((total, record) => {
     const followUps = Array.isArray(record.followUps) ? record.followUps : [];
 
@@ -354,6 +359,14 @@ function CustomersReservations() {
 
       case "viewings":
         return <ViewingRequestsWorkspace requests={viewingRequests} />;
+
+      case "general-enquiries":
+        return (
+          <GeneralEnquiriesWorkspace
+            enquiries={generalEnquiries}
+            onEnquiriesUpdated={setEnquiries}
+          />
+        );
 
       case "reservations":
         return <StayReservationsWorkspace requests={stayReservations} />;
@@ -394,6 +407,7 @@ function CustomersReservations() {
           <Overview
             totalCustomers={customers.length}
             totalViewings={viewingRequests.length}
+            totalGeneralEnquiries={generalEnquiries.length}
             totalReservations={stayReservations.length}
             totalFollowUps={pendingFollowUps}
           />

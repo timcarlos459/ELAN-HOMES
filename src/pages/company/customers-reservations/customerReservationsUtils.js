@@ -51,6 +51,16 @@ export const isStayReservation = (record) => {
   );
 };
 
+/* GENERAL CUSTOMER ENQUIRIES */
+
+export const isGeneralEnquiry = (record) => {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    return false;
+  }
+
+  return !isViewingRequest(record) && !isStayReservation(record);
+};
+
 /* VIEWING DETAILS */
 
 export const getViewingDate = (record) =>

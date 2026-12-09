@@ -3,6 +3,7 @@ import "./Overview.css";
 function Overview({
   totalCustomers = 0,
   totalViewings = 0,
+  totalGeneralEnquiries = 0,
   totalReservations = 0,
   totalFollowUps = 0,
 }) {
@@ -15,9 +16,9 @@ function Overview({
           <h2>Customers & Reservations</h2>
 
           <p>
-            Coordinate customer relationships, property viewings and short-stay
-            reservations while working closely with Property & Accommodation and
-            Customer Service.
+            Coordinate customer relationships, general enquiries, property
+            viewings and short-stay reservations while working closely with
+            Property & Accommodation and Customer Service.
           </p>
         </div>
       </div>
@@ -33,6 +34,12 @@ function Overview({
           label="Viewing Requests"
           value={totalViewings}
           description="Property viewing enquiries"
+        />
+
+        <StatCard
+          label="General Enquiries"
+          value={totalGeneralEnquiries}
+          description="Property and land enquiries"
         />
 
         <StatCard
@@ -55,6 +62,11 @@ function Overview({
           <Responsibility
             title="Customer Management"
             description="Maintain customer records, contact information and customer interaction history."
+          />
+
+          <Responsibility
+            title="General Enquiries"
+            description="Review property and land enquiries, coordinate responses and keep customers informed."
           />
 
           <Responsibility
@@ -85,7 +97,7 @@ function Overview({
 
             <p>
               Receives selected property details, listing information and
-              availability updates for viewings and reservations.
+              availability updates for enquiries, viewings and reservations.
             </p>
           </div>
 
