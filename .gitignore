@@ -24,3 +24,11 @@ dist-ssr
 *.sw?
 # Supabase temporary files
 supabase/.temp/
+# Local database backups and reconciliation records
+/local-db-backups/
+/operations-backend/local-db-backups/
+/operations-backend/local_recorded_*.sql
+
+# Migration review backups (not executable migrations)
+/operations-backend/supabase/migrations/*.review-backup.sql
+/operations-backend/supabase/migrations/*.sql.review-backup
