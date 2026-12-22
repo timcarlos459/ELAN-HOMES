@@ -32,3 +32,9 @@ supabase/.temp/
 # Migration review backups (not executable migrations)
 /operations-backend/supabase/migrations/*.review-backup.sql
 /operations-backend/supabase/migrations/*.sql.review-backup
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example

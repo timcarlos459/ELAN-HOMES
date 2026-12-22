@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import SEO from "../components/SEO";
+import { supabase } from "../lib/supabaseClient";
 import "./SignIn.css";
 
 export default function SignIn() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [formData, setFormData] = useState({
     email: "",
@@ -45,17 +49,59 @@ export default function SignIn() {
   };
 
   // HANDLE SIGN-IN
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    // Frontend demonstration only.
-    // Real authentication, email OTP verification,
-    // account sessions and role-based redirection
-    // will be connected through the secure backend.
+    if (isSubmitting) return;
 
-    alert(
-      "Sign-in is not yet activated. Secure account authentication will be available when the backend is connected.",
-    );
+    setIsSubmitting(true);
+    setErrorMessage("");
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+      });
+
+      if (error) {
+        if (error.code === "email_not_confirmed") {
+          throw new Error(
+            "Please confirm your email address using the link sent to your inbox before signing in.",
+          );
+        }
+
+        if (error.code === "invalid_credentials") {
+          throw new Error("The email address or password is incorrect.");
+        }
+
+        throw new Error(
+          "We could not sign you in. Please try again shortly.",
+        );
+      }
+
+      if (!data.session || !data.user) {
+        throw new Error(
+          "Sign-in could not be completed. Please try again.",
+        );
+      }
+
+      if (!data.user.email_confirmed_at) {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new Error(
+          "Please confirm your email address before signing in.",
+        );
+      }
+
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      console.error("Sign-in error:", error);
+      setErrorMessage(
+        error.message ||
+          "We could not sign you in. Please check your details and try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -151,8 +197,18 @@ export default function SignIn() {
 
           {/* SUBMIT */}
 
-          <button type="submit" className="signin-submit">
-            SIGN IN
+          {errorMessage && (
+            <p className="signin-subtitle" role="alert">
+              {errorMessage}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="signin-submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "SIGNING IN..." : "SIGN IN"}
           </button>
         </form>
 
@@ -170,7 +226,7 @@ export default function SignIn() {
 
         <p className="signin-footer">
           By continuing, you agree to our{" "}
-          <Link to="/terms">Terms of Service</Link> and{" "}
+          <Link to="/terms-and-conditions">Terms of Service</Link> and{" "}
           <Link to="/privacy-policy">Privacy Policy</Link>.
         </p>
 

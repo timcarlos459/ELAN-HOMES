@@ -1,14 +1,13 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
+import { supabase } from "../lib/supabaseClient";
 import "./ResetPassword.css";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const email = searchParams.get("email") || "";
   const requestedRedirect = searchParams.get("redirect");
 
   const redirectTo =
@@ -19,6 +18,11 @@ export default function ResetPassword() {
       ? requestedRedirect
       : "/account";
 
+  const [email, setEmail] = useState("");
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [hasRecoverySession, setHasRecoverySession] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [formData, setFormData] = useState({
     password: "",
     confirmPassword: "",
@@ -28,6 +32,68 @@ export default function ResetPassword() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const updateSessionState = (session) => {
+      if (!active) return;
+
+      if (session?.user) {
+        setHasRecoverySession(true);
+        setEmail(session.user.email || "");
+        setError("");
+      } else {
+        setHasRecoverySession(false);
+        setEmail("");
+      }
+
+      setIsCheckingSession(false);
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") {
+        updateSessionState(session);
+      }
+    });
+
+    const checkSession = async () => {
+      try {
+        const { data, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (!active) return;
+
+        if (sessionError || !data.session?.user) {
+          updateSessionState(null);
+          setError(
+            "This password-reset link is invalid or has expired. Please request a new password-reset link.",
+          );
+          return;
+        }
+
+        updateSessionState(data.session);
+      } catch (sessionError) {
+        if (!active) return;
+
+        console.error("Password recovery session check failed:", sessionError);
+
+        updateSessionState(null);
+        setError(
+          "We could not verify your password-reset session. Please request a new reset link.",
+        );
+      }
+    };
+
+    checkSession();
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const passwordChecks = {
     length: formData.password.length >= 8,
@@ -50,13 +116,16 @@ export default function ResetPassword() {
     setError("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setError("");
 
-    if (!email.trim()) {
+    if (isCheckingSession || !hasRecoverySession) {
       setError(
-        "Your email address is missing. Please restart the password reset process.",
+        "Your password-reset session is unavailable. Please request a new reset link.",
       );
       return;
     }
@@ -71,16 +140,50 @@ export default function ResetPassword() {
       return;
     }
 
-    // Frontend demonstration only.
-    // The backend will verify the OTP session, securely hash
-    // the new password and update the customer's account.
+    setIsSubmitting(true);
 
-    setSuccess(true);
+    try {
+      const { data, error: updateError } =
+        await supabase.auth.updateUser({
+          password: formData.password,
+        });
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      if (!data.user) {
+        throw new Error("Supabase did not confirm the password update.");
+      }
+
+      const { error: signOutError } =
+        await supabase.auth.signOut({ scope: "local" });
+
+      if (signOutError) {
+        console.warn(
+          "The password was updated, but local sign-out could not be completed:",
+          signOutError,
+        );
+      }
+
+      setSuccess(true);
+    } catch (requestError) {
+      console.error("Password update failed:", requestError);
+
+      setError(
+        "We could not update your password. Your reset link may have expired. Please try again or request a new link.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleReturnToSignIn = () => {
     navigate(`/signin?redirect=${encodeURIComponent(redirectTo)}`);
   };
+
+  const forgotPasswordLink =
+    `/forgot-password?redirect=${encodeURIComponent(redirectTo)}`;
 
   return (
     <main className="reset-password-page">
@@ -111,130 +214,159 @@ export default function ResetPassword() {
               )}
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div className="reset-password-field">
-                <label htmlFor="password">New Password</label>
+            {isCheckingSession ? (
+              <p role="status">
+                Verifying your password-reset link...
+              </p>
+            ) : !hasRecoverySession ? (
+              <>
+                {error && (
+                  <p className="reset-password-error" role="alert">
+                    {error}
+                  </p>
+                )}
 
-                <div className="reset-password-input-wrapper">
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Create a new password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    required
-                  />
+                <Link
+                  to={forgotPasswordLink}
+                  className="reset-password-back"
+                >
+                  REQUEST A NEW RESET LINK
+                </Link>
+              </>
+            ) : (
+              <>
+                <form onSubmit={handleSubmit}>
+                  <div className="reset-password-field">
+                    <label htmlFor="password">New Password</label>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={
-                      showPassword ? "Hide new password" : "Show new password"
-                    }
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
+                    <div className="reset-password-input-wrapper">
+                      <input
+                        id="password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Create a new password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        autoComplete="new-password"
+                        required
+                        disabled={isSubmitting}
+                      />
 
-              <div className="reset-password-requirements">
-                <p>Your password must contain:</p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowPassword((previous) => !previous)
+                        }
+                        aria-label={
+                          showPassword
+                            ? "Hide new password"
+                            : "Show new password"
+                        }
+                        aria-pressed={showPassword}
+                        disabled={isSubmitting}
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </div>
 
-                <ul>
-                  <li className={passwordChecks.length ? "valid" : ""}>
-                    At least 8 characters
-                  </li>
-                  <li className={passwordChecks.uppercase ? "valid" : ""}>
-                    One uppercase letter
-                  </li>
-                  <li className={passwordChecks.lowercase ? "valid" : ""}>
-                    One lowercase letter
-                  </li>
-                  <li className={passwordChecks.number ? "valid" : ""}>
-                    One number
-                  </li>
-                  <li className={passwordChecks.special ? "valid" : ""}>
-                    One special character
-                  </li>
-                </ul>
-              </div>
+                  <div className="reset-password-requirements">
+                    <p>Your password must contain:</p>
 
-              <div className="reset-password-field">
-                <label htmlFor="confirmPassword">
-                  Confirm New Password
-                </label>
+                    <ul>
+                      <li className={passwordChecks.length ? "valid" : ""}>
+                        At least 8 characters
+                      </li>
+                      <li className={passwordChecks.uppercase ? "valid" : ""}>
+                        One uppercase letter
+                      </li>
+                      <li className={passwordChecks.lowercase ? "valid" : ""}>
+                        One lowercase letter
+                      </li>
+                      <li className={passwordChecks.number ? "valid" : ""}>
+                        One number
+                      </li>
+                      <li className={passwordChecks.special ? "valid" : ""}>
+                        One special character
+                      </li>
+                    </ul>
+                  </div>
 
-                <div className="reset-password-input-wrapper">
-                  <input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your new password"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    required
-                  />
+                  <div className="reset-password-field">
+                    <label htmlFor="confirmPassword">
+                      Confirm New Password
+                    </label>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowConfirmPassword((previous) => !previous)
-                    }
-                    aria-label={
-                      showConfirmPassword
-                        ? "Hide confirmation password"
-                        : "Show confirmation password"
-                    }
-                    aria-pressed={showConfirmPassword}
-                  >
-                    {showConfirmPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
+                    <div className="reset-password-input-wrapper">
+                      <input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type={showConfirmPassword ? "text" : "password"}
+                        placeholder="Confirm your new password"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        autoComplete="new-password"
+                        required
+                        disabled={isSubmitting}
+                      />
 
-                {formData.confirmPassword &&
-                  formData.password !== formData.confirmPassword && (
-                    <p className="reset-password-mismatch">
-                      Passwords do not match.
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowConfirmPassword((previous) => !previous)
+                        }
+                        aria-label={
+                          showConfirmPassword
+                            ? "Hide confirmation password"
+                            : "Show confirmation password"
+                        }
+                        aria-pressed={showConfirmPassword}
+                        disabled={isSubmitting}
+                      >
+                        {showConfirmPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+
+                    {formData.confirmPassword &&
+                      formData.password !== formData.confirmPassword && (
+                        <p className="reset-password-mismatch">
+                          Passwords do not match.
+                        </p>
+                      )}
+                  </div>
+
+                  {error && (
+                    <p className="reset-password-error" role="alert">
+                      {error}
                     </p>
                   )}
-              </div>
 
-              {error && (
-                <p className="reset-password-error" role="alert">
-                  {error}
-                </p>
-              )}
+                  <button
+                    type="submit"
+                    className="reset-password-submit"
+                    disabled={isSubmitting || !isPasswordStrong}
+                  >
+                    {isSubmitting ? "UPDATING PASSWORD..." : "RESET PASSWORD"}
+                  </button>
+                </form>
 
-              <button
-                type="submit"
-                className="reset-password-submit"
-                disabled={!email.trim()}
-              >
-                RESET PASSWORD
-              </button>
-            </form>
-
-            <Link
-              to={`/verify-otp?email=${encodeURIComponent(email)}&redirect=${encodeURIComponent(redirectTo)}`}
-              className="reset-password-back"
-            >
-              ← Back to Email Verification
-            </Link>
+                <Link
+                  to={forgotPasswordLink}
+                  className="reset-password-back"
+                >
+                  REQUEST A NEW RESET LINK
+                </Link>
+              </>
+            )}
           </>
         ) : (
           <div className="reset-password-success">
             <span>ACCOUNT SECURITY</span>
-            <h1>Password Reset Prepared</h1>
+            <h1>Password Reset Successful</h1>
 
             <p>
-              Your new password has passed the frontend checks. No account
-              password has been changed yet. The secure backend must verify
-              your OTP session and update your password before the reset
-              becomes effective.
+              Your password has been updated successfully. You can now sign
+              in securely using your new password.
             </p>
 
             <button

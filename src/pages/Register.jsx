@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import SEO from "../components/SEO";
-import { createCustomer, findCustomerByEmail } from "../data/customerStore";
+import { supabase } from "../lib/supabaseClient";
 import "./Register.css";
 
 const CURATOR_CATEGORIES = [
@@ -24,55 +24,6 @@ const CURATOR_CATEGORIES = [
     description: "B&Bs, holiday homes and short-stay accommodation.",
   },
 ];
-
-const CURATOR_REGISTRY_KEY = "elanCurators";
-const CURATOR_APPLICATION_KEY = "elanCuratorApplication";
-
-const getSavedCurators = () => {
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem(CURATOR_REGISTRY_KEY) || "[]",
-    );
-
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
-};
-
-const generateCuratorId = () => {
-  const curators = getSavedCurators();
-
-  let highestNumber = 0;
-
-  curators.forEach((curator) => {
-    const id = curator.curatorId || curator.id || "";
-    const match = id.match(/^CUR-(\d+)$/);
-
-    if (match) {
-      highestNumber = Math.max(highestNumber, Number(match[1]));
-    }
-  });
-
-  try {
-    const savedApplication = JSON.parse(
-      localStorage.getItem(CURATOR_APPLICATION_KEY) || "null",
-    );
-
-    const savedId =
-      savedApplication?.curatorId || savedApplication?.profile?.curatorId || "";
-
-    const match = savedId.match(/^CUR-(\d+)$/);
-
-    if (match) {
-      highestNumber = Math.max(highestNumber, Number(match[1]));
-    }
-  } catch {
-    // Continue with the registry records.
-  }
-
-  return `CUR-${String(highestNumber + 1).padStart(4, "0")}`;
-};
 
 export default function Register() {
   const [searchParams] = useSearchParams();
@@ -102,6 +53,7 @@ export default function Register() {
     password: "",
     confirmPassword: "",
     acceptedTerms: false,
+    acknowledgedPrivacy: false,
   });
 
   const handleChange = (e) => {
@@ -142,11 +94,12 @@ export default function Register() {
       password.length >= 8 &&
       /[A-Z]/.test(password) &&
       /[a-z]/.test(password) &&
-      /[0-9]/.test(password)
+      /[0-9]/.test(password) &&
+      /[^A-Za-z0-9]/.test(password)
     );
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!formData.accountType) {
@@ -162,8 +115,16 @@ export default function Register() {
       return;
     }
 
-    if (!formData.firstName.trim() || !formData.lastName.trim()) {
+    const firstName = formData.firstName.trim();
+    const lastName = formData.lastName.trim();
+
+    if (!firstName || !lastName) {
       alert("Please enter your first and last name.");
+      return;
+    }
+
+    if (firstName.length > 80 || lastName.length > 80) {
+      alert("First and last names must not exceed 80 characters.");
       return;
     }
 
@@ -178,14 +139,14 @@ export default function Register() {
     const normalizedPhone = formData.phone.replace(/[\s-]/g, "");
     const phonePattern = /^(?:\+254|254|0)(?:7\d{8}|1\d{8})$/;
 
-    if (!phonePattern.test(normalizedPhone)) {
+    if (normalizedPhone.length > 15 || !phonePattern.test(normalizedPhone)) {
       alert("Please enter a valid Kenyan phone number.");
       return;
     }
 
     if (!validatePassword(formData.password)) {
       alert(
-        "Password must contain at least 8 characters, one uppercase letter, one lowercase letter and one number.",
+        "Password must contain at least 8 characters, one uppercase letter, one lowercase letter, one number and one symbol.",
       );
       return;
     }
@@ -195,138 +156,104 @@ export default function Register() {
       return;
     }
 
-    if (!formData.acceptedTerms) {
-      alert("Please accept the Terms of Service and Privacy Policy.");
+    if (!formData.acceptedTerms || !formData.acknowledgedPrivacy) {
+      alert(
+        "Please agree to the Terms and Conditions and acknowledge the Privacy Policy.",
+      );
       return;
     }
 
-    // CURATOR REGISTRATION
-    if (formData.accountType === "curator") {
-      try {
-        const existingCurators = getSavedCurators();
+    const callbackUrl = new URL("/auth/callback", window.location.origin);
+    callbackUrl.searchParams.set("redirect", redirectTo);
 
-        const existingCurator = existingCurators.find(
-          (curator) =>
-            curator.profile?.email?.toLowerCase() === email ||
-            curator.email?.toLowerCase() === email,
+    try {
+      // Retrieve the currently published and effective policy versions.
+      const { data: policies, error: policyError } = await supabase
+        .from("policy_documents")
+        .select("document_type, version")
+        .in("document_type", ["terms", "privacy"])
+        .eq("document_status", "published")
+        .lte("effective_at", new Date().toISOString());
+
+      if (policyError) {
+        console.error("Policy lookup error:", policyError);
+
+        throw new Error(
+          "We could not verify the current policy documents. Please try again later.",
         );
-
-        if (existingCurator) {
-          alert(
-            `A Curator registration already exists for this email.\n\nCurator ID: ${
-              existingCurator.curatorId || existingCurator.id
-            }`,
-          );
-          return;
-        }
-
-        const curatorId = generateCuratorId();
-        const curatorName = `${formData.firstName.trim()} ${formData.lastName.trim()}`;
-
-        const now = new Date().toISOString();
-
-        const profile = {
-          curatorId,
-          curatorName,
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim(),
-          email,
-          phone: normalizedPhone,
-          businessName: "",
-          businessType: "",
-          county: "",
-          town: "",
-          categories: [...formData.curatorCategories],
-          description: "",
-        };
-
-        const application = {
-          curatorId,
-          curatorName,
-          accountType: "curator",
-          profile,
-          status: "not_submitted",
-          registeredAt: now,
-        };
-
-        const updatedCurators = [
-          ...existingCurators,
-          {
-            curatorId,
-            curatorName,
-            email,
-            status: "not_submitted",
-            registeredAt: now,
-            profile,
-          },
-        ];
-
-        localStorage.setItem(
-          CURATOR_REGISTRY_KEY,
-          JSON.stringify(updatedCurators),
-        );
-
-        localStorage.setItem(
-          CURATOR_APPLICATION_KEY,
-          JSON.stringify(application),
-        );
-
-        alert(
-          `Your ÉLAN HOMES Curator registration has been saved.\n\nYour Curator ID is:\n${curatorId}\n\nName: ${curatorName}\n\nYour selected categories have been recorded.\n\nPlease keep your Curator ID safe. You will use it to identify your listings and future commission records.\n\nYour profile still needs to be completed and submitted for ÉLAN HOMES review.\n\nThis is a browser demonstration. Secure account creation and approval will be connected through the backend.`,
-        );
-
-        return;
-      } catch (error) {
-        console.error("Curator registration error:", error);
-
-        alert(
-          "Your registration could not be saved in this browser. Please try again.",
-        );
-
-        return;
       }
-    }
 
-    // EXPLORER CUSTOMER REGISTRATION
-    if (formData.accountType === "explorer") {
-      try {
-        const existingCustomer = findCustomerByEmail(email);
+      const termsPolicy = policies?.find(
+        (policy) => policy.document_type === "terms",
+      );
 
-        if (existingCustomer) {
-          alert(
-            "A customer record already exists for this email address. Please sign in instead.",
-          );
-          return;
-        }
+      const privacyPolicy = policies?.find(
+        (policy) => policy.document_type === "privacy",
+      );
 
-        const result = createCustomer({
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim(),
-          email,
-          phone: normalizedPhone,
-        });
-
-        if (!result.created) {
-          alert(
-            "A customer record already exists for this email address. Please sign in instead.",
-          );
-          return;
-        }
-
-        alert(
-          `Your ÉLAN HOMES Explorer registration details have been saved.\n\nCustomer ID: ${result.customer.customerId}\n\nName: ${result.customer.fullName}\n\nYour customer record has been added to the Customers & Reservations system.\n\nAccount creation and email OTP verification will become available when secure authentication is connected.`,
+      if (!termsPolicy || !privacyPolicy) {
+        throw new Error(
+          "Registration is temporarily unavailable because the current Terms and Privacy Policy versions have not yet been published.",
         );
-
-        return;
-      } catch (error) {
-        console.error("Explorer registration error:", error);
-
-        alert(
-          "Your customer details could not be saved in this browser. Please try again.",
-        );
-
-        return;
       }
+
+      const metadata = {
+        first_name: firstName,
+        last_name: lastName,
+        phone: normalizedPhone,
+        account_type: formData.accountType,
+        curator_categories:
+          formData.accountType === "curator"
+            ? [...new Set(formData.curatorCategories)].sort()
+            : [],
+        registration_redirect: redirectTo,
+        terms_version: termsPolicy.version,
+        terms_accepted: true,
+        privacy_version: privacyPolicy.version,
+        privacy_acknowledged: true,
+      };
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: formData.password,
+        options: {
+          emailRedirectTo: callbackUrl.toString(),
+          data: metadata,
+        },
+      });
+
+      if (error) {
+        const message = error.message?.toLowerCase() || "";
+
+        if (
+          message.includes("already registered") ||
+          message.includes("already exists")
+        ) {
+          alert(
+            "If this email address is eligible for registration, a confirmation email will be sent. Please check your inbox and spam folder.",
+          );
+          return;
+        }
+
+        throw error;
+      }
+
+      if (!data.user) {
+        throw new Error(
+          "Registration could not be started. Please try again.",
+        );
+      }
+
+      alert(
+        "Your registration request has been received. Please check your email for the Supabase confirmation link and follow it to verify your address.\n\nYour customer profile and any Curator application will be completed after your email is verified.",
+      );
+    } catch (error) {
+      console.error("Supabase registration error:", error);
+
+      alert(
+        error.message ||
+          "We could not submit your registration. Please try again.",
+      );
     }
   };
 
@@ -637,9 +564,27 @@ export default function Register() {
             <span>
               I agree to the{" "}
               <Link to="/terms-and-conditions" target="_blank">
-                Terms of Service
-              </Link>{" "}
-              and{" "}
+                Terms and Conditions
+              </Link>
+              .
+            </span>
+          </label>
+
+          <label className="register-terms">
+            <input
+              type="checkbox"
+              checked={formData.acknowledgedPrivacy}
+              onChange={(e) =>
+                setFormData((previous) => ({
+                  ...previous,
+                  acknowledgedPrivacy: e.target.checked,
+                }))
+              }
+              required
+            />
+
+            <span>
+              I acknowledge that I have read the{" "}
               <Link to="/privacy-policy" target="_blank">
                 Privacy Policy
               </Link>
