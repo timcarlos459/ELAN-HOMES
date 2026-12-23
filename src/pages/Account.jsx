@@ -114,21 +114,21 @@ export default function Account() {
   return (
     <main className="account-page">
       <SEO
-        title="Customer Dashboard | Ã‰LAN HOMES"
-        description="Manage your Ã‰LAN HOMES profile, saved listings, bookings and customer support."
+        title="Customer Dashboard | ÉLAN HOMES"
+        description="Manage your ÉLAN HOMES profile, saved listings, bookings and customer support."
         noindex={true}
       />
 
       {/* ACCOUNT HEADER */}
       <section className="account-header">
         <div>
-          <p className="account-eyebrow">Ã‰LAN HOMES EXPLORER</p>
+          <p className="account-eyebrow">ÉLAN HOMES EXPLORER</p>
           <h1>Customer Dashboard</h1>
           <p>Manage your property journey and accommodation bookings.</p>
         </div>
 
         <Link to="/" className="account-home-link">
-          Back to Home â†—
+          Back to Home ↗
         </Link>
       </section>
 
@@ -136,11 +136,11 @@ export default function Account() {
       <section className="account-layout">
         {/* SIDEBAR */}
         <aside className="account-sidebar">
-          <div className="account-avatar">Ã‰H</div>
+          <div className="account-avatar">ÉH</div>
 
           <h2>{loading ? "Loading..." : displayName}</h2>
 
-          <p>Ã‰LAN EXPLORER</p>
+          <p>ÉLAN EXPLORER</p>
 
           <nav className="account-side-nav" aria-label="Account navigation">
             <a href="#overview" className="active">
@@ -161,7 +161,7 @@ export default function Account() {
             onClick={handleSignOut}
             disabled={signingOut}
           >
-            {signingOut ? "SIGNING OUT..." : "SIGN OUT â†—"}
+            {signingOut ? "SIGNING OUT..." : "SIGN OUT ↗"}
           </button>
         </aside>
 
@@ -179,7 +179,9 @@ export default function Account() {
               <span>YOUR ACCOUNT OVERVIEW</span>
 
               <h2>
-                {loading ? "Welcome to Ã‰LAN HOMES." : `${displayName}, welcome to Ã‰LAN HOMES.`}
+                {loading
+                  ? "Welcome to ÉLAN HOMES."
+                  : `${displayName}, welcome to ÉLAN HOMES.`}
               </h2>
 
               <p>
@@ -188,48 +190,48 @@ export default function Account() {
                 enquiries.
               </p>
 
-              <Link to="/properties">EXPLORE PROPERTIES â†—</Link>
+              <Link to="/properties">EXPLORE PROPERTIES ↗</Link>
             </div>
 
-            <div className="account-welcome-mark">Ã‰</div>
+            <div className="account-welcome-mark">É</div>
           </section>
 
           {/* QUICK ACCESS SHORTCUTS */}
           <section className="account-shortcuts">
             <Link to="/saved" className="account-shortcut">
-              <span className="account-shortcut-icon">â™¡</span>
+              <span className="account-shortcut-icon">♡</span>
               <div>
                 <h3>Saved Listings</h3>
                 <p>Access your favourite properties, land and stays.</p>
               </div>
-              <span className="account-shortcut-arrow">â†—</span>
+              <span className="account-shortcut-arrow">↗</span>
             </Link>
 
             <Link to="/bookings" className="account-shortcut">
-              <span className="account-shortcut-icon">â–¤</span>
+              <span className="account-shortcut-icon">▣</span>
               <div>
                 <h3>My Bookings</h3>
                 <p>View your accommodation booking records.</p>
               </div>
-              <span className="account-shortcut-arrow">â†—</span>
+              <span className="account-shortcut-arrow">↗</span>
             </Link>
 
             <Link to="/properties" className="account-shortcut">
-              <span className="account-shortcut-icon">âŒ‚</span>
+              <span className="account-shortcut-icon">⌂</span>
               <div>
                 <h3>Explore Properties</h3>
                 <p>Discover available properties across Kenya.</p>
               </div>
-              <span className="account-shortcut-arrow">â†—</span>
+              <span className="account-shortcut-arrow">↗</span>
             </Link>
 
             <Link to="/stays" className="account-shortcut">
-              <span className="account-shortcut-icon">âŒ‘</span>
+              <span className="account-shortcut-icon">⌑</span>
               <div>
                 <h3>Explore Stays</h3>
                 <p>Find accommodation for your next trip.</p>
               </div>
-              <span className="account-shortcut-arrow">â†—</span>
+              <span className="account-shortcut-arrow">↗</span>
             </Link>
           </section>
 
@@ -252,7 +254,7 @@ export default function Account() {
                 </p>
               </div>
 
-              <Link to="/properties">EXPLORE PROPERTIES â†—</Link>
+              <Link to="/properties">EXPLORE PROPERTIES ↗</Link>
             </div>
           </section>
 
@@ -347,10 +349,18 @@ export default function Account() {
                   </div>
                 </div>
 
-                <p role="status" style={{ marginTop: "20px", fontSize: "12px", color: "#777", lineHeight: 1.7 }}>
+                <p
+                  role="status"
+                  style={{
+                    marginTop: "20px",
+                    fontSize: "12px",
+                    color: "#777",
+                    lineHeight: 1.7,
+                  }}
+                >
                   Your registered details are securely displayed from your
-                  customer account. Profile editing will be available through
-                  a secure account update process.
+                  customer account. Profile editing will be available through a
+                  secure account update process.
                 </p>
               </>
             )}
@@ -359,7 +369,7 @@ export default function Account() {
           {/* CUSTOMER SUPPORT */}
           <section className="account-settings-section" id="support">
             <div>
-              <span>Ã‰LAN HOMES ASSISTANCE</span>
+              <span>ÉLAN HOMES ASSISTANCE</span>
               <h2>Customer Support</h2>
               <p>
                 Get assistance with general questions or contact our team about
@@ -367,7 +377,7 @@ export default function Account() {
               </p>
             </div>
 
-            <Link to="/contact">CONTACT Ã‰LAN HOMES â†—</Link>
+            <Link to="/contact">CONTACT ÉLAN HOMES ↗</Link>
           </section>
 
           {/* ACCOUNT SECURITY */}
@@ -381,7 +391,7 @@ export default function Account() {
               </p>
             </div>
 
-            <Link to="/account/security">MANAGE ACCOUNT SECURITY â†—</Link>
+            <Link to="/account/security">MANAGE ACCOUNT SECURITY ↗</Link>
           </section>
         </div>
       </section>
