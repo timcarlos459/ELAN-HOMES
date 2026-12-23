@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   readProperties,
   subscribeToPropertyUpdates,
 } from "../data/propertyStore";
 import { getSavedListings, toggleSavedListing } from "../utils/savedListings";
+import { supabase } from "../lib/supabaseClient";
 import SEO from "../components/SEO";
 import "./PropertyDetails.css";
 
 export default function PropertyDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   /* =====================================
      SHARED PROPERTY INVENTORY
@@ -81,6 +83,7 @@ export default function PropertyDetails() {
   const [savedListings, setSavedListings] = useState(() => getSavedListings());
 
   const [showAccountOptions, setShowAccountOptions] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(false);
 
   /* =====================================
      SAFE GALLERY IMAGE INDEX
@@ -111,20 +114,51 @@ export default function PropertyDetails() {
      VIEWING REQUEST LINKS
   ===================================== */
 
-  // Connect directly to the existing central enquiry form.
   const viewingRequestPath = property
     ? `/enquiry/property/${property.id}?type=viewing`
     : "/properties";
 
-  // Preserve the viewing request destination through sign-in.
   const signInLink = `/signin?redirect=${encodeURIComponent(
     viewingRequestPath,
   )}`;
 
-  // Preserve the viewing request destination through registration.
   const registerLink = `/register?redirect=${encodeURIComponent(
     viewingRequestPath,
   )}`;
+
+  /* =====================================
+     PROPERTY VIEWING AUTHENTICATION
+  ===================================== */
+
+  const handleArrangeViewing = async () => {
+    if (!property || checkingAuth) return;
+
+    setCheckingAuth(true);
+
+    try {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      if (session?.user) {
+        navigate(viewingRequestPath);
+        return;
+      }
+
+      setShowAccountOptions(true);
+    } catch (error) {
+      console.error("Property viewing authentication check failed:", error);
+
+      alert(
+        "We could not verify your account. Please refresh the page and try again.",
+      );
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
 
   /* =====================================
      PRICE FORMATTER
@@ -482,9 +516,10 @@ export default function PropertyDetails() {
                 <button
                   type="button"
                   className="property-enquiry-btn"
-                  onClick={() => setShowAccountOptions(true)}
+                  onClick={handleArrangeViewing}
+                  disabled={checkingAuth}
                 >
-                  Arrange a Viewing ↗
+                  {checkingAuth ? "CHECKING ACCOUNT..." : "Arrange a Viewing ↗"}
                 </button>
 
                 <p className="viewing-fee-notice">

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
+import { supabase } from "../lib/supabaseClient";
 import { readLand, subscribeToLandUpdates } from "../data/landStore";
 import "./LandDetails.css";
 
@@ -22,6 +23,7 @@ const isPubliclyAvailable = (land) =>
 
 export default function LandDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const [landListings, setLandListings] = useState(() => {
     try {
@@ -38,6 +40,7 @@ export default function LandDetails() {
 
   const imageIndex = gallerySelection.id === id ? gallerySelection.index : 0;
   const [showAccountOptions, setShowAccountOptions] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(false);
 
   /* =================================
      SYNC WITH SHARED INVENTORY
@@ -72,6 +75,44 @@ export default function LandDetails() {
   const registerLink = `/register?redirect=${encodeURIComponent(
     viewingRequestPath,
   )}`;
+
+  /* =================================
+     LAND VIEWING AUTHENTICATION
+  ================================= */
+
+  const handleRequestViewing = async () => {
+    if (!isAvailable || checkingAuth) return;
+
+    setCheckingAuth(true);
+
+    try {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      if (session?.user) {
+        navigate(viewingRequestPath);
+        return;
+      }
+
+      setShowAccountOptions(true);
+    } catch (error) {
+      console.error("Land viewing authentication check failed:", error);
+
+      alert(
+        "We could not verify your account. Please refresh the page and try again.",
+      );
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
+
+  /* =================================
+     ACCOUNT MODAL KEYBOARD CONTROL
+  ================================= */
 
   useEffect(() => {
     if (!showAccountOptions) return;
@@ -320,9 +361,12 @@ export default function LandDetails() {
                   <button
                     type="button"
                     className="land-details-viewing-button"
-                    onClick={() => setShowAccountOptions(true)}
+                    onClick={handleRequestViewing}
+                    disabled={checkingAuth}
                   >
-                    Request Land Viewing ↗
+                    {checkingAuth
+                      ? "CHECKING ACCOUNT..."
+                      : "Request Land Viewing ↗"}
                   </button>
 
                   <p className="land-details-fee-notice">

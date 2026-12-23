@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { readStays, subscribeToStayUpdates } from "../data/staysStore";
 import { getSavedListings, toggleSavedListing } from "../utils/savedListings";
 import {
@@ -7,6 +7,7 @@ import {
   getFirstUnavailableStayDate,
 } from "../utils/stayAvailability";
 import SEO from "../components/SEO";
+import { supabase } from "../lib/supabaseClient";
 import "./StayDetails.css";
 
 /* =================================
@@ -149,6 +150,7 @@ export default function StayDetails() {
 
 function StayDetailsContent() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   /* =================================
      SHARED STAYS INVENTORY
@@ -174,9 +176,9 @@ function StayDetailsContent() {
   const [savedListings, setSavedListings] = useState(() => getSavedListings());
 
   const [showAccountOptions, setShowAccountOptions] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(false);
 
   const [imageErrors, setImageErrors] = useState([]);
-
   const [mainImageError, setMainImageError] = useState(false);
 
   /* =================================
@@ -299,10 +301,12 @@ function StayDetailsContent() {
   const registerLink = `/register?redirect=${encodeURIComponent(enquiryLink)}`;
 
   /* =================================
-     BOOKING VALIDATION
+     BOOKING VALIDATION & AUTHENTICATION
   ================================= */
 
-  const handleContinueBooking = () => {
+  const handleContinueBooking = async () => {
+    if (checkingAuth) return;
+
     if (!checkIn || !checkOut) {
       alert("Please select your check-in and check-out dates.");
       return;
@@ -337,7 +341,33 @@ function StayDetailsContent() {
       return;
     }
 
-    setShowAccountOptions(true);
+    setCheckingAuth(true);
+
+    try {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) {
+        throw error;
+      }
+
+      if (session?.user) {
+        navigate(enquiryLink);
+        return;
+      }
+
+      setShowAccountOptions(true);
+    } catch (error) {
+      console.error("Booking authentication check failed:", error);
+
+      alert(
+        "We could not verify your account. Please refresh the page and try again.",
+      );
+    } finally {
+      setCheckingAuth(false);
+    }
   };
 
   /* =================================
@@ -822,8 +852,9 @@ function StayDetailsContent() {
               type="button"
               className="stay-booking-btn"
               onClick={handleContinueBooking}
+              disabled={checkingAuth}
             >
-              BOOK NOW
+              {checkingAuth ? "CHECKING ACCOUNT..." : "BOOK NOW"}
             </button>
 
             <p className="stay-booking-note">
