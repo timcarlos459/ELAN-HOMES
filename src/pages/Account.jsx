@@ -1,93 +1,134 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+﻿import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
+import { supabase } from "../lib/supabaseClient";
 import "./Account.css";
 
+const emptyProfile = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  customerNumber: "",
+  accountType: "",
+  accountStatus: "",
+};
+
 export default function Account() {
-  const [profile, setProfile] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-  });
+  const navigate = useNavigate();
 
+  const [profile, setProfile] = useState(emptyProfile);
+  const [loading, setLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  useEffect(() => {
+    let active = true;
 
-    setProfile((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+    async function loadProfile() {
+      setLoading(true);
+      setError("");
 
-    setError("");
-    setSuccess("");
-  };
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+        if (authError) throw authError;
 
-    setError("");
-    setSuccess("");
+        if (!user) {
+          navigate("/signin", { replace: true });
+          return;
+        }
 
-    const firstName = profile.firstName.trim();
-    const lastName = profile.lastName.trim();
-    const email = profile.email.trim().toLowerCase();
-    const phone = profile.phone.replace(/[\s()-]/g, "");
+        const { data, error: profileError } = await supabase
+          .from("customer_profiles")
+          .select(
+            "customer_number, first_name, last_name, phone, account_type, account_status",
+          )
+          .eq("user_id", user.id)
+          .maybeSingle();
 
-    if (!firstName || !lastName || !email || !phone) {
-      setError("Please complete all your personal information.");
-      return;
+        if (profileError) throw profileError;
+
+        if (!data) {
+          throw new Error(
+            "Your customer profile could not be found. Please contact customer support.",
+          );
+        }
+
+        if (active) {
+          setProfile({
+            firstName: data.first_name ?? "",
+            lastName: data.last_name ?? "",
+            email: user.email ?? "",
+            phone: data.phone ?? "",
+            customerNumber: data.customer_number ?? "",
+            accountType: data.account_type ?? "",
+            accountStatus: data.account_status ?? "",
+          });
+        }
+      } catch (err) {
+        if (active) {
+          console.error("Customer profile loading failed:", err);
+          setError(
+            err.message ||
+              "We could not load your account information. Please try again.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
+    loadProfile();
 
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-      setError(
-        "Please enter your phone number with the international country code, for example +254712345678.",
-      );
-      return;
-    }
-
-    setProfile((previous) => ({
-      ...previous,
-      firstName,
-      lastName,
-      email,
-      phone,
-    }));
-
-    setSuccess("Your profile details have been validated successfully.");
-  };
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   const displayName =
     `${profile.firstName} ${profile.lastName}`.trim() || "Welcome";
 
+  const handleSignOut = async () => {
+    if (signingOut) return;
+
+    setSigningOut(true);
+    setError("");
+
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+
+      if (signOutError) throw signOutError;
+
+      navigate("/signin", { replace: true });
+    } catch (err) {
+      console.error("Sign out failed:", err);
+      setError("We could not sign you out. Please try again.");
+      setSigningOut(false);
+    }
+  };
+
   return (
     <main className="account-page">
       <SEO
-        title="Customer Dashboard | ÉLAN HOMES"
-        description="Manage your ÉLAN HOMES profile, saved listings, bookings and customer support."
+        title="Customer Dashboard | Ã‰LAN HOMES"
+        description="Manage your Ã‰LAN HOMES profile, saved listings, bookings and customer support."
         noindex={true}
       />
 
       {/* ACCOUNT HEADER */}
       <section className="account-header">
         <div>
-          <p className="account-eyebrow">ÉLAN HOMES EXPLORER</p>
-
+          <p className="account-eyebrow">Ã‰LAN HOMES EXPLORER</p>
           <h1>Customer Dashboard</h1>
-
           <p>Manage your property journey and accommodation bookings.</p>
         </div>
 
         <Link to="/" className="account-home-link">
-          Back to Home ↗
+          Back to Home â†—
         </Link>
       </section>
 
@@ -95,11 +136,11 @@ export default function Account() {
       <section className="account-layout">
         {/* SIDEBAR */}
         <aside className="account-sidebar">
-          <div className="account-avatar">ÉH</div>
+          <div className="account-avatar">Ã‰H</div>
 
-          <h2>{displayName}</h2>
+          <h2>{loading ? "Loading..." : displayName}</h2>
 
-          <p>ÉLAN EXPLORER</p>
+          <p>Ã‰LAN EXPLORER</p>
 
           <nav className="account-side-nav" aria-label="Account navigation">
             <a href="#overview" className="active">
@@ -107,31 +148,39 @@ export default function Account() {
             </a>
 
             <a href="#profile">Personal Information</a>
-
             <Link to="/saved">Saved Listings</Link>
-
             <Link to="/bookings">My Bookings</Link>
-
             <a href="#viewing-requests">Viewing Requests</a>
-
             <a href="#support">Customer Support</a>
-
             <a href="#settings">Account Security</a>
           </nav>
 
-          <Link to="/signin" className="account-signout">
-            ACCOUNT SIGN IN ↗
-          </Link>
+          <button
+            type="button"
+            className="account-signout"
+            onClick={handleSignOut}
+            disabled={signingOut}
+          >
+            {signingOut ? "SIGNING OUT..." : "SIGN OUT â†—"}
+          </button>
         </aside>
 
         {/* MAIN CONTENT */}
         <div className="account-content">
+          {error && (
+            <p role="alert" className="account-form-error">
+              {error}
+            </p>
+          )}
+
           {/* DASHBOARD OVERVIEW */}
           <section className="account-welcome-card" id="overview">
             <div>
               <span>YOUR ACCOUNT OVERVIEW</span>
 
-              <h2>{displayName}, welcome to ÉLAN HOMES.</h2>
+              <h2>
+                {loading ? "Welcome to Ã‰LAN HOMES." : `${displayName}, welcome to Ã‰LAN HOMES.`}
+              </h2>
 
               <p>
                 Your personal space to discover properties, explore holiday
@@ -139,60 +188,48 @@ export default function Account() {
                 enquiries.
               </p>
 
-              <Link to="/properties">EXPLORE PROPERTIES ↗</Link>
+              <Link to="/properties">EXPLORE PROPERTIES â†—</Link>
             </div>
 
-            <div className="account-welcome-mark">É</div>
+            <div className="account-welcome-mark">Ã‰</div>
           </section>
 
           {/* QUICK ACCESS SHORTCUTS */}
           <section className="account-shortcuts">
             <Link to="/saved" className="account-shortcut">
-              <span className="account-shortcut-icon">♡</span>
-
+              <span className="account-shortcut-icon">â™¡</span>
               <div>
                 <h3>Saved Listings</h3>
-
                 <p>Access your favourite properties, land and stays.</p>
               </div>
-
-              <span className="account-shortcut-arrow">↗</span>
+              <span className="account-shortcut-arrow">â†—</span>
             </Link>
 
             <Link to="/bookings" className="account-shortcut">
-              <span className="account-shortcut-icon">▤</span>
-
+              <span className="account-shortcut-icon">â–¤</span>
               <div>
                 <h3>My Bookings</h3>
-
                 <p>View your accommodation booking records.</p>
               </div>
-
-              <span className="account-shortcut-arrow">↗</span>
+              <span className="account-shortcut-arrow">â†—</span>
             </Link>
 
             <Link to="/properties" className="account-shortcut">
-              <span className="account-shortcut-icon">⌂</span>
-
+              <span className="account-shortcut-icon">âŒ‚</span>
               <div>
                 <h3>Explore Properties</h3>
-
                 <p>Discover available properties across Kenya.</p>
               </div>
-
-              <span className="account-shortcut-arrow">↗</span>
+              <span className="account-shortcut-arrow">â†—</span>
             </Link>
 
             <Link to="/stays" className="account-shortcut">
-              <span className="account-shortcut-icon">⌑</span>
-
+              <span className="account-shortcut-icon">âŒ‘</span>
               <div>
                 <h3>Explore Stays</h3>
-
                 <p>Find accommodation for your next trip.</p>
               </div>
-
-              <span className="account-shortcut-arrow">↗</span>
+              <span className="account-shortcut-arrow">â†—</span>
             </Link>
           </section>
 
@@ -201,7 +238,6 @@ export default function Account() {
             <div className="account-section-heading">
               <div>
                 <span>PROPERTY SERVICES</span>
-
                 <h2>My Viewing Requests</h2>
               </div>
             </div>
@@ -209,7 +245,6 @@ export default function Account() {
             <div className="account-dashboard-notice">
               <div>
                 <h3>Property and Land Viewings</h3>
-
                 <p>
                   Your property and land viewing requests, scheduled
                   appointments and updates will appear here once customer
@@ -217,7 +252,7 @@ export default function Account() {
                 </p>
               </div>
 
-              <Link to="/properties">EXPLORE PROPERTIES ↗</Link>
+              <Link to="/properties">EXPLORE PROPERTIES â†—</Link>
             </div>
           </section>
 
@@ -226,124 +261,127 @@ export default function Account() {
             <div className="account-section-heading">
               <div>
                 <span>PROFILE DETAILS</span>
-
                 <h2>Personal Information</h2>
               </div>
 
-              <p>Manage your account contact information.</p>
+              <p>Your registered customer account information.</p>
             </div>
 
-            <form className="account-profile-form" onSubmit={handleSubmit}>
-              <div className="account-form-grid">
-                <div className="account-field">
-                  <label htmlFor="firstName">First Name</label>
+            {loading ? (
+              <p role="status">Loading your customer information...</p>
+            ) : (
+              <>
+                <div className="account-form-grid">
+                  <div className="account-field">
+                    <label htmlFor="customerNumber">Customer Number</label>
+                    <input
+                      id="customerNumber"
+                      type="text"
+                      value={profile.customerNumber}
+                      readOnly
+                    />
+                  </div>
 
-                  <input
-                    id="firstName"
-                    name="firstName"
-                    type="text"
-                    placeholder="Enter first name"
-                    value={profile.firstName}
-                    onChange={handleChange}
-                    autoComplete="given-name"
-                    required
-                  />
+                  <div className="account-field">
+                    <label htmlFor="accountType">Account Type</label>
+                    <input
+                      id="accountType"
+                      type="text"
+                      value={profile.accountType}
+                      readOnly
+                    />
+                  </div>
+
+                  <div className="account-field">
+                    <label htmlFor="firstName">First Name</label>
+                    <input
+                      id="firstName"
+                      type="text"
+                      value={profile.firstName}
+                      autoComplete="given-name"
+                      readOnly
+                    />
+                  </div>
+
+                  <div className="account-field">
+                    <label htmlFor="lastName">Last Name</label>
+                    <input
+                      id="lastName"
+                      type="text"
+                      value={profile.lastName}
+                      autoComplete="family-name"
+                      readOnly
+                    />
+                  </div>
+
+                  <div className="account-field">
+                    <label htmlFor="accountEmail">Email Address</label>
+                    <input
+                      id="accountEmail"
+                      type="email"
+                      value={profile.email}
+                      autoComplete="email"
+                      readOnly
+                    />
+                  </div>
+
+                  <div className="account-field">
+                    <label htmlFor="accountPhone">Phone Number</label>
+                    <input
+                      id="accountPhone"
+                      type="tel"
+                      value={profile.phone}
+                      autoComplete="tel"
+                      readOnly
+                    />
+                  </div>
+
+                  <div className="account-field">
+                    <label htmlFor="accountStatus">Account Status</label>
+                    <input
+                      id="accountStatus"
+                      type="text"
+                      value={profile.accountStatus}
+                      readOnly
+                    />
+                  </div>
                 </div>
 
-                <div className="account-field">
-                  <label htmlFor="lastName">Last Name</label>
-
-                  <input
-                    id="lastName"
-                    name="lastName"
-                    type="text"
-                    placeholder="Enter last name"
-                    value={profile.lastName}
-                    onChange={handleChange}
-                    autoComplete="family-name"
-                    required
-                  />
-                </div>
-
-                <div className="account-field">
-                  <label htmlFor="accountEmail">Email Address</label>
-
-                  <input
-                    id="accountEmail"
-                    name="email"
-                    type="email"
-                    placeholder="Enter email address"
-                    value={profile.email}
-                    onChange={handleChange}
-                    autoComplete="email"
-                    required
-                  />
-                </div>
-
-                <div className="account-field">
-                  <label htmlFor="accountPhone">Phone Number</label>
-
-                  <input
-                    id="accountPhone"
-                    name="phone"
-                    type="tel"
-                    placeholder="+254712345678"
-                    value={profile.phone}
-                    onChange={handleChange}
-                    autoComplete="tel"
-                    required
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <p role="alert" className="account-form-error">
-                  {error}
+                <p role="status" style={{ marginTop: "20px", fontSize: "12px", color: "#777", lineHeight: 1.7 }}>
+                  Your registered details are securely displayed from your
+                  customer account. Profile editing will be available through
+                  a secure account update process.
                 </p>
-              )}
-
-              {success && (
-                <p role="status" className="account-form-success">
-                  {success}
-                </p>
-              )}
-
-              <button type="submit" className="account-save-btn">
-                SAVE CHANGES
-              </button>
-            </form>
+              </>
+            )}
           </section>
 
           {/* CUSTOMER SUPPORT */}
           <section className="account-settings-section" id="support">
             <div>
-              <span>ÉLAN HOMES ASSISTANCE</span>
-
+              <span>Ã‰LAN HOMES ASSISTANCE</span>
               <h2>Customer Support</h2>
-
               <p>
                 Get assistance with general questions or contact our team about
                 your bookings, enquiries and viewing requests.
               </p>
             </div>
 
-            <Link to="/contact">CONTACT ÉLAN HOMES ↗</Link>
+            <Link to="/contact">CONTACT Ã‰LAN HOMES â†—</Link>
           </section>
 
           {/* ACCOUNT SECURITY */}
           <section className="account-settings-section" id="settings">
             <div>
               <span>ACCOUNT SETTINGS</span>
-
               <h2>Account Security</h2>
-
               <p>
                 Keep your account secure by managing your password and email
                 verification settings.
               </p>
             </div>
 
-            <Link to="/account/security">MANAGE ACCOUNT SECURITY ↗</Link>
+            <Link to="/account/security">MANAGE ACCOUNT SECURITY â†—</Link>
           </section>
         </div>
       </section>
